@@ -110,7 +110,9 @@ function advance(now){
   if(arcade.mode==='survivor'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.survivor.move(x,y);}
   if(arcade.mode==='plaza'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.plaza.move(x+y,y-x);}
   transition.update(delta);juice.update(delta);arcade.advance(delta);story.update(delta);events();
-  const funPlaying=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&!arcade[arcade.mode].state.over;
+  const funOver=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&arcade[arcade.mode].state.over;
+  if(funOver&&dragId!==null){dragId=null;funView.joystick=null;arcade.survivor.release();input.reset();}
+  const funPlaying=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&!funOver;
   const playing=arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;audio.update(delta,playing);
   if(arcade.mode==='stairs'){
     const landing=renderer.update(delta,input);audio.play(landing);if(landing)juiceEvent(landing);juice.trail(delta,renderer.pose.x,renderer.screenY(renderer.pose.y)-renderer.pose.lift,1.3,!!renderer.jump);
@@ -148,9 +150,12 @@ const input=new Input(element,{
       return;
     }
     if(['merge','breaker','shooter','survivor'].includes(arcade.mode)){
-      record.gameplay=true;arcade.interact();
       const g=arcade[arcade.mode];
-      if(g.state.over){g.reset();g.setPaused(false);events();syncUI();render();return;}
+      if(g.state.over){
+        if((g.state.overMs??999)<360)return;
+        g.reset();g.setPaused(false);story.onEnterMode(arcade.mode);events();syncUI();render();return;
+      }
+      record.gameplay=true;arcade.interact();
       if(arcade.mode==='merge'){
         if(record.point){dragId=record.id;g.aim(record.point.x);}
         else if(['up','climb','jump'].includes(action)){g.drop();events();}
@@ -233,7 +238,7 @@ function syncUI(){
     if(arcade.mode==='profile'&&center.stage==='shop')center.parts.forEach((p,i)=>controls.get('part-'+i).setAttribute('aria-label',p.name+(p.legendary?' 전설':'')+' '+p.price+' 코인'));
     if(puzzle){const p=arcade.stairs.state.puzzle,s=SCENARIOS.find(s=>s.id===p.id);p.choices.forEach((choice,i)=>controls.get('choice-'+i).setAttribute('aria-label',s.labels[s.choices.indexOf(choice)]));}
     if(arcade.mode==='battle'&&phase==='result')arcade.battle.offers.forEach((o,i)=>controls.get('weapon-'+i).setAttribute('aria-label',CONFIG.campaign.weapons[o.id].name+(o.rank===2?' 강화':'')+' 선택, 다음 라운드'));
-    canvas.setAttribute('aria-label',arcade.mode==='battle'?'지원품을 고르고 별빛특급을 구하는 다리 전투':puzzle?'상황 그림과 용암 다리':arcade.mode==='stairs'?'하늘 위 블록 계단과 캐릭터':arcade.mode==='runner'?'자동 달리기와 세 낱말 슬롯':arcade.mode==='plaza'?'쿼터뷰 광장과 목표 물건':arcade.mode==='parents'?'보호자 확인과 누적 지표':arcade.mode==='profile'?'아바타 파츠 상점':'네 개의 입체 게임 카트리지');
+    canvas.setAttribute('aria-label',arcade.mode==='story'?'은하계 재건 동화 극장':arcade.mode==='merge'?'행성 팡팡 머지 중력로':arcade.mode==='breaker'?'멀티볼 벽돌깨기 운석 방벽':arcade.mode==='shooter'?'은하 제트 슈팅 성운 항로':arcade.mode==='survivor'?'스타 서바이벌 별꽃 초원':arcade.mode==='battle'?'지원품을 고르고 별빛특급을 구하는 다리 전투':puzzle?'상황 그림과 구름 등대 다리':arcade.mode==='stairs'?'하늘 위 블록 계단과 캐릭터':arcade.mode==='runner'?'자동 달리기와 세 부스터 슬롯':arcade.mode==='plaza'?'쿼터뷰 광장과 스타 코어':arcade.mode==='parents'?'보호자 확인과 누적 지표':arcade.mode==='profile'?'아바타 파츠 상점':'우주 스타 8종 특급 오락실');
   }
   const enabled=['profile','parents','story'].includes(arcade.mode)||arcade.canHome(input.hasGameplayInput());
   const home=controls.get('home');if(home.getAttribute('aria-disabled')!==String(!enabled))home.setAttribute('aria-disabled',String(!enabled));

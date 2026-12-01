@@ -78,3 +78,68 @@ test('All 8 games progress through 4-stage live guardian & hero dialogue arcs', 
   assert.equal(st.count, 8);
   assert.equal(st.complete, true);
 });
+
+test('All 8 sector restorations survive a fresh Profile + Arcade reload from storage', () => {
+  const store = memory();
+  const p1 = new Profile(store);
+  const app1 = new Arcade(p1, () => 0.2);
+
+  // Clear Sectors 1-4 via real game progression methods
+  app1.enter('merge');
+  app1.merge.state.currentTier = 3;
+  app1.merge.state.nextTier = 3;
+  app1.merge.drop(360);
+  for (let i = 0; i < 65; i++) app1.merge.advance(25);
+  app1.merge.drop(360);
+  for (let i = 0; i < 65; i++) app1.merge.advance(25);
+  app1.clock += 1000; app1.home(false);
+
+  app1.enter('breaker');
+  for (const b of app1.breaker.bricks) b.hp = 0;
+  app1.breaker.advance(25);
+  app1.clock += 1000; app1.home(false);
+
+  app1.enter('shooter');
+  app1.shooter.spawnBoss();
+  const boss = app1.shooter.enemies.find(e => e.kind === 'boss');
+  boss.x = app1.shooter.state.x; boss.y = app1.shooter.state.y - 100; boss.hp = 5;
+  for (let i = 0; i < 15; i++) app1.shooter.advance(20);
+  app1.clock += 1000; app1.home(false);
+
+  app1.enter('survivor');
+  for (let i = 0; i < 14; i++) app1.survivor.gems.push({ x: app1.survivor.state.x, y: app1.survivor.state.y - 20, value: 3, kind: 'xp' });
+  for (let i = 0; i < 10; i++) app1.survivor.advance(20);
+  app1.clock += 1000; app1.home(false);
+
+  // Clear Sector 6 via 26-step climb (persisted even before step-50 puzzle!)
+  app1.enter('stairs');
+  while (app1.stairs.state.step < 26) {
+    if (app1.stairs.state.mode === 'playing') {
+      if (app1.stairs.state.facing !== app1.stairs.nextDirection) app1.stairs.act('turn');
+      app1.stairs.act('climb');
+    } else {
+      app1.stairs.advance(500);
+    }
+  }
+  app1.clock += 1000; app1.home(false);
+
+  // Clear Sectors 5, 7, 8
+  p1.data.progress.battle.cleared = 3;
+  p1.data.progress.runner.cleared = 1;
+  p1.data.progress.plaza.cleared = 1;
+  p1.save();
+
+  assert.equal(restorationStatus(app1, p1).count, 8);
+
+  // Simulate full browser reload (F5): brand-new Profile & Arcade reading from same storage!
+  const p2 = new Profile(store);
+  const app2 = new Arcade(p2, () => 0.2);
+  const reloaded = restorationStatus(app2, p2);
+  assert.equal(reloaded.count, 8, 'all 8 sectors stay restored after reload');
+  assert.equal(reloaded.complete, true);
+  assert.ok(app2.merge.best >= 150);
+  assert.ok(app2.breaker.best >= 250);
+  assert.ok(app2.shooter.best >= 1000);
+  assert.ok(app2.survivor.maxLevel >= 3);
+  assert.ok(app2.stairs.state.best >= 26);
+});

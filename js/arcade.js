@@ -3,7 +3,7 @@ import { Game } from './game.js';
 import { CampaignBattle } from './campaign.js';
 import { Runner } from './runner.js';
 import { Plaza } from './plaza.js';
-import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor } from './fun-games.js';
+import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, writeFunRecord } from './fun-games.js';
 
 export const PLAY_MODES = Object.freeze(['stairs','battle','runner','plaza','merge','breaker','shooter','survivor']);
 
@@ -40,6 +40,7 @@ export class Arcade {
   }
   home(held = false) {
     if (this.mode === 'lobby' || (!['profile','parents','story'].includes(this.mode) && !this.canHome(held))) return false;
+    if (this.mode === 'stairs' && this.stairs.state.best > 0) writeFunRecord(this.profile, 'stairs', { bestStep: this.stairs.state.best });
     this.mode = 'lobby'; this.syncPaused(); this.profile.save(); return true;
   }
   setPaused(paused) { this.paused = Boolean(paused); this.syncPaused(); }

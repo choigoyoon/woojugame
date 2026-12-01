@@ -1,14 +1,16 @@
 import { ACTION, CONFIG, MODE } from './config.js';
 import { SCENARIOS } from './scenarios.js';
 import { InputBuffer } from './engine.js';
+import { readFunRecords, writeFunRecord } from './fun-games.js';
 
 /** Stair rules and rewards, independent of Canvas/DOM. */
 export class Game {
   constructor(random = Math.random, { wallet = null, events = true } = {}) {
     this.random = random; this.wallet = wallet; this.eventsEnabled = events;
     this.events = [];this.buffer=new InputBuffer();
+    const initialBest = readFunRecords(wallet).stairs.bestStep;
     this.state = {
-      mode: MODE.PLAYING, paused: false, step: 0, coins: 0, combo: 0,
+      mode: MODE.PLAYING, paused: false, step: 0, best: initialBest, coins: 0, combo: 0,
       facing: CONFIG.stairs.initialFacing, elapsedMs: 0, stumbleRemainingMs: 0,
       lastActionAt: null, lastClimbAt: null, rhythm: 0,
       brakeRemainingMs: 0, autoRemaining: 0,
@@ -134,6 +136,10 @@ export class Game {
   move(auto = false) {
     const s = this.state; const from = { x: this.current.x, y: this.current.y };
     s.step += 1;
+    if (s.step > s.best) {
+      s.best = s.step;
+      if (s.step === 25 || s.step % 10 === 0) writeFunRecord(this.wallet, 'stairs', { bestStep: s.best });
+    }
     let bonus = 0; let intervalMs = null;
     if (!auto) {
       s.combo += 1; intervalMs = s.lastClimbAt === null ? null : s.elapsedMs - s.lastClimbAt;

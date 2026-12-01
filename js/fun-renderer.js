@@ -34,14 +34,15 @@ export class FunRenderer {
     a.counter(this.profile.coins, 635, 56, 90, 26, accent);
   }
 
-  gameOverOverlay(title, score, best) {
+  gameOverOverlay(title, score, best, canHome = true) {
     const a = this.art;
     a.rect(0, 0, 720, 1280, '#141026cc');
+    a.home(canHome);
     a.rect(76, 388, 568, 426, '#fffdf9', 34, '#141026', 4);
     a.rect(94, 406, 532, 92, '#fbbf24', 24, '#141026', 3.5);
-    a.label(title, 360, 452, 36, '#ffffff', '#141026');
+    a.counter(title, 360, 452, 496, 32, '#141026');
     a.text(`이번 점수  ${score}`, 360, 554, 38, '#141026', 'center', 900);
-    a.text(`최고 기록  ${best}`, 360, 612, 25, '#0284c7', 'center', 850);
+    a.text(`최고 기록  ${Math.max(best, score)}`, 360, 612, 25, '#0284c7', 'center', 850);
     a.rect(132, 662, 456, 104, '#f97316', 30, '#141026', 4);
     a.label('★ 터치하여 다시 한 판!', 360, 714, 33, '#ffffff', '#141026');
   }
@@ -140,8 +141,8 @@ export class FunRenderer {
       }
     });
 
-    this.hudBar('🪐 행성 팡팡 머지', `최고 ${s.best}`, s.score, canHome, '#fde047');
-    if (s.over) this.gameOverOverlay('유리병이 가득 찼어요!', s.score, s.best);
+    this.hudBar('🪐 행성 팡팡 머지', `최고 ${Math.max(g.best, s.best, s.score)}`, s.score, canHome, '#fde047');
+    if (s.over) this.gameOverOverlay('유리병이 가득 찼어요!', s.score, Math.max(g.best, s.best), canHome);
   }
 
   // ==========================================================================
@@ -225,7 +226,7 @@ export class FunRenderer {
     }
 
     this.hudBar('🧱 멀티볼 벽돌깨기', `${s.wave}단계`, s.score, canHome, '#fde047');
-    if (s.over) this.gameOverOverlay('아깝다! 다시 부숴볼까?', s.score, s.best);
+    if (s.over) this.gameOverOverlay('아깝다! 다시 부숴볼까?', s.score, Math.max(g.best, s.best), canHome);
   }
 
   // ==========================================================================
@@ -321,7 +322,7 @@ export class FunRenderer {
     a.label(`무기 ${s.power}단 · 실드 ${s.shield} · 드래그 조종`, 478, 1225, 16.5, '#fde047', '#141026');
 
     this.hudBar('🚀 은하 제트 슈팅', `${s.wave}웨이브`, s.score, canHome, '#fde047');
-    if (s.over) this.gameOverOverlay('전투기 귀환! 다시 출격할까?', s.score, s.best);
+    if (s.over) this.gameOverOverlay('전투기 귀환! 다시 출격할까?', s.score, Math.max(g.best, s.best), canHome);
   }
 
   // ==========================================================================
@@ -415,6 +416,6 @@ export class FunRenderer {
     a.label('드래그하여 360° 이동 · 무기 자동 진화!', 360, 1225, 16.5, '#ffffff', '#141026');
 
     this.hudBar('⚡ 스타 서바이벌', `Lv.${s.level}`, s.score, canHome, '#fde047');
-    if (s.over) this.gameOverOverlay('포위망 돌파 종료! 다시 도전!', s.score, s.best);
+    if (s.over) this.gameOverOverlay('포위망 돌파 종료! 다시 도전!', s.score, Math.max(g.best, s.best), canHome);
   }
 }

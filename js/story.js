@@ -1,6 +1,7 @@
 import { Art } from './art.js';
 import { drawSpriteFit, drawStoryPanel, ensureSprites } from './sprites.js';
 import { trainParts } from './harbor-art.js';
+import { readFunRecords } from './fun-games.js';
 
 export const PROLOGUE_PANELS = Object.freeze([
   {
@@ -469,13 +470,14 @@ export const SECTOR_STORY = Object.freeze({
 
 export function restorationStatus(arcade, profile) {
   const tp = trainParts(profile.data);
+  const rec = readFunRecords(profile);
   const done = {
-    merge: (arcade.merge?.best ?? 0) >= 150 || (arcade.merge?.state?.merges ?? 0) >= 4,
-    breaker: (arcade.breaker?.best ?? 0) >= 150 || (arcade.breaker?.state?.wave ?? 1) >= 2,
-    shooter: (arcade.shooter?.best ?? 0) >= 150 || (arcade.shooter?.state?.wave ?? 1) >= 2,
-    survivor: (arcade.survivor?.best ?? 0) >= 200 || (arcade.survivor?.state?.level ?? 1) >= 3,
+    merge: Math.max(arcade?.merge?.best ?? 0, rec.merge.best) >= 150 || Math.max(arcade?.merge?.maxMerges ?? 0, arcade?.merge?.state?.merges ?? 0, rec.merge.maxMerges) >= 4,
+    breaker: Math.max(arcade?.breaker?.best ?? 0, rec.breaker.best) >= 150 || Math.max(arcade?.breaker?.maxWave ?? 1, arcade?.breaker?.state?.wave ?? 1, rec.breaker.maxWave) >= 2,
+    shooter: Math.max(arcade?.shooter?.best ?? 0, rec.shooter.best) >= 150 || Math.max(arcade?.shooter?.maxWave ?? 1, arcade?.shooter?.state?.wave ?? 1, rec.shooter.maxWave) >= 2,
+    survivor: Math.max(arcade?.survivor?.best ?? 0, rec.survivor.best) >= 200 || Math.max(arcade?.survivor?.maxLevel ?? 1, arcade?.survivor?.state?.level ?? 1, rec.survivor.maxLevel) >= 3,
     battle: tp.loco,
-    stairs: tp.beacon || (arcade.stairs?.state?.best ?? 0) >= 25 || (arcade.stairs?.state?.step ?? 0) >= 25,
+    stairs: tp.beacon || Math.max(arcade?.stairs?.state?.best ?? 0, arcade?.stairs?.state?.step ?? 0, rec.stairs.bestStep) >= 25,
     runner: tp.coach,
     plaza: tp.reactor,
   };
@@ -660,7 +662,9 @@ export class StoryDirector {
   // Render Live Non-Blocking Character/Guardian 4-Stage Speech Bubble during Gameplay!
   renderBubble() {
     const b = this.bubble;
-    if (!b || b.life <= 0 || !SECTOR_STORY[this.arcade.mode]) return;
+    const m = this.arcade.mode;
+    if (!b || b.life <= 0 || !SECTOR_STORY[m]) return;
+    if (this.arcade[m]?.state?.over || (m === 'stairs' && this.arcade.stairs?.state?.mode === 'puzzle')) return;
     const a = this.art, c = a.c;
     const enter = Math.min(1, (b.duration - b.life) / 220);
     const exit = Math.min(1, b.life / 260);
@@ -671,9 +675,11 @@ export class StoryDirector {
     c.globalAlpha = k * 0.96;
     c.translate(0, yOff);
 
-    const byBase = (this.arcade.mode === 'plaza' && this.arcade.plaza?.state?.phase === 'briefing')
+    const byBase = (m === 'plaza' && this.arcade.plaza?.state?.phase === 'briefing')
       ? 246
-      : (this.arcade.mode === 'survivor' ? 130 : 102);
+      : (m === 'battle' && this.arcade.battle?.state?.phase !== 'combat')
+        ? 412
+        : (m === 'survivor' ? 130 : 102);
     const bx = 28, by = byBase, bw = 664, bh = 86;
     a.rect(bx + 3, by + 5, bw, bh, '#14102666', 22);
     a.rect(bx, by, bw, bh, '#fffdf9f4', 22, '#141026', 3.2);

@@ -1,6 +1,45 @@
 import { CONFIG } from './config.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
+
+export function readFunRecords(profile) {
+  const empty = { merge: { best: 0, maxMerges: 0 }, breaker: { best: 0, maxWave: 1 }, shooter: { best: 0, maxWave: 1 }, survivor: { best: 0, maxLevel: 1 }, stairs: { bestStep: 0 } };
+  if (!profile?.storage || profile.writeProtected) return empty;
+  try {
+    const raw = profile.storage.getItem(FUN_SAVE_KEY) ?? profile.storage.getItem(FUN_SAVE_KEY + '.backup');
+    if (!raw || raw.length > 4096) return empty;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return empty;
+    const safe = (v, fb = 0) => (Number.isSafeInteger(v) && v >= 0 && v <= 1e9 ? v : fb);
+    return {
+      merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges) },
+      breaker: { best: safe(parsed.breaker?.best), maxWave: Math.max(1, safe(parsed.breaker?.maxWave, 1)) },
+      shooter: { best: safe(parsed.shooter?.best), maxWave: Math.max(1, safe(parsed.shooter?.maxWave, 1)) },
+      survivor: { best: safe(parsed.survivor?.best), maxLevel: Math.max(1, safe(parsed.survivor?.maxLevel, 1)) },
+      stairs: { bestStep: safe(parsed.stairs?.bestStep) },
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export function writeFunRecord(profile, mode, patch) {
+  if (!profile?.storage || profile.writeProtected) return false;
+  try {
+    const cur = readFunRecords(profile);
+    if (!cur[mode]) return false;
+    for (const [k, v] of Object.entries(patch)) {
+      if (Number.isSafeInteger(v) && v >= 0) cur[mode][k] = Math.max(cur[mode][k] ?? 0, Math.min(1e9, v));
+    }
+    const raw = JSON.stringify(cur);
+    profile.storage.setItem(FUN_SAVE_KEY, raw);
+    try { profile.storage.setItem(FUN_SAVE_KEY + '.backup', raw); } catch {}
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // ============================================================================
 // 1. 행성 팡팡 머지 (Planet Merge — Suika-style 2D Physics Drop & Chain Merge!)
@@ -23,7 +62,9 @@ export class PlanetMerge {
     this.events = [];
     this.orbs = [];
     this.pops = [];
-    this.best = 0;
+    const rec = readFunRecords(profile).merge;
+    this.best = rec.best;
+    this.maxMerges = rec.maxMerges;
     this.reset();
   }
   reset() {
@@ -33,6 +74,7 @@ export class PlanetMerge {
     this.state = {
       paused: true,
       over: false,
+      overMs: 0,
       aimX: 360,
       currentTier: 0,
       nextTier: 1,
@@ -175,11 +217,13 @@ export class PlanetMerge {
       s.combo = s.comboMs > 0 ? s.combo + 1 : 1;
       s.comboMs = 1900;
       s.merges += 1;
+      this.maxMerges = Math.max(this.maxMerges, s.merges);
       s.maxTier = Math.max(s.maxTier, nextTier);
       const pts = info.score * s.combo;
       const coins = info.coins + (s.combo >= 3 ? 2 : 0);
       s.score += pts;
       this.best = s.best = Math.max(this.best, s.score);
+      writeFunRecord(this.profile, 'merge', { best: this.best, maxMerges: this.maxMerges });
       this.profile?.credit(coins);
       if (this.pops.length < 16) this.pops.push({ x: mx, y: my, r: info.r, color: info.color, text: s.combo > 1 ? `연쇄 ×${s.combo}! +${pts}` : `+${pts}`, life: 520 });
       this.emit({ type: nextTier >= 5 || s.combo >= 3 ? 'explode' : 'word', boss: nextTier >= 6, coins, x: mx, y: my, combo: s.combo });
@@ -198,8 +242,9 @@ export class PlanetMerge {
   }
   advance(ms) {
     const s = this.state;
-    if (s.paused || s.over || !Number.isFinite(ms) || ms <= 0) return;
+    if (s.paused || !Number.isFinite(ms) || ms <= 0) return;
     const clamped = Math.min(ms, 50);
+    if (s.over) { s.overMs = Math.min(5000, (s.overMs ?? 0) + clamped); return; }
     s.elapsedMs += clamped;
     s.cooldownMs = Math.max(0, s.cooldownMs - clamped);
     s.comboMs = Math.max(0, s.comboMs - clamped);
@@ -231,7 +276,9 @@ export class NeonBreaker {
     this.balls = [];
     this.bricks = [];
     this.drops = [];
-    this.best = 0;
+    const rec = readFunRecords(profile).breaker;
+    this.best = rec.best;
+    this.maxWave = rec.maxWave;
     this.reset();
   }
   reset() {
@@ -242,6 +289,7 @@ export class NeonBreaker {
     this.state = {
       paused: true,
       over: false,
+      overMs: 0,
       wave: 1,
       lives: 3,
       score: 0,
@@ -256,13 +304,13 @@ export class NeonBreaker {
       elapsedMs: 0,
     };
     this.buildWave(1);
-    this.spawnBall(360, 1045, 220, -640);
+    this.spawnBall(360, 1045, 200, -560);
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) this.state.axis = 0; }
   setAxis(a) { this.state.axis = Number.isFinite(a) ? clamp(a, -1, 1) : 0; }
   takeEvents() { return this.events.splice(0); }
   emit(e) { if (this.events.length < 64) this.events.push(e); }
-  get paddleWidth() { return this.state.wideMs > 0 ? 228 : 154; }
+  get paddleWidth() { return this.state.wideMs > 0 ? 252 : 178; }
   steer(x) {
     if (this.state.paused) return;
     if (this.state.over) { this.reset(); this.state.paused = false; return; }
@@ -307,6 +355,7 @@ export class NeonBreaker {
     const coins = brick.kind === 'core' ? 8 : brick.kind === 'bomb' ? 3 : 1;
     s.score += pts;
     this.best = s.best = Math.max(this.best, s.score);
+    writeFunRecord(this.profile, 'breaker', { best: this.best, maxWave: this.maxWave });
     this.profile?.credit(coins);
     this.emit({ type: brick.kind === 'normal' ? 'word' : 'explode', boss: brick.kind === 'core', coins, x: brick.x, y: brick.y });
     // Drop power-up capsule (~26% chance or guaranteed from core)
@@ -360,12 +409,18 @@ export class NeonBreaker {
       ball.y += ball.vy * dt;
       if (ball.x - ball.r < 36) { ball.x = 36 + ball.r; ball.vx = Math.abs(ball.vx); }
       if (ball.x + ball.r > 684) { ball.x = 684 - ball.r; ball.vx = -Math.abs(ball.vx); }
-      if (ball.y - ball.r < 126) { ball.y = 126 + ball.r; ball.vy = Math.abs(ball.vy); }
-      // Paddle bounce
+      if (ball.y - ball.r < 126) {
+        ball.y = 126 + ball.r;
+        ball.vy = Math.abs(ball.vy);
+        if (Math.abs(ball.vx) < 115) ball.vx = (ball.vx >= 0 ? 1 : -1) * 135;
+      }
+      // Paddle bounce (preserve minimum horizontal angle so center catches never loop vertically!)
       if (ball.vy > 0 && ball.y + ball.r >= 1076 && ball.y - ball.r <= 1108 && Math.abs(ball.x - s.paddleX) <= hw + ball.r) {
         const hitOffset = clamp((ball.x - s.paddleX) / hw, -0.92, 0.92);
-        const speed = Math.min(860, Math.hypot(ball.vx, ball.vy) * 1.015);
-        const angle = hitOffset * 1.08;
+        const speed = Math.min(790, Math.hypot(ball.vx, ball.vy) * 1.012);
+        const minAng = 0.26;
+        let angle = hitOffset * 1.08;
+        if (Math.abs(angle) < minAng) angle = (Math.abs(hitOffset) > 0.03 ? Math.sign(hitOffset) : (ball.vx >= 0 ? 1 : -1)) * minAng;
         ball.vx = Math.sin(angle) * speed;
         ball.vy = -Math.cos(angle) * speed;
         ball.y = 1076 - ball.r;
@@ -392,12 +447,14 @@ export class NeonBreaker {
 
     if (this.bricks.every(b => b.hp <= 0)) {
       s.wave += 1;
+      this.maxWave = Math.max(this.maxWave, s.wave);
       s.score += 250;
       this.best = s.best = Math.max(this.best, s.score);
+      writeFunRecord(this.profile, 'breaker', { best: this.best, maxWave: this.maxWave });
       this.profile?.credit(20);
       this.buildWave(s.wave);
       this.balls.length = 0;
-      this.spawnBall(s.paddleX, 1045, 240, -670);
+      this.spawnBall(s.paddleX, 1045, 220, -590);
       this.emit({ type: 'sentence', coins: 20, x: 360, y: 520 });
       return;
     }
@@ -408,15 +465,16 @@ export class NeonBreaker {
         s.over = true;
         this.emit({ type: 'stumble', x: s.paddleX, y: 1090 });
       } else {
-        this.spawnBall(s.paddleX, 1045, 230 * (this.random() < 0.5 ? 1 : -1), -640);
+        this.spawnBall(s.paddleX, 1045, 205 * (this.random() < 0.5 ? 1 : -1), -560);
         this.emit({ type: 'bump', x: s.paddleX, y: 1090 });
       }
     }
   }
   advance(ms) {
     const s = this.state;
-    if (s.paused || s.over || !Number.isFinite(ms) || ms <= 0) return;
+    if (s.paused || !Number.isFinite(ms) || ms <= 0) return;
     const clamped = Math.min(ms, 50);
+    if (s.over) { s.overMs = Math.min(5000, (s.overMs ?? 0) + clamped); return; }
     s.elapsedMs += clamped;
     s.wideMs = Math.max(0, s.wideMs - clamped);
     s.fireMs = Math.max(0, s.fireMs - clamped);
@@ -427,7 +485,7 @@ export class NeonBreaker {
       if (s.over) break;
     }
   }
-  snapshot() { return { ...this.state, balls: this.balls.length, bricksLeft: this.bricks.filter(b => b.hp > 0).length }; }
+  snapshot() { return { ...this.state, balls: this.balls.length, leadBallX: this.balls[0]?.x ?? null, bricksLeft: this.bricks.filter(b => b.hp > 0).length }; }
 }
 
 // ============================================================================
@@ -442,7 +500,9 @@ export class GalaxyShooter {
     this.enemyBullets = [];
     this.enemies = [];
     this.items = [];
-    this.best = 0;
+    const rec = readFunRecords(profile).shooter;
+    this.best = rec.best;
+    this.maxWave = rec.maxWave;
     this.reset();
   }
   reset() {
@@ -454,6 +514,7 @@ export class GalaxyShooter {
     this.state = {
       paused: true,
       over: false,
+      overMs: 0,
       x: 360,
       y: 1020,
       targetX: 360,
@@ -600,9 +661,11 @@ export class GalaxyShooter {
               this.emit({ type: boss ? 'sentence' : 'explode', boss, coins, x: e.x, y: e.y });
               if (boss) {
                 s.wave += 1;
+                this.maxWave = Math.max(this.maxWave, s.wave);
                 s.bossTimerMs = 20000;
                 this.enemyBullets.length = 0;
               }
+              writeFunRecord(this.profile, 'shooter', { best: this.best, maxWave: this.maxWave });
               if (this.items.length < 5 && (boss || e.kind === 'cruiser' || this.random() < 0.22)) {
                 const kinds = ['power', 'power', 'shield', 'bomb'];
                 this.items.push({ x: e.x, y: e.y, vy: 175, kind: kinds[Math.floor(this.random() * kinds.length)] });
@@ -690,6 +753,7 @@ export class GalaxyShooter {
             }
           }
           this.best = s.best = Math.max(this.best, s.score);
+          writeFunRecord(this.profile, 'shooter', { best: this.best, maxWave: this.maxWave });
           this.emit({ type: 'explode', boss: true, coins: 8, x: 360, y: 540 });
         }
         this.profile?.credit(3);
@@ -717,8 +781,9 @@ export class GalaxyShooter {
   }
   advance(ms) {
     const s = this.state;
-    if (s.paused || s.over || !Number.isFinite(ms) || ms <= 0) return;
+    if (s.paused || !Number.isFinite(ms) || ms <= 0) return;
     const clamped = Math.min(ms, 50);
+    if (s.over) { s.overMs = Math.min(5000, (s.overMs ?? 0) + clamped); return; }
     s.elapsedMs += clamped;
     s.substepMs += clamped;
     while (s.substepMs + 1e-8 >= CONFIG.engine.stepMs) {
@@ -742,7 +807,9 @@ export class StarSurvivor {
     this.shots = [];
     this.gems = [];
     this.bolts = [];
-    this.best = 0;
+    const rec = readFunRecords(profile).survivor;
+    this.best = rec.best;
+    this.maxLevel = rec.maxLevel;
     this.reset();
   }
   reset() {
@@ -754,6 +821,7 @@ export class StarSurvivor {
     this.state = {
       paused: true,
       over: false,
+      overMs: 0,
       x: 360,
       y: 660,
       vx: 0,
@@ -816,6 +884,7 @@ export class StarSurvivor {
     const pts = m.elite ? 250 : 25;
     s.score += pts;
     this.best = s.best = Math.max(this.best, s.score);
+    writeFunRecord(this.profile, 'survivor', { best: this.best, maxLevel: this.maxLevel });
     this.profile?.credit(coins);
     if (this.gems.length < 48) {
       const kind = m.elite ? 'magnet' : this.random() < 0.06 ? 'heal' : 'xp';
@@ -829,6 +898,8 @@ export class StarSurvivor {
     while (s.xp >= s.xpNeeded) {
       s.xp -= s.xpNeeded;
       s.level += 1;
+      this.maxLevel = Math.max(this.maxLevel, s.level);
+      writeFunRecord(this.profile, 'survivor', { best: this.best, maxLevel: this.maxLevel });
       s.xpNeeded = Math.min(28, 6 + s.level * 3);
       s.hp = Math.min(s.maxHp, s.hp + 1);
       this.profile?.credit(5);
@@ -987,8 +1058,9 @@ export class StarSurvivor {
   }
   advance(ms) {
     const s = this.state;
-    if (s.paused || s.over || !Number.isFinite(ms) || ms <= 0) return;
+    if (s.paused || !Number.isFinite(ms) || ms <= 0) return;
     const clamped = Math.min(ms, 50);
+    if (s.over) { s.overMs = Math.min(5000, (s.overMs ?? 0) + clamped); return; }
     s.elapsedMs += clamped;
     s.substepMs += clamped;
     while (s.substepMs + 1e-8 >= CONFIG.engine.stepMs) {

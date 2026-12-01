@@ -114,7 +114,7 @@ export class Center {
     this.background(this.stage==='pin-buy'?'전설 파츠 해금':'보호자 확인');const a=this.art,gate=this.stage==='gate';
     a.lock(360,230,1.5);
     a.text(gate?'보호자가 계산해 주세요':this.stage==='pin-new'?'새 암호 4자리':this.stage==='pin-confirm'?'같은 암호를 한 번 더':'보호자 암호를 입력해 주세요',360,328,29,'#dcecff');
-    a.text(gate?this.a+' × '+this.b+' = ?':'숫자 4자리',360,400,gate?45:23,'#ffe1a0');
+    a.text(gate?this.a+' × '+this.b+' = ?':(this.stage==='pin-buy'&&!this.profile.data.parent.hash?'초기 암호 0808 (보호자 센터에서 변경 가능)':'숫자 4자리'),360,400,gate?45:21,'#ffe1a0');
     a.rect(120,460,480,94,'#0b1935',23,'#a5c6ee66');a.text(gate?(this.digits||'—'):('●'.repeat(this.digits.length)||'○ ○ ○ ○'),360,509,40,'#c1fff0');
     if(this.message)a.text(this.message,360,593,21,'#ffcdb0');
     for(let i=0;i<12;i++){const x=99+i%3*180,y=648+Math.floor(i/3)*116,label=i<9?String(i+1):['지우기','0','확인'][i-9];a.rect(x,y+7,162,99,'#071a35',24);a.rect(x,y,162,99,i===11?'#8fe1cb':'#33517a',24,'#a6d4ee55');a.text(this.pending?'…':label,x+81,y+49,i===9||i===11?23:35,i===11?'#23465a':'#e9f4ff');}

@@ -2,176 +2,288 @@ import { Art } from './art.js';
 import { train, wagon, picoToy, trainParts } from './harbor-art.js';
 
 export const CARTRIDGES = Object.freeze([
-  // Top 2 Rows: Pure-Fun Addictive Arcade Hits ("재미를 먼저!" — Physics Merge, Multi-Ball Breaker, Space Shooter, 360° Survivor)
-  { id:'merge', title:'행성 팡팡 머지', sub:'같은 행성 합체 폭발!', tag:'퍼즐 · 물리 합체', x:34, y:244, w:312, h:212, colors:['#ff4d8d','#7c3aed'], accent:'#ffd6e7', badge:'🔥 인기' },
-  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'×3 멀티볼 대폭발!', tag:'액션 · 핀볼 브레이커', x:374, y:244, w:312, h:212, colors:['#00bbf9','#1d4ed8'], accent:'#bae6fd', badge:'⚡ 추천' },
-  { id:'shooter', title:'은하 제트 슈팅', sub:'5단 레이저 & 모선 격파', tag:'슈팅 · 1945 탄막', x:34, y:468, w:312, h:212, colors:['#ff9f1c','#e11d48'], accent:'#fff3b0', badge:'🚀 신작' },
-  { id:'survivor', title:'스타 서바이벌', sub:'회전 칼날 & 번개 몰이사냥', tag:'서바이벌 · 360° 액션', x:374, y:468, w:312, h:212, colors:['#06d6a0','#0f766e'], accent:'#b8fff3', badge:'💥 꿀잼' },
-  // Rows 3–4: Starlight Express Rescue Campaign
-  { id:'battle', title:'다리 배틀 런', sub:'대왕오징어 크라켄 보스전', tag:'구출 1 · 부대 배틀', x:34, y:692, w:312, h:212, colors:['#fb5607','#b91c1c'], accent:'#fff1a0' },
-  { id:'stairs', title:'블록 계단 점프', sub:'스피드 리듬 클라이밍', tag:'구출 2 · 무한 계단', x:374, y:692, w:312, h:212, colors:['#38bdf8','#0369a1'], accent:'#b8ffe5' },
-  { id:'runner', title:'슈퍼 블록 런', sub:'3단 부스터 황금 질주', tag:'구출 3 · 터보 러너', x:34, y:916, w:312, h:212, colors:['#84cc16','#15803d'], accent:'#e6ffad' },
-  { id:'plaza', title:'우주 광장 도킹', sub:'스타 코어 수송 작전', tag:'구출 4 · 광장 액션', x:374, y:916, w:312, h:212, colors:['#a855f7','#581c87'], accent:'#f5d4ff' },
+  // Top 2 Rows: Pure-Fun Addictive Arcade Hits ("재미를 먼저!")
+  { id:'merge', title:'행성 팡팡 머지', sub:'같은 행성 합체 대폭발!', tag:'물리 합체 퍼즐', x:34, y:244, w:312, h:208, lip:'#be185d', subCol:'#db2777', badge:'★ 인기', badgeCol:'#ff2a6d' },
+  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'×3 멀티볼 핀볼 액션!', tag:'핀볼 브레이커', x:374, y:244, w:312, h:208, lip:'#1d4ed8', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
+  { id:'shooter', title:'은하 제트 슈팅', sub:'5단 레이저 & 모선 격파', tag:'1945 탄막 슈팅', x:34, y:468, w:312, h:208, lip:'#6d28d9', subCol:'#7c3aed', badge:'★ 신작', badgeCol:'#ef4444' },
+  { id:'survivor', title:'스타 서바이벌', sub:'회전 톱날 & 번개 몰이사냥', tag:'360° 서바이벌', x:374, y:468, w:312, h:208, lip:'#047857', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
+  // Rows 3–4: Starlight Express Sky-Harbor Rescue
+  { id:'battle', title:'다리 배틀 런', sub:'대왕오징어 크라켄 보스전', tag:'부대 슈팅 배틀', x:34, y:692, w:312, h:208, lip:'#c2410c', subCol:'#ea580c' },
+  { id:'stairs', title:'블록 계단 점프', sub:'스피드 리듬 클라이밍', tag:'무한 계단 액션', x:374, y:692, w:312, h:208, lip:'#0369a1', subCol:'#0284c7' },
+  { id:'runner', title:'슈퍼 블록 런', sub:'3단 부스터 황금 질주', tag:'하버 터보 러너', x:34, y:916, w:312, h:208, lip:'#15803d', subCol:'#16a34a' },
+  { id:'plaza', title:'우주 광장 도킹', sub:'스타 코어 수송 작전', tag:'쿼터뷰 광장 액션', x:374, y:916, w:312, h:208, lip:'#7e22ce', subCol:'#9333ea' },
 ]);
 
 export class Lobby {
-  constructor(ctx,profile) { this.art=new Art(ctx);this.profile=profile;this.time=0;this.pressed='';this.pressMs=0;this.motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null; }
+  constructor(ctx,profile) {
+    this.art=new Art(ctx);this.profile=profile;this.time=0;this.pressed='';this.pressMs=0;
+    this.motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+  }
   update(ms) { this.time+=ms;this.pressMs=Math.max(0,this.pressMs-ms); }
   tap(id) { this.pressed=id;this.pressMs=450; }
+
   background() {
     const a=this.art,c=a.c;
-    a.cached('arcade-room-8',[0,0,720,1280],()=>{
+    a.cached('sky-harbor-lobby-v2',[0,0,720,1280],()=>{
       const c=a.c;
-      c.fillStyle=a.gradient(0,0,720,1280,['#0b132b','#1e1b4b','#0f172a']);c.fillRect(0,0,720,1280);
-      const light=c.createRadialGradient(360,340,20,360,460,680);light.addColorStop(0,'#38bdf826');light.addColorStop(1,'#516b9800');c.fillStyle=light;c.fillRect(0,0,720,1280);
-      a.ellipse(638,108,82,82,'#7c3aed24');a.ellipse(638,108,60,60,'#1e3a8a');
-      for(let row=0;row<11;row++){
-        const y=240+row*98;a.line([[0,y],[720,y]],'#a4c2d90b',2);
+      // Bright, joyful Sky-Harbor daytime-to-cobalt arcade backdrop!
+      c.fillStyle=a.gradient(0,0,0,1280,['#1d4ed8','#0284c7','#38bdf8','#bae6fd']);
+      c.fillRect(0,0,720,1280);
+      // Warm Golden Harbor Sun & Soft Fluffy Clouds
+      a.ellipse(626,108,74,74,'#fef08a44');
+      a.ellipse(626,108,48,48,'#fde047');
+      for(const [cx,cy,s]of[[112,138,1],[560,186,.85],[92,650,.9],[648,620,.85]]){
+        a.ellipse(cx,cy,62*s,22*s,'#ffffff55');
+        a.ellipse(cx-24*s,cy+4,38*s,18*s,'#ffffff66');
+        a.ellipse(cx+26*s,cy+5,36*s,16*s,'#ffffff66');
       }
-      a.poly([[0,1140],[720,1140],[720,1280],[0,1280]],'#091124');
-      a.line([[0,1142],[720,1142]],'#38bdf833',2);
+      // Distant Sky-Harbor Silhouette Hills & Wooden Boardwalk Footer
+      a.poly([[0,1134],[140,1096],[310,1134]],'#0284c755');
+      a.poly([[420,1134],[590,1088],[720,1134]],'#0284c755');
+      a.rect(0,1132,720,150,'#0f172a');
+      a.rect(0,1132,720,8,'#ffbe0b');
+      a.line([[0,1132],[720,1132]],'#0b132b',4);
     });
     const t=this.motion?.matches?0:this.time;
-    for(let i=0;i<18;i++){
-      const x=(i*173+17)%720,y=(i*229+35)%1140;
-      c.globalAlpha=.2+Math.sin(t/1600+i)*.1;a.star(x,y,2+i%3,'#c7e9ff');
-    }c.globalAlpha=1;
+    for(let i=0;i<12;i++){
+      const x=(i*173+31)%700,y=18+(i*67)%210;
+      c.globalAlpha=.35+Math.sin(t/900+i)*.2;
+      a.star(x,y,3+(i%3),'#ffffff');
+    }
+    c.globalAlpha=1;
   }
-  cabinet(card) {
-    const a=this.art,{x,y,w,h,accent,colors}=card;
-    a.cached('cabinet8-'+card.id,[x-6,y-4,w+16,h+18],()=>{
-      a.ellipse(x+w/2+3,y+h+8,w*.45,10,'#040e2266');
-      a.rect(x-3,y-2,w+6,h+8,'#0b132b',26);
-      a.rect(x,y,w,h,a.gradient(x,y,x+w,y+h,[colors[0],colors[1]]),23,'#0b132b');
-      a.rect(x+12,y+34,w-24,108,'#0b132b',16);
-      const sky=card.id==='merge'?['#1e1b4b','#4c1d95']:card.id==='breaker'?['#0f172a','#1d4ed8']:card.id==='shooter'?['#090d1f','#311068']:card.id==='survivor'?['#0f172a','#134e4a']:card.id==='battle'?['#efaa9c','#ffd69d']:card.id==='runner'?['#81d5e0','#d4f1c6']:card.id==='plaza'?['#8d9bdf','#ddbcdf']:['#32558f','#619cc7'];
-      a.rect(x+16,y+38,w-32,100,a.gradient(x,y+38,x,y+138,sky),13,'#0b132b');
-      a.rect(x+10,y+148,w-20,56,'#0b132b',14,accent);
-    });
+
+  cabinet(card,dy=0) {
+    const a=this.art,c=a.c,{x,y,w,h,lip}=card;
+    const cy=y+dy;
+    // Tactile 3D Toy Cartridge: Drop shadow + thick 3D colored lip + crisp white nameplate!
+    a.ellipse(x+w/2,y+h+10,w*.46,9,'#091e3a44');
+    if(!dy){
+      a.rect(x-3,y+6,w+6,h+4,'#0b132b',26);
+      a.rect(x,y+6,w,h,lip,24,'#0b132b');
+    }
+    a.rect(x-3,cy-3,w+6,h+6,'#0b132b',26);
+    a.rect(x,cy,w,h,a.gradient(x,cy,x,cy+h,['#ffffff','#fff8eb']),23,'#0b132b');
+
+    // Full-Bleed Scene Artwork Viewport (Upper 142px of card)
+    c.save();
+    c.beginPath();
+    c.roundRect(x+5,cy+5,w-10,138,[19,19,10,10]);
+    c.clip();
+    const sky =
+      card.id==='merge' ? ['#fde68a','#fbcfe8','#ddd6fe'] :
+      card.id==='breaker' ? ['#1e3a8a','#0284c7','#38bdf8'] :
+      card.id==='shooter' ? ['#1e1b4b','#6d28d9','#db2777'] :
+      card.id==='survivor' ? ['#34d399','#10b981','#059669'] :
+      card.id==='battle' ? ['#38bdf8','#bae6fd','#fed7aa'] :
+      card.id==='stairs' ? ['#0284c7','#7dd3fc','#e0f2fe'] :
+      card.id==='runner' ? ['#38bdf8','#a7f3d0','#fef3c7'] :
+      ['#6366f1','#a5b4fc','#fae8ff'];
+    c.fillStyle=a.gradient(x,cy+5,x,cy+143,sky);
+    c.fillRect(x+5,cy+5,w-10,138);
+    this.mini(card.id,x+w/2,cy+78);
+    c.restore();
+
+    // Crisp Ink Frame around Artwork Window
+    c.strokeStyle='#0b132b';c.lineWidth=3;
+    c.beginPath();c.roundRect(x+5,cy+5,w-10,138,[19,19,10,10]);c.stroke();
   }
+
   mini(mode,x,y) {
     const a=this.art,c=a.c,t=this.motion?.matches?0:this.time;
     c.save();c.translate(x,y);
     if(mode==='merge'){
-      a.rect(-72,-38,144,82,'#1e293b99',12,'#38bdf8');
-      for(const [ox,oy,r,col]of[[-36,20,18,'#00bbf9'],[4,22,22,'#ffbe0b'],[42,24,16,'#ff70a6'],[-14,-4,15,'#06d6a0'],[22,-10,17,'#f77f00']]){
-        a.ellipse(ox,oy,r+2.5,r+2.5,'#0b132b');a.ellipse(ox,oy,r,r,col);
-        a.ellipse(ox-4,oy-2,2.5,3,'#0b132b');a.ellipse(ox+4,oy-2,2.5,3,'#0b132b');
-      }
-      a.star(4,-26,11,'#fff3b0');
+      // Cozy Glass Jar Rim + Cute Detailed Planets (Ringed Saturn, Blue Earth, Honey Moon, Candy Star)
+      a.rect(-104,-46,208,108,'#ffffff66',18,'#0b132b');
+      // Blue Earth with green continent
+      a.ellipse(-44,20,27,27,'#0b132b');a.ellipse(-44,20,24,24,'#00bbf9');
+      a.ellipse(-36,24,10,8,'#06d6a0');a.ellipse(-52,12,7,5,'#ffffffaa');
+      a.ellipse(-50,18,3,3.5,'#0b132b');a.ellipse(-38,18,3,3.5,'#0b132b');
+      // Ringed Orange Saturn in center-right
+      c.save();c.translate(28,16);c.rotate(-0.22);
+      a.ellipse(0,0,40,12,'#0b132b');a.ellipse(0,0,36,9,'#fde047');
+      c.restore();
+      a.ellipse(28,16,28,28,'#0b132b');a.ellipse(28,16,25,25,'#f97316');
+      a.ellipse(20,8,9,5,'#fed7aa');
+      a.ellipse(21,15,3.2,4,'#0b132b');a.ellipse(35,15,3.2,4,'#0b132b');
+      c.save();c.translate(28,16);c.rotate(-0.22);
+      c.strokeStyle='#0b132b';c.lineWidth=6;c.beginPath();c.ellipse(0,0,37,9.5,0,0.1,Math.PI-0.1);c.stroke();
+      c.strokeStyle='#fde047';c.lineWidth=3.5;c.beginPath();c.ellipse(0,0,37,9.5,0,0.1,Math.PI-0.1);c.stroke();
+      c.restore();
+      // Honey Moon & Pink Candy on top + Merge Burst Star
+      a.ellipse(-10,-16,19,19,'#0b132b');a.ellipse(-10,-16,16,16,'#ffd166');
+      a.ellipse(-15,-17,2.5,3,'#0b132b');a.ellipse(-5,-17,2.5,3,'#0b132b');
+      a.ellipse(-74,26,17,17,'#0b132b');a.ellipse(-74,26,14,14,'#ff4d8d');
+      a.star(2,-40,14,'#0b132b');a.star(2,-40,10,'#ffbe0b');
     }else if(mode==='breaker'){
-      for(let r=0;r<2;r++)for(let col=-2;col<=2;col++){
-        a.rect(col*38-16,-38+r*18,32,13,['#ff2a6d','#ffbe0b','#06d6a0','#00bbf9'][(r+col+4)%4],4,'#0b132b');
+      // Pinball Side Rails + 3D Lego Gem Bricks + Mecha Bumper + Blazing Comet Balls!
+      a.rect(-142,-68,14,136,'#ffbe0b',6,'#0b132b');
+      a.rect(128,-68,14,136,'#ffbe0b',6,'#0b132b');
+      const cols=['#ff2a6d','#ffbe0b','#06d6a0','#a855f7'];
+      for(let r=0;r<2;r++)for(let col=-2;col<=1;col++){
+        const bx=col*52+6,by=-46+r*22,fill=cols[(r*2+col+4)%4];
+        a.rect(bx-23,by-9,46,18,'#0b132b',6);
+        a.rect(bx-21,by-7,42,14,fill,5);
+        a.rect(bx-16,by-5,32,4,'#ffffff66',2);
       }
-      a.rect(-38,28,76,12,'#00f5d4',6,'#0b132b');
-      for(const [bx,by]of[[-24,4],[8,-8],[32,10]]){
-        a.ellipse(bx,by,7,7,'#0b132b');a.ellipse(bx,by,5,5,'#fff3b0');
+      // Mecha Hover Paddle
+      a.rect(-48,34,96,18,'#0b132b',9);
+      a.rect(-45,36,90,14,'#00f5d4',7,'#ffffff');
+      a.ellipse(-44,43,9,9,'#ff2a6d');a.ellipse(44,43,9,9,'#ff2a6d');
+      // 3 Comet Balls
+      for(const [bx,by,vx,vy]of[[-34,4,10,14],[8,-8,-8,14],[46,10,-12,12]]){
+        a.ellipse(bx+vx,by+vy,5,5,'#00f5d488');
+        a.ellipse(bx,by,9.5,9.5,'#0b132b');a.ellipse(bx,by,7,7,'#fff3b0');
       }
+      a.star(8,-18,12,'#ffbe0b');
     }else if(mode==='shooter'){
-      a.ellipse(36,-22,34,15,'#0b132b');a.ellipse(36,-22,30,12,'#e11d48');
-      a.ellipse(36,-30,18,11,'#38bdf8');
-      for(const lx of[-42,-28])a.rect(lx,-28,5,22,'#00f5d4',2);
-      a.poly([[-35,2], [-10,32], [-35,24], [-60,32]],'#2563eb','#0b132b',3);
-      a.star(6,-10,10,'#ffbe0b');
+      // Distant Ringed Planet + Armored Mecha UFO + Sleek White-Blue Chibi Starfighter!
+      a.ellipse(-96,-34,20,20,'#f472b666');
+      // Armored UFO Boss top-right
+      a.ellipse(54,-32,26,18,'#0b132b');a.ellipse(54,-32,22,14,'#38bdf8');
+      a.ellipse(54,-18,48,18,'#0b132b');a.ellipse(54,-18,44,14,'#ef4444');
+      for(const lx of[-26,0,26])a.ellipse(54+lx,-18,4.5,4.5,'#fde047');
+      // 5-Way Cyan Plasma Lasers
+      for(const [lx,ly]of[[-56,-14],[-42,-24],[-28,-14]]){
+        a.rect(lx-4,ly-12,8,22,'#0b132b',4);a.rect(lx-2.5,ly-10,5,18,'#00f5d4',2.5);
+      }
+      // White & Cobalt Starfighter
+      c.save();c.translate(-42,26);
+      a.poly([[-12,18],[-5,18],[-8,36]],'#ff9f1c','#0b132b',2.5);
+      a.poly([[5,18],[12,18],[8,36]],'#ff9f1c','#0b132b',2.5);
+      a.poly([[0,-32],[38,16],[14,20],[0,12],[-14,20],[-38,16]],'#ffffff','#0b132b',3.5);
+      a.poly([[-34,14],[-14,2],[14,2],[34,14]],'#2563eb');
+      a.ellipse(0,-2,12,14,'#0b132b');a.ellipse(0,-2,9,11,'#00f5d4');
+      a.star(0,-2,6,'#ffbe0b');
+      c.restore();
+      a.star(10,-8,13,'#ffbe0b');
     }else if(mode==='survivor'){
-      c.strokeStyle='#00f5d466';c.lineWidth=2;c.beginPath();c.arc(0,4,36,0,Math.PI*2);c.stroke();
+      // Bright Mint Turf Checkerboard + Spinning Gold Buzzsaws + Horned Purple Space-Slimes!
+      for(let gx=-3;gx<=2;gx++)for(let gy=-2;gy<=1;gy++){
+        if((gx+gy)%2===0)a.rect(gx*52,gy*38,52,38,'#05966944',4);
+      }
+      c.strokeStyle='#ffffffaa';c.lineWidth=3;c.beginPath();c.arc(0,6,44,0,Math.PI*2);c.stroke();
       for(let i=0;i<3;i++){
-        const ang=t/260+i*2.09;
-        a.star(Math.cos(ang)*36,4+Math.sin(ang)*36,10,'#ffbe0b');
+        const ang=t/240+i*2.09,bx=Math.cos(ang)*44,by=6+Math.sin(ang)*44;
+        a.star(bx,by,15,'#0b132b');a.star(bx,by,11,'#ffbe0b');a.ellipse(bx,by,4,4,'#ffffff');
       }
-      for(const [mx,my,col]of[[-72,-16,'#a855f7'],[74,-12,'#ff2a6d'],[68,24,'#ff9f1c'],[-68,22,'#a855f7']]){
-        a.ellipse(mx,my,13,12,'#0b132b');a.ellipse(mx,my,10,9,col);
+      // Cute Horned Space-Slimes
+      for(const [mx,my,col]of[[-88,-14,'#a855f7'],[90,-10,'#f43f5e'],[82,30,'#fb923c'],[-82,28,'#a855f7']]){
+        a.poly([[mx-10,my-8],[mx-15,my-20],[mx-3,my-12]],'#fde047','#0b132b',2);
+        a.poly([[mx+10,my-8],[mx+15,my-20],[mx+3,my-12]],'#fde047','#0b132b',2);
+        a.ellipse(mx,my,16,14,'#0b132b');a.ellipse(mx,my,13,11,col);
+        a.ellipse(mx-4,my-1,2.8,3.2,'#0b132b');a.ellipse(mx+4,my-1,2.8,3.2,'#0b132b');
       }
-      a.toy(0,26,.34,{time:t,run:true,palette:this.profile.palette});
-    }else if(mode==='stairs'){
-      for(let i=0;i<3;i++){
-        const sx=-52+i*48,sy=26-i*20;
-        a.poly([[sx-28,sy],[sx,sy-11],[sx+28,sy],[sx,sy+11]],i===0?'#ffe66d':'#90e0ef','#0b132b',2.5);
-      }
-      a.toy(-36,24,.36,{time:t,run:false,jump:.3,palette:this.profile.palette});
+      a.toy(0,30,.36,{time:t,run:true,palette:this.profile.palette});
     }else if(mode==='battle'){
-      a.poly([[-88,48],[-32,-46],[32,-46],[88,48]],'#94a3b8','#0b132b',2);
-      a.poly([[0,-46],[42,-24],[24,-12],[-24,-12],[-42,-24]],'#fb7185','#0b132b',2.5);
-      a.poly([[0,-44],[20,-28],[24,-8],[-24,-8],[-20,-28]],'#e11d48','#0b132b',2.5);
-      a.ellipse(-10,-16,5,4,'#ffbe0b');a.ellipse(10,-16,5,4,'#ffbe0b');
-      for(const [px,py]of[[-18,44],[18,44],[0,32]])a.toy(px,py,.26,{time:t,run:true,back:true,palette:this.profile.palette});
+      // Suspension Bridge + Giant Squid Kraken + Astro Squad!
+      a.poly([[-96,62],[-34,-48],[34,-48],[96,62]],'#cbd5e1','#0b132b',2.5);
+      a.line([[-92,62],[-32,-48]],'#f59e0b',5);a.line([[92,62],[32,-48]],'#f59e0b',5);
+      a.poly([[0,-50],[44,-24],[24,-10],[-24,-10],[-44,-24]],'#fb7185','#0b132b',3);
+      a.poly([[0,-48],[20,-28],[24,-6],[-24,-6],[-20,-28]],'#e11d48','#0b132b',3);
+      a.ellipse(-9,-14,5,4,'#fde047');a.ellipse(9,-14,5,4,'#fde047');
+      for(const [px,py]of[[-22,48],[22,48],[0,36]])a.toy(px,py,.27,{time:t,run:true,back:true,palette:this.profile.palette});
+    }else if(mode==='stairs'){
+      a.ellipse(82,-32,32,12,'#ffffffaa');
+      for(let i=0;i<3;i++){
+        const sx=-56+i*52,sy=28-i*22;
+        a.scaledBlock(sx-24,sy-10,1,48,18,12,i===0?'#fbbf24':'#38bdf8',i===0?'#fef08a':'#bae6fd','#0284c7');
+      }
+      a.toy(-40,22,.38,{time:t,run:false,jump:.35,palette:this.profile.palette});
     }else if(mode==='runner'){
-      a.rect(-110,24,220,16,'#00f5d4',4,'#0b132b');
-      wagon(a,54,24,.36,t,true);
-      a.toy(-48,26,.36,{time:t,run:true,jump:.2,palette:this.profile.palette});
+      a.rect(-136,28,272,16,'#00f5d4',5,'#0b132b');
+      wagon(a,56,28,.38,t,true);
+      a.toy(-52,30,.38,{time:t,run:true,gold:true,jump:.2,palette:this.profile.palette});
     }else{
-      a.poly([[-84,8],[0,-32],[84,8],[0,46]],'#38bdf8','#0b132b',2.5);
-      picoToy(a,42,-16,.38,t);
-      a.toy(-12,32,.38,{time:t,palette:this.profile.palette});
+      a.poly([[-94,10],[0,-34],[94,10],[0,50]],'#38bdf8','#0b132b',3);
+      a.poly([[-74,10],[0,-24],[74,10],[0,38]],'#bae6fd');
+      picoToy(a,44,-16,.4,t);
+      a.toy(-14,34,.38,{time:t,palette:this.profile.palette});
     }
     c.restore();
   }
+
   render(profileView=false) {
     if(profileView){this.profileView();return;}
-    this.background();const a=this.art,c=a.c,t=this.motion?.matches?0:this.time;
+    this.background();
+    const a=this.art,c=a.c,t=this.motion?.matches?0:this.time;
     const parts=trainParts(this.profile.data);
-    // Compact Vibrant Header (y: 24..98)
-    a.label('우주 스타',34,44,36,'#00f5d4','#0b132b','left');
-    a.label('특급 오락실',34,84,38,'#ffbe0b','#0b132b','left');
-    a.rect(252,58,184,34,'#1e3a8a',17,'#00f5d4');
-    a.label('8종 종합 오락실',344,75,15,'#ffffff','#0b132b');
-    a.rect(456,28,230,68,'#0b132b',28);
-    a.rect(459,31,224,62,'#162d54',25,'#ffbe0b');
-    a.coin(494,62,.68);
-    a.counter(this.profile.coins,530,63,134,26,'#ffbe0b','left');
 
-    // Compact Avatar + Starlight Express Dock + Shop Shelf (y: 110..230)
-    a.rect(34,110,652,118,'#0b132b',28);
-    a.rect(37,113,646,112,a.gradient(37,113,683,225,['#1e3a8a','#0f172a']),26,'#4cc9f0');
-    a.ellipse(98,214,48,10,'#00f5d4');
-    a.toy(98,208,.56,{time:t,palette:this.profile.palette});
-    a.label('나만의 아스트로봇',166,144,18,'#ffffff','#0b132b','left');
-    a.counter(`기차 조립 ${parts.doneCount}/4 · 전 게임 코인 통합`,166,172,208,13.5,'#bae6fd','left');
+    // 1. Tactile 3D Title & Glossy Gold Coin Pill (y: 22..98)
+    a.label('우주 스타',34,42,35,'#ffffff','#0b132b','left');
+    a.label('특급 오락실',34,82,39,'#fde047','#0b132b','left');
+    a.rect(254,55,180,34,'#0b132b',17);
+    a.rect(256,55,176,31,'#ff2a6d',15,'#ffffff');
+    a.label('8종 메가 오락실',344,71,14.5,'#ffffff','#0b132b');
+
+    a.rect(456,28,230,66,'#0b132b',30);
+    a.rect(459,30,224,58,'#1e293b',27,'#fde047');
+    a.coin(495,59,.68);
+    a.counter(this.profile.coins,532,60,132,27,'#fde047','left');
+
+    // 2. Bright Toybox Hero Showcase & Express Dock (y: 110..228)
+    a.rect(34,112,652,118,'#0b132b',28);
+    a.rect(37,113,646,111,a.gradient(37,113,37,224,['#ffffff','#eff6ff']),25,'#0b132b');
+    a.ellipse(98,211,44,10,'#38bdf866');
+    a.toy(98,207,.57,{time:t,palette:this.profile.palette});
+    a.text('나만의 아스트로봇',164,142,19,'#0f172a','left',900);
+    a.counter(`별빛특급 ${parts.doneCount}/4 · 코인 100% 공유`,164,169,212,13.5,'#0284c7','left');
     parts.ops.forEach((op,i)=>{
-      const ox=178+i*42;
-      a.ellipse(ox,202,14,11,op.done?'#ffbe0b':'#1e293b');
-      a.text(op.short,ox,202,10.5,op.done?'#0b132b':'#94a3b8');
+      const ox=180+i*44;
+      a.rect(ox-18,187,36,24,op.done?'#fbbf24':'#e2e8f0',8,'#0b132b');
+      a.text(op.short,ox,199,11,'#0f172a','center',900);
     });
-    // Train Dock Bay (388..536)
-    a.rect(388,124,148,90,'#0b132b',18,'#00f5d4');
-    c.save();c.beginPath();c.roundRect(390,126,144,86,16);c.clip();
-    train(a,472,200,.24,{time:t,cars:Math.max(1,parts.harborCars),beacon:parts.beacon,coach:parts.coach,reactor:parts.reactor,complete:parts.complete});
+    // Starlight Express Mini Window (388..536)
+    a.rect(388,124,148,90,'#0f172a',18,'#0b132b');
+    c.save();c.beginPath();c.roundRect(391,127,142,84,15);c.clip();
+    c.fillStyle=a.gradient(391,127,391,211,['#1e3a8a','#0284c7']);c.fillRect(391,127,142,84);
+    train(a,472,199,.24,{time:t,cars:Math.max(1,parts.harborCars),beacon:parts.beacon,coach:parts.coach,reactor:parts.reactor,complete:parts.complete});
     c.restore();
-    // Shop Button (548..668)
-    a.rect(548,124,120,90,'#1d4ed8',20,'#ffbe0b');
-    a.bag(608,156,.78);
-    a.label('꾸미기',608,195,18,'#fff1c7','#0b132b');
+    // Chunky 3D Gold-Orange Shop Button (548..668)
+    a.rect(548,128,120,88,'#b45309',20,'#0b132b');
+    a.rect(548,123,120,86,'#ffbe0b',20,'#0b132b');
+    a.bag(608,153,.74);
+    a.label('꾸미기',608,191,18,'#ffffff','#0b132b');
 
-    // 8-Cartridge 2x4 Mega Arcade Grid!
+    // 3. 8 Full-Bleed Tactile 3D Game Cartridges!
     for(const card of CARTRIDGES){
       const {x,y,w,h}=card;
-      this.cabinet(card);
-      a.label(card.tag,x+18,y+20,14,'#fff8d6','#0b132b','left');
-      if(card.badge){
-        a.rect(x+w-88,y+7,74,24,'#ffbe0b',10,'#0b132b');
-        a.label(card.badge,x+w-51,y+19,12.5,'#ffffff','#0b132b');
-      }
-      c.save();c.beginPath();c.roundRect(x+16,y+38,w-32,100,13);c.clip();
-      this.mini(card.id,x+w/2,y+88);
-      c.restore();
-      a.label(card.title,x+22,y+167,20,'#ffffff','#0b132b','left');
-      a.counter(card.sub,x+22,y+190,182,12.5,'#00f5d4','left');
       const pressed=this.pressed===card.id&&this.pressMs>0;
-      const dy=pressed?3:0;
-      a.rect(x+w-96,y+158+dy,76,36,'#ffbe0b',12,'#0b132b');
-      a.label('시작 ▶',x+w-58,y+176+dy,15,'#ffffff','#0b132b');
+      const dy=pressed?4:0;
+      this.cabinet(card,dy);
+
+      // Floating Genre Tag Pill (Top-Left over Artwork)
+      a.rect(x+13,y+12+dy,118,24,'#0b132bcc',12);
+      a.text(card.tag,x+72,y+24+dy,11.5,'#fef08a','center',850);
+
+      // Floating Pop Badge (Top-Right over Artwork)
+      if(card.badge){
+        a.rect(x+w-86,y+10+dy,74,26,'#0b132b',13);
+        a.rect(x+w-84,y+11+dy,70,23,card.badgeCol,11,'#ffffff');
+        a.label(card.badge,x+w-49,y+23+dy,12.5,'#ffffff','#0b132b');
+      }
+
+      // Clean Dark-on-Cream Title & Vibrant Subtitle + 3D Play Puck!
+      a.text(card.title,x+18,y+164+dy,20.5,'#0b132b','left',900);
+      a.counter(card.sub,x+18,y+188+dy,212,13,card.subCol,'left');
+
+      // Round 3D Yellow Play Button on Bottom-Right
+      a.rect(x+w-68,y+154+dy,54,42,'#d97706',14,'#0b132b');
+      a.rect(x+w-68,y+150+dy,54,41,'#fde047',14,'#0b132b');
+      a.poly([[x+w-46,y+161+dy],[x+w-30,y+170.5+dy],[x+w-46,y+180+dy]],'#0b132b');
     }
 
-    // Bottom Bar (y: 1146..1212)
-    a.text('8가지 장르를 마음껏 즐기고 모은 코인으로 캐릭터를 진화시켜요!',34,1178,16,'#bae6fd','left',490);
-    a.rect(536,1144,150,64,'#0b132b',20);
-    a.rect(538,1146,146,60,'#1e3a8a',18,'#4cc9f0');
-    a.label('보호자',611,1176,21,'#ffffff','#0b132b');
+    // 4. Harbor Boardwalk Footer & 3D Parents Button (y: 1144..1212)
+    a.text('원하는 게임을 골라 신나게 놀고 코인으로 캐릭터를 진화시켜요!',34,1178,16,'#fde68a','left',850);
+    a.rect(536,1148,150,62,'#0b132b',20);
+    a.rect(538,1145,146,58,'#38bdf8',18,'#0b132b');
+    a.label('보호자',611,1174,20,'#ffffff','#0b132b');
   }
+
   profileView(){
     this.background();const a=this.art;
-    a.home(true);a.text('내 캐릭터',360,66,33,'#fff0c7');
+    a.home(true);a.label('내 캐릭터',360,66,34,'#ffffff','#0b132b');
     a.toy(350,530,2,{time:this.time,palette:this.profile.palette});
-    a.rect(70,637,580,102,'#17284e',26,'#96abe657');a.coin(120,687,1.2);a.text(this.profile.coins,365,689,49,'#ffe89b');
+    a.rect(70,637,580,102,'#fffdf7',26,'#0b132b');a.coin(120,687,1.2);a.text(this.profile.coins,365,689,49,'#0f172a');
   }
 }

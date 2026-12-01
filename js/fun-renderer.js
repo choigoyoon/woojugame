@@ -13,113 +13,222 @@ export class FunRenderer {
   }
   update(ms) { this.time += ms; }
 
-  hudBar(title, subtitle, score, canHome) {
+  hudBar(title, subtitle, score, canHome, accent = '#fde047') {
     const a = this.art;
     a.home(canHome);
-    // Top-Center Floating Score / Wave Pill
-    a.rect(132, 24, 376, 62, '#0b132b', 31);
-    a.rect(135, 27, 370, 56, '#1e293b', 28, '#00f5d4');
-    a.label(title, 320, 44, 19, '#00f5d4', '#0b132b');
-    a.label(`${subtitle} · 점수 ${score}`, 320, 68, 16, '#ffffff', '#0b132b');
-    // Top-Right Coin Pill
-    a.rect(532, 26, 164, 58, '#0b132b', 29);
-    a.rect(535, 29, 158, 52, '#1e293b', 26, '#ffbe0b');
-    a.coin(566, 55, 0.58);
-    a.counter(this.profile.coins, 634, 56, 92, 26, '#ffbe0b');
+    // Clean Tactile Pure-White Top Score Banner + Gold Coin Pill
+    a.rect(128, 25, 384, 64, '#0b132b', 32);
+    a.rect(131, 26, 378, 58, a.gradient(131, 26, 131, 84, ['#ffffff', '#f0f9ff']), 29, '#0b132b');
+    a.text(title, 320, 44, 19, '#0b132b', 'center', 900);
+    a.text(`${subtitle} · 점수 ${score}`, 320, 68, 15, '#0284c7', 'center', 850);
+
+    a.rect(530, 26, 166, 60, '#0b132b', 30);
+    a.rect(533, 28, 160, 54, '#1e293b', 27, accent);
+    a.coin(565, 55, 0.58);
+    a.counter(this.profile.coins, 634, 56, 92, 26, '#fde047');
   }
 
   gameOverOverlay(title, score, best) {
     const a = this.art;
-    a.rect(0, 0, 720, 1280, '#070f24cc');
-    a.rect(74, 390, 572, 430, '#0b132b', 38);
-    a.rect(78, 394, 564, 422, '#1e3a8a', 34, '#ffbe0b');
-    a.label(title, 360, 468, 42, '#ffbe0b', '#0b132b');
-    a.label(`이번 점수  ${score}`, 360, 552, 34, '#ffffff', '#0b132b');
-    a.label(`최고 기록  ${best}`, 360, 608, 24, '#00f5d4', '#0b132b');
-    a.rect(136, 672, 448, 104, '#0b132b', 32);
-    a.rect(140, 666, 440, 100, '#ff9f1c', 30, '#0b132b');
-    a.label('⚡ 터치하여 다시 한 판!', 360, 716, 32, '#ffffff', '#0b132b');
+    a.rect(0, 0, 720, 1280, '#09152bcc');
+    a.rect(72, 386, 576, 438, '#0b132b', 40);
+    a.rect(76, 388, 568, 426, '#fffdf7', 36, '#0b132b');
+    a.rect(92, 404, 536, 96, '#fde047', 26, '#0b132b');
+    a.label(title, 360, 452, 36, '#ffffff', '#0b132b');
+    a.text(`이번 점수  ${score}`, 360, 554, 36, '#0f172a', 'center', 900);
+    a.text(`최고 기록  ${best}`, 360, 612, 24, '#0284c7', 'center', 850);
+    a.rect(132, 668, 456, 108, '#b45309', 32, '#0b132b');
+    a.rect(132, 660, 456, 104, '#ff9f1c', 32, '#0b132b');
+    a.label('⚡ 터치하여 다시 한 판!', 360, 712, 32, '#ffffff', '#0b132b');
   }
 
+  // ==========================================================================
+  // 8 Bespoke Illustrated Kawaii Planets (별사탕 → 초승달 → 화성 → 지구 → 토성 → 천왕성 → 태양 → 초신성)
+  // ==========================================================================
   drawPlanetOrb(x, y, tier, angle = 0, scale = 1) {
     const a = this.art, c = a.c, info = PLANET_TIERS[tier] ?? PLANET_TIERS[0];
     const r = info.r * scale;
     c.save();
     c.translate(x, y);
     c.rotate(angle);
-    // Saturn ring back half for tier 4
-    if (tier === 4) {
-      c.save(); c.rotate(-0.28);
-      a.ellipse(0, 0, r * 1.42, r * 0.38, '#0b132b');
-      a.ellipse(0, 0, r * 1.34, r * 0.3, '#ffbe0b');
-      c.restore();
-    }
-    // Solar / Supernova outer corona spikes for tiers 6 & 7
-    if (tier >= 6) {
+
+    // Tier 0: Konpeito Spiky Star-Candy bumps around perimeter!
+    if (tier === 0) {
       for (let i = 0; i < 8; i++) {
-        const sa = (i * Math.PI) / 4 + this.time / 450;
-        a.star(Math.cos(sa) * (r * 0.96), Math.sin(sa) * (r * 0.96), r * 0.22, tier === 7 ? '#00f5d4' : '#ff9f1c');
+        const ba = (i * Math.PI) / 4;
+        a.ellipse(Math.cos(ba) * r * 0.9, Math.sin(ba) * r * 0.9, r * 0.28 + 3, r * 0.28 + 3, '#0b132b');
+      }
+      for (let i = 0; i < 8; i++) {
+        const ba = (i * Math.PI) / 4;
+        a.ellipse(Math.cos(ba) * r * 0.9, Math.sin(ba) * r * 0.9, r * 0.28, r * 0.28, '#ff70a6');
       }
     }
-    // Bold Cel-Shaded Planet Sphere
+
+    // Tier 4 (Saturn) & Tier 5 (Uranus): Back Half of Planetary Ring!
+    if (tier === 4 || tier === 5) {
+      const tilt = tier === 4 ? -0.24 : 0.34;
+      const ringCol = tier === 4 ? '#fde047' : '#bae6fd';
+      c.save(); c.rotate(tilt);
+      c.strokeStyle = '#0b132b'; c.lineWidth = Math.max(5, r * 0.2);
+      c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.36, 0, Math.PI, Math.PI * 2); c.stroke();
+      c.strokeStyle = ringCol; c.lineWidth = Math.max(3, r * 0.12);
+      c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.36, 0, Math.PI, Math.PI * 2); c.stroke();
+      c.restore();
+    }
+
+    // Tier 6 (Sun) & Tier 7 (Supernova): Scalloped Flame / Galaxy Corona!
+    if (tier >= 6) {
+      const petals = 12;
+      for (let i = 0; i < petals; i++) {
+        const sa = (i * Math.PI * 2) / petals + (this.reduced ? 0 : this.time / 600);
+        const px = Math.cos(sa) * r * 0.96, py = Math.sin(sa) * r * 0.96;
+        a.ellipse(px, py, r * 0.24 + 3, r * 0.24 + 3, '#0b132b');
+      }
+      for (let i = 0; i < petals; i++) {
+        const sa = (i * Math.PI * 2) / petals + (this.reduced ? 0 : this.time / 600);
+        const px = Math.cos(sa) * r * 0.96, py = Math.sin(sa) * r * 0.96;
+        a.ellipse(px, py, r * 0.23, r * 0.23, tier === 7 ? (i % 2 ? '#00f5d4' : '#f472b6') : (i % 2 ? '#ff595e' : '#ff9f1c'));
+      }
+    }
+
+    // Core Cel-Shaded Planet Sphere + Clipped Surface Details!
     a.ellipse(0, 0, r + 4.5, r + 4.5, '#0b132b');
     a.ellipse(0, 0, r, r, info.color);
-    a.ellipse(-r * 0.24, -r * 0.28, r * 0.45, r * 0.26, info.rim);
-    if (tier === 3) {
-      // Continents on Blue Earth
-      a.ellipse(r * 0.25, r * 0.12, r * 0.34, r * 0.24, '#06d6a0');
-      a.ellipse(-r * 0.3, r * 0.22, r * 0.24, r * 0.18, '#06d6a0');
+
+    c.save();
+    c.beginPath(); c.arc(0, 0, r - 1, 0, Math.PI * 2); c.clip();
+    if (tier === 1) {
+      // Honey Moon Craters
+      a.ellipse(-r * 0.42, -r * 0.22, r * 0.2, r * 0.16, '#f59e0b88');
+      a.ellipse(r * 0.45, r * 0.24, r * 0.22, r * 0.18, '#f59e0b88');
+      a.ellipse(r * 0.22, -r * 0.48, r * 0.13, r * 0.11, '#f59e0b88');
+    } else if (tier === 2) {
+      // Red Mars Polar Ice Cap & Rust Canyon Bands
+      a.ellipse(0, -r * 0.86, r * 0.65, r * 0.34, '#fff1f2');
+      a.rect(-r, r * 0.22, r * 2, r * 0.18, '#e11d4866');
+    } else if (tier === 3) {
+      // Lush Green Continents & Fluffy White Clouds on Blue Earth
+      a.ellipse(-r * 0.38, -r * 0.18, r * 0.42, r * 0.3, '#10b981');
+      a.ellipse(r * 0.38, r * 0.26, r * 0.44, r * 0.32, '#10b981');
+      a.ellipse(0, -r * 0.84, r * 0.62, r * 0.24, '#ffffffcc');
+      a.ellipse(r * 0.28, -r * 0.32, r * 0.34, r * 0.12, '#ffffffbb');
+    } else if (tier === 4) {
+      // Striped Gas Giant Bands
+      a.rect(-r, -r * 0.45, r * 2, r * 0.2, '#fed7aa88');
+      a.rect(-r, r * 0.18, r * 2, r * 0.22, '#c2410c66');
+    } else if (tier === 5) {
+      // Icy Cyan Uranus Storm Bands & Sparkles
+      a.rect(-r, -r * 0.42, r * 2, r * 0.22, '#ffffff66');
+      a.rect(-r, r * 0.22, r * 2, r * 0.2, '#0284c755');
+    } else if (tier === 7) {
+      // Swirling Supernova Nebula Bands
+      a.ellipse(0, 0, r * 0.72, r * 0.36, '#f472b666');
     }
-    // Cute Expressive Chibi Planet Face!
-    const eyeOff = Math.max(7, r * 0.28), eyeR = Math.max(3.5, r * 0.14);
-    a.ellipse(-eyeOff * 1.35, r * 0.12, eyeR * 0.95, eyeR * 0.55, '#ff4d8d88');
-    a.ellipse(eyeOff * 1.35, r * 0.12, eyeR * 0.95, eyeR * 0.55, '#ff4d8d88');
+    // Glossy Top-Left Specular Crescent
+    a.ellipse(-r * 0.28, -r * 0.32, r * 0.38, r * 0.22, '#ffffff88');
+    c.restore();
+
+    // Expressive Kawaii Planet Face (Varied by Tier!)
+    const eyeOff = Math.max(7, r * 0.28), eyeR = Math.max(3.6, r * 0.13);
+    a.ellipse(-eyeOff * 1.42, r * 0.1, eyeR * 0.95, eyeR * 0.55, '#fb7185aa');
+    a.ellipse(eyeOff * 1.42, r * 0.1, eyeR * 0.95, eyeR * 0.55, '#fb7185aa');
     for (const side of [-1, 1]) {
-      a.ellipse(side * eyeOff, -r * 0.04, eyeR, eyeR * 1.18, '#0b132b');
-      a.ellipse(side * eyeOff - eyeR * 0.28, -r * 0.09, eyeR * 0.38, eyeR * 0.42, '#ffffff');
+      if (tier === 1 && side === 1) {
+        // Cute wink on Moon!
+        a.line([[side * eyeOff - eyeR * 0.8, -r * 0.04], [side * eyeOff, -r * 0.12], [side * eyeOff + eyeR * 0.8, -r * 0.04]], '#0b132b', Math.max(2.5, r * 0.08));
+      } else {
+        a.ellipse(side * eyeOff, -r * 0.04, eyeR, eyeR * 1.15, '#0b132b');
+        if (tier >= 6) a.star(side * eyeOff, -r * 0.04, eyeR * 0.72, '#fde047');
+        else a.ellipse(side * eyeOff - eyeR * 0.28, -r * 0.09, eyeR * 0.38, eyeR * 0.42, '#ffffff');
+      }
     }
-    a.line([[-eyeR * 0.7, r * 0.14], [0, r * 0.23], [eyeR * 0.7, r * 0.14]], '#0b132b', Math.max(2.2, r * 0.07));
+    if (tier === 3 || tier >= 5) {
+      // Happy open `:D` mouth!
+      c.fillStyle = '#e11d48'; c.strokeStyle = '#0b132b'; c.lineWidth = Math.max(2, r * 0.06);
+      c.beginPath(); c.arc(0, r * 0.08, eyeR * 0.95, 0, Math.PI); c.closePath(); c.fill(); c.stroke();
+    } else {
+      a.line([[-eyeR * 0.7, r * 0.12], [0, r * 0.21], [eyeR * 0.7, r * 0.12]], '#0b132b', Math.max(2.4, r * 0.07));
+    }
+
+    // Tier 4 & Tier 5: FRONT Half of Planetary Ring arcing cleanly across the front!
+    if (tier === 4 || tier === 5) {
+      const tilt = tier === 4 ? -0.24 : 0.34;
+      const ringCol = tier === 4 ? '#fde047' : '#bae6fd';
+      c.save(); c.rotate(tilt);
+      c.strokeStyle = '#0b132b'; c.lineWidth = Math.max(5, r * 0.2);
+      c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.36, 0, 0.08, Math.PI - 0.08); c.stroke();
+      c.strokeStyle = ringCol; c.lineWidth = Math.max(3, r * 0.12);
+      c.beginPath(); c.ellipse(0, 0, r * 1.42, r * 0.36, 0, 0.08, Math.PI - 0.08); c.stroke();
+      c.restore();
+    }
     if (tier === 7) {
-      a.star(0, -r * 0.68, r * 0.26, '#ffbe0b');
+      a.poly([[-16, -r - 2], [-20, -r - 22], [-6, -r - 12], [0, -r - 26], [6, -r - 12], [20, -r - 22], [16, -r - 2]], '#fde047', '#0b132b', 3);
     }
     c.restore();
   }
 
   // ==========================================================================
-  // 1. 행성 팡팡 머지 (Planet Merge)
+  // 1. 행성 팡팡 머지 — Cozy Pastel-Sunset Cosmic Observatory + UFO Claw Crane!
   // ==========================================================================
   renderMerge(canHome) {
     const a = this.art, c = a.c, g = this.arcade.merge, s = g.state;
-    c.fillStyle = a.gradient(0, 0, 720, 1280, ['#0f172a', '#1e1b4b', '#311068']);
+    // Warm, cheerful twilight-to-peach-gold cosmic sky (NO gloomy dark gray!)
+    c.fillStyle = a.gradient(0, 0, 0, 1280, ['#312e81', '#6d28d9', '#db2777', '#fbcfe8']);
     c.fillRect(0, 0, 720, 1280);
-    for (let i = 0; i < 24; i++) {
-      a.star((i * 167 + 29) % 720, 110 + ((i * 89) % 1080), 2.5 + (i % 3), '#c4b5fd44');
+    for (let i = 0; i < 18; i++) {
+      a.star((i * 167 + 29) % 720, 104 + ((i * 61) % 360), 3 + (i % 3), '#fef08a88');
     }
+    // Soft Pastel Clouds behind Jar
+    a.ellipse(110, 420, 88, 28, '#ffffff2e');
+    a.ellipse(620, 520, 96, 30, '#ffffff2e');
 
-    // Next Orb Preview Badge (Top-Left below Home)
-    a.rect(38, 114, 152, 64, '#0b132b', 22, '#38bdf8');
-    a.label('다음', 80, 146, 17, '#bae6fd', '#0b132b');
-    this.drawPlanetOrb(146, 146, s.nextTier, 0, 0.58);
+    // Overhead UFO Crane Rail + Next Planet Preview Bubble
+    a.rect(44, 152, 632, 12, '#cbd5e1', 6, '#0b132b');
+    a.rect(34, 108, 154, 62, a.gradient(34, 108, 34, 170, ['#ffffff', '#fff7ed']), 22, '#0b132b');
+    a.text('다음', 76, 139, 17, '#0f172a', 'center', 900);
+    this.drawPlanetOrb(142, 139, s.nextTier, 0, 0.55);
 
-    // Glass Gravity Tank (x: 56..664, y: 268..1104)
-    a.rect(52, 264, 616, 848, '#0b132b88', 28);
-    a.rect(58, 268, 604, 836, '#1e293b88', 24, '#38bdf8');
-    // Danger Dashed Line at y = 278
-    const dangerPulse = s.dangerMs > 0 ? 0.55 + Math.sin(this.time / 80) * 0.4 : 0.35;
+    // Solid 3D Golden-Wood Arcade Pedestal Base supporting the Crystal Jar
+    a.rect(36, 1094, 648, 30, '#b45309', 14, '#0b132b');
+    a.rect(40, 1090, 640, 22, '#fbbf24', 11, '#0b132b');
+
+    // Luminous Translucent Crystal Jar (lets warm pastel cosmos glow softly through!)
+    a.rect(48, 260, 624, 844, '#0b132b', 30);
+    a.rect(54, 264, 612, 834, a.gradient(54, 264, 54, 1098, ['#ffffffd8', '#fff1f2dd', '#fef3c7e6']), 25, '#38bdf8');
+    // Glossy Crystal Jar Reflection Streaks & Rim Lip
+    a.rect(68, 286, 14, 780, '#ffffffb8', 7);
+    a.rect(638, 286, 10, 780, '#bae6fd99', 5);
+    a.rect(44, 254, 632, 18, '#bae6fd', 9, '#0b132b');
+
+    // Danger Dashed Line at y = 286
+    const dangerPulse = s.dangerMs > 0 ? 0.75 + Math.sin(this.time / 80) * 0.25 : 0.45;
     c.save(); c.globalAlpha = dangerPulse;
-    for (let lx = 74; lx < 640; lx += 34) {
-      a.line([[lx, 282], [lx + 18, 282]], s.dangerMs > 0 ? '#ff2a6d' : '#ffbe0b', 4);
+    for (let lx = 76; lx < 640; lx += 34) {
+      a.line([[lx, 288], [lx + 18, 288]], '#ef4444', 4);
     }
     c.restore();
 
-    // Aim Laser Guide & Hero Dropper at Top
+    // Cute UFO Claw Crane + Aim Guide!
     if (!s.over) {
-      c.save(); c.globalAlpha = 0.42;
-      a.line([[s.aimX, 238], [s.aimX, 1090]], '#00f5d4', 3.5);
+      c.save(); c.globalAlpha = 0.55;
+      for (let ly = 248; ly < 1082; ly += 26) {
+        a.line([[s.aimX, ly], [s.aimX, ly + 12]], '#0284c7', 4);
+      }
       c.restore();
-      a.toy(s.aimX, 198, 0.52, { time: this.time, run: false, palette: this.profile.palette });
+      const open = s.cooldownMs > 120 ? 16 : 0;
+      const cx = s.aimX;
+      // Mechanical Crane Claws
+      a.line([[cx - 18, 186], [cx - 34 - open, 218], [cx - 20 - open, 244]], '#0b132b', 9);
+      a.line([[cx - 18, 186], [cx - 34 - open, 218], [cx - 20 - open, 244]], '#cbd5e1', 4.5);
+      a.line([[cx + 18, 186], [cx + 34 + open, 218], [cx + 20 + open, 244]], '#0b132b', 9);
+      a.line([[cx + 18, 186], [cx + 34 + open, 218], [cx + 20 + open, 244]], '#cbd5e1', 4.5);
+      // UFO Crane Pod + Mini Astro-bot Pilot on Top
+      a.toy(cx, 166, 0.36, { time: this.time, run: false, palette: this.profile.palette });
+      a.ellipse(cx, 178, 44, 16, '#0b132b');
+      a.ellipse(cx, 178, 40, 12, '#fde047');
+      for (const lx of [-22, 0, 22]) a.ellipse(cx + lx, 178, 4.5, 4.5, '#00f5d4');
       if (s.cooldownMs <= 120) {
-        this.drawPlanetOrb(s.aimX, 232, s.currentTier, 0, 1);
+        this.drawPlanetOrb(cx, 232, s.currentTier, 0, 1);
       }
     }
 
@@ -134,259 +243,417 @@ export class FunRenderer {
       c.save();
       c.globalAlpha = Math.min(1, p.life / 220);
       c.strokeStyle = p.color;
-      c.lineWidth = 5 * (1 - prog) + 1;
+      c.lineWidth = 6 * (1 - prog) + 2;
       c.beginPath(); c.arc(p.x, p.y, p.r * (0.7 + prog * 0.9), 0, Math.PI * 2); c.stroke();
-      a.label(p.text, p.x, p.y - 24 - prog * 36, 26, '#ffbe0b', '#0b132b');
+      a.label(p.text, p.x, p.y - 24 - prog * 36, 28, '#fde047', '#0b132b');
       c.restore();
     }
 
-    // Bottom Planet Evolution Guide Bar (y: 1126..1244)
-    a.rect(48, 1128, 624, 112, '#0b132be6', 28, '#ffbe0b');
-    a.label('행성 진화 순서 · 같은 행성끼리 부딪히면 합체 폭발!', 360, 1152, 15, '#ffe89c', '#0b132b');
+    // Bottom Tactile Evolution Guide Card (y: 1134..1250)
+    a.rect(42, 1134, 636, 114, '#0b132b', 28);
+    a.rect(45, 1136, 630, 108, a.gradient(45, 1136, 45, 1244, ['#ffffff', '#fff7ed']), 25, '#0b132b');
+    a.text('행성 진화 순서 · 같은 행성끼리 닿으면 합체 폭발!', 360, 1158, 15, '#db2777', 'center', 900);
     PLANET_TIERS.forEach((t, idx) => {
-      const px = 94 + idx * 76, py = 1198;
+      const px = 94 + idx * 76, py = 1204;
       const sc = Math.min(0.72, 18 / t.r);
       this.drawPlanetOrb(px, py, idx, 0, sc);
       if (idx < PLANET_TIERS.length - 1) {
-        a.line([[px + 25, py], [px + 47, py]], '#64748b', 3);
+        a.poly([[px + 28, py - 5], [px + 38, py], [px + 28, py + 5]], '#94a3b8');
       }
     });
 
-    this.hudBar('🪐 행성 팡팡 머지', `최고 ${s.best}`, s.score, canHome);
-    if (s.over) this.gameOverOverlay('탱크가 가득 찼어요!', s.score, s.best);
+    this.hudBar('🪐 행성 팡팡 머지', `최고 ${s.best}`, s.score, canHome, '#f472b6');
+    if (s.over) this.gameOverOverlay('유리병이 가득 찼어요!', s.score, s.best);
   }
 
   // ==========================================================================
-  // 2. 멀티볼 벽돌깨기 (Neon Breaker)
+  // 2. 멀티볼 벽돌깨기 — Bright Toy-Block Pinball Carnival!
   // ==========================================================================
   renderBreaker(canHome) {
     const a = this.art, c = a.c, g = this.arcade.breaker, s = g.state;
-    c.fillStyle = a.gradient(0, 0, 720, 1280, ['#09152b', '#172554', '#0f172a']);
+    // Bright Royal-Sky Pinball Table Backdrop!
+    c.fillStyle = a.gradient(0, 0, 0, 1280, ['#1e3a8a', '#0284c7', '#0ea5e9']);
     c.fillRect(0, 0, 720, 1280);
-    // Arena Border
-    a.rect(28, 118, 664, 1020, '#0b132b88', 24, '#38bdf8');
 
-    // Lives & Active Power-up Status Pills
+    // Playfield Floor Star Medallion & Pinball Chevron Lanes (fills center with real pinball table charm!)
+    a.ellipse(360, 690, 136, 136, '#ffffff14');
+    a.ellipse(360, 690, 96, 96, '#ffffff18');
+    a.star(360, 690, 56, '#fde04728');
     for (let i = 0; i < 3; i++) {
-      a.star(66 + i * 34, 148, 13, '#0b132b');
-      a.star(66 + i * 34, 148, 10, i < s.lives ? '#ff2a6d' : '#334155');
+      const cy = 890 - i * 44;
+      a.line([[318, cy + 16], [360, cy], [402, cy + 16]], '#bae6fd38', 6);
     }
-    if (s.fireMs > 0) a.label('🔥 관통 파이어볼 가동!', 540, 148, 17, '#ff9f1c', '#0b132b');
-    else if (s.wideMs > 0) a.label('↔ 와이드 패들 가동!', 540, 148, 17, '#00f5d4', '#0b132b');
-    else a.label(`공 ${g.balls.length}개 · 좌우 드래그`, 540, 148, 16, '#94a3b8', '#0b132b');
 
-    // Cel-Shaded Crystal / Bomb / Core Bricks
+    // Chunky 3D Gold & Coral Pinball Side Bumpers!
+    a.rect(16, 114, 24, 1024, '#0b132b', 12);
+    a.rect(19, 117, 18, 1018, '#fbbf24', 9);
+    a.rect(680, 114, 24, 1024, '#0b132b', 12);
+    a.rect(683, 117, 18, 1018, '#fbbf24', 9);
+    for (const by of [280, 560, 840]) {
+      a.ellipse(28, by, 14, 26, '#0b132b'); a.ellipse(28, by, 10, 22, '#ff2a6d');
+      a.ellipse(692, by, 14, 26, '#0b132b'); a.ellipse(692, by, 10, 22, '#ff2a6d');
+    }
+
+    // Lives & Active Power-up Status Banner
+    a.rect(54, 124, 136, 40, '#0b132b88', 20);
+    for (let i = 0; i < 3; i++) {
+      a.star(84 + i * 38, 144, 14, '#0b132b');
+      a.star(84 + i * 38, 144, 10.5, i < s.lives ? '#ff2a6d' : '#475569');
+    }
+    a.rect(424, 124, 240, 40, '#0b132b88', 20);
+    if (s.fireMs > 0) a.label('★ 관통 파이어볼!', 544, 144, 16, '#fde047', '#0b132b');
+    else if (s.wideMs > 0) a.label('↔ 와이드 패들 가동!', 544, 144, 16, '#00f5d4', '#0b132b');
+    else a.label(`활성 볼 ${g.balls.length}개 · 드래그`, 544, 144, 15.5, '#ffffff', '#0b132b');
+
+    // Tactile 3D Lego Bricks, Sparking Bomb Blocks & Golden Star-Core Vaults!
     for (const b of g.bricks) {
       if (b.hp <= 0) continue;
       const pop = b.hitMs > 0 ? 3 : 0;
-      a.rect(b.x - b.w * 0.5 - pop, b.y - b.h * 0.5 - pop, b.w + pop * 2, b.h + pop * 2, '#0b132b', 11);
-      a.rect(b.x - b.w * 0.5 + 3 - pop, b.y - b.h * 0.5 + 3 - pop, b.w - 6 + pop * 2, b.h - 6 + pop * 2, b.hitMs > 0 ? '#ffffff' : b.color, 8);
-      a.rect(b.x - b.w * 0.5 + 8, b.y - b.h * 0.5 + 6, b.w - 16, 8, '#ffffff55', 4);
-      if (b.kind === 'bomb') a.label('폭탄', b.x, b.y + 2, 14, '#ffffff', '#0b132b');
-      else if (b.kind === 'core') a.label(`★ ${b.hp}`, b.x, b.y + 2, 16, '#ffffff', '#0b132b');
-      else if (b.hp > 1) a.label(b.hp, b.x, b.y + 2, 15, '#ffffff', '#0b132b');
+      const bx = b.x - b.w * 0.5 - pop, by = b.y - b.h * 0.5 - pop, bw = b.w + pop * 2, bh = b.h + pop * 2;
+      if (b.kind === 'bomb') {
+        a.rect(bx, by, bw, bh, '#0b132b', 11);
+        a.rect(bx + 3, by + 3, bw - 6, bh - 6, b.hitMs > 0 ? '#ffffff' : '#ef4444', 8);
+        a.ellipse(b.x, b.y + 2, 13, 13, '#0b132b');
+        a.line([[b.x + 6, b.y - 8], [b.x + 14, b.y - 15]], '#fde047', 3);
+        a.star(b.x + 15, b.y - 16, 6, '#fff3b0');
+      } else if (b.kind === 'core') {
+        a.rect(bx, by, bw, bh, '#0b132b', 12);
+        a.rect(bx + 3, by + 3, bw - 6, bh - 6, b.hitMs > 0 ? '#ffffff' : '#fbbf24', 9);
+        a.star(b.x - 16, b.y, 10, '#0b132b');
+        a.star(b.x - 16, b.y, 7.5, '#00f5d4');
+        a.label(b.hp, b.x + 12, b.y + 1, 16, '#ffffff', '#0b132b');
+      } else {
+        // 3D Toy Lego Brick with Studs!
+        a.stud(b.x - 18, by + 2, 8, 3, 4, b.color, '#ffffffaa');
+        a.stud(b.x + 18, by + 2, 8, 3, 4, b.color, '#ffffffaa');
+        a.rect(bx, by, bw, bh + 3, '#0b132b', 10);
+        a.rect(bx + 3, by + 3, bw - 6, bh - 6, b.hitMs > 0 ? '#ffffff' : b.color, 7);
+        a.rect(bx + 8, by + 5, bw - 16, 6, '#ffffff66', 3);
+        if (b.hp > 1) a.label(b.hp, b.x, b.y + 1, 15, '#ffffff', '#0b132b');
+      }
     }
 
-    // Falling Power-Up Capsules
+    // Falling Glossy Toy Capsules
     for (const d of g.drops) {
-      const col = d.kind === 'multiball' ? '#ffbe0b' : d.kind === 'wide' ? '#00f5d4' : '#ff2a6d';
-      const txt = d.kind === 'multiball' ? '×3 멀티볼' : d.kind === 'wide' ? '와이드' : '🔥 관통';
-      a.rect(d.x - 46, d.y - 18, 92, 36, '#0b132b', 18);
-      a.rect(d.x - 42, d.y - 14, 84, 28, col, 14, '#ffffff');
+      const col = d.kind === 'multiball' ? '#fbbf24' : d.kind === 'wide' ? '#00f5d4' : '#ff2a6d';
+      const txt = d.kind === 'multiball' ? '×3 멀티볼' : d.kind === 'wide' ? '↔ 와이드' : '★ 관통볼';
+      a.rect(d.x - 50, d.y - 19, 100, 38, '#0b132b', 19);
+      a.rect(d.x - 46, d.y - 16, 92, 32, col, 16, '#ffffff');
       a.label(txt, d.x, d.y, 14, '#ffffff', '#0b132b');
     }
 
-    // Hover Paddle + Star Uju Pilot below
-    const pw = g.paddleWidth;
-    a.rect(s.paddleX - pw * 0.5 - 4, 1074, pw + 8, 32, '#0b132b', 16);
-    a.rect(s.paddleX - pw * 0.5, 1078, pw, 24, s.fireMs > 0 ? '#ff9f1c' : '#00f5d4', 12, '#ffffff');
-    a.toy(s.paddleX, 1218, 0.62, { time: this.time, run: false, palette: this.profile.palette });
+    // Mecha-Bumper Hovercraft Paddle + Astro-bot Pilot!
+    const pw = g.paddleWidth, px = s.paddleX;
+    for (const side of [-1, 1]) {
+      a.poly([[px + side * (pw * 0.34 - 8), 1104], [px + side * (pw * 0.34 + 8), 1104], [px + side * pw * 0.34, 1126 + Math.sin(this.time / 45) * 5]], '#ff9f1c', '#0b132b', 2.5);
+    }
+    a.rect(px - pw * 0.5 - 4, 1072, pw + 8, 34, '#0b132b', 17);
+    a.rect(px - pw * 0.5, 1075, pw, 28, '#fffdf7', 14, '#0b132b');
+    a.rect(px - pw * 0.5 + 16, 1079, pw - 32, 18, s.fireMs > 0 ? '#ff595e' : '#00f5d4', 9);
+    a.ellipse(px - pw * 0.5 + 8, 1089, 13, 13, '#0b132b');
+    a.ellipse(px - pw * 0.5 + 8, 1089, 9.5, 9.5, '#ff2a6d');
+    a.ellipse(px + pw * 0.5 - 8, 1089, 13, 13, '#0b132b');
+    a.ellipse(px + pw * 0.5 - 8, 1089, 9.5, 9.5, '#ff2a6d');
+    a.toy(px, 1222, 0.62, { time: this.time, run: false, palette: this.profile.palette });
 
-    // Bouncing Plasma / Fire Balls
+    // Blazing Comet Balls
     for (const ball of g.balls) {
-      const col = s.fireMs > 0 ? '#ff595e' : '#fff3b0';
-      a.ellipse(ball.x - ball.vx * 0.015, ball.y - ball.vy * 0.015, ball.r * 0.85, ball.r * 0.85, s.fireMs > 0 ? '#ff9f1c88' : '#00f5d488');
+      const col = s.fireMs > 0 ? '#ff595e' : '#fde047';
+      const trailCol = s.fireMs > 0 ? '#ff9f1c88' : '#00f5d488';
+      for (let t = 3; t >= 1; t--) {
+        a.ellipse(ball.x - ball.vx * 0.008 * t, ball.y - ball.vy * 0.008 * t, ball.r * (1 - t * 0.2), ball.r * (1 - t * 0.2), trailCol);
+      }
       a.ellipse(ball.x, ball.y, ball.r + 3.5, ball.r + 3.5, '#0b132b');
       a.ellipse(ball.x, ball.y, ball.r, ball.r, col);
-      a.ellipse(ball.x - 3, ball.y - 3, 4, 4, '#ffffff');
+      a.ellipse(ball.x - 3, ball.y - 3, 4.5, 4.5, '#ffffff');
     }
 
-    this.hudBar('🧱 멀티볼 벽돌깨기', `${s.wave}단계`, s.score, canHome);
+    this.hudBar('🧱 멀티볼 벽돌깨기', `${s.wave}단계`, s.score, canHome, '#38bdf8');
     if (s.over) this.gameOverOverlay('아깝다! 다시 부숴볼까?', s.score, s.best);
   }
 
   // ==========================================================================
-  // 3. 은하 제트 슈팅 (Galaxy Shooter)
+  // 3. 은하 제트 슈팅 — Fantasy Nebula + Chibi Cockpit Starfighter + Dreadnought UFO!
   // ==========================================================================
   renderShooter(canHome) {
     const a = this.art, c = a.c, g = this.arcade.shooter, s = g.state;
-    c.fillStyle = a.gradient(0, 0, 720, 1280, ['#050816', '#131c46', '#1e1b4b']);
+    // Rich Space-Opera Berry-Violet-Magenta Nebula Backdrop!
+    c.fillStyle = a.gradient(0, 0, 0, 1280, ['#1e1b4b', '#4c1d95', '#831843', '#311068']);
     c.fillRect(0, 0, 720, 1280);
-    // Scrolling Starfield
-    for (let i = 0; i < 34; i++) {
+
+    // Parallax Nebula Clouds & Scenic Ringed Planet
+    const py = 220 + ((this.time * 0.03) % 900);
+    a.ellipse(140, 380, 180, 90, '#f472b61c');
+    a.ellipse(580, 720, 210, 110, '#38bdf81c');
+    c.save(); c.translate(586, py); c.rotate(-0.25);
+    a.ellipse(0, 0, 68, 16, '#fde04755');
+    a.ellipse(0, 0, 42, 42, '#fb718588');
+    c.restore();
+
+    // Multi-Speed Star Streaks
+    for (let i = 0; i < 32; i++) {
       const sx = (i * 193 + 41) % 720;
-      const sy = ((i * 137 + this.time * (0.18 + (i % 3) * 0.14)) % 1280);
-      a.rect(sx, sy, 3, 10 + (i % 3) * 6, i % 4 === 0 ? '#00f5d488' : '#ffffff66', 1.5);
+      const sy = ((i * 137 + this.time * (0.2 + (i % 3) * 0.15)) % 1280);
+      a.rect(sx, sy, 3.5, 12 + (i % 3) * 7, i % 3 === 0 ? '#00f5d4aa' : '#ffffff88', 2);
     }
 
-    // Player Lasers & Homing Missiles
+    // Player Twin/Fan Plasma Lasers & Homing Star-Missiles
     for (const b of g.bullets) {
       if (b.homing) {
-        a.star(b.x, b.y, 12, '#0b132b');
-        a.star(b.x, b.y, 9, '#ffbe0b');
+        a.ellipse(b.x, b.y + 12, 6, 12, '#ff9f1c88');
+        a.star(b.x, b.y, 14, '#0b132b');
+        a.star(b.x, b.y, 10, '#fde047');
       } else {
-        a.rect(b.x - 5, b.y - 16, 10, 32, '#0b132b', 5);
-        a.rect(b.x - 3, b.y - 13, 6, 26, s.power >= 3 ? '#00f5d4' : '#ffbe0b', 3);
+        a.rect(b.x - 6, b.y - 18, 12, 36, '#0b132b', 6);
+        a.rect(b.x - 3.5, b.y - 15, 7, 30, s.power >= 3 ? '#00f5d4' : '#fde047', 3.5);
+        a.rect(b.x - 1.5, b.y - 12, 3, 20, '#ffffff', 1.5);
       }
     }
 
-    // Power-up Drops
+    // Glossy Winged Power-up Badges
     for (const it of g.items) {
-      const col = it.kind === 'power' ? '#ffbe0b' : it.kind === 'shield' ? '#00f5d4' : '#ff2a6d';
-      const label = it.kind === 'power' ? 'P 진화' : it.kind === 'shield' ? '실드' : '폭탄';
-      a.ellipse(it.x, it.y, 28, 28, '#0b132b');
-      a.ellipse(it.x, it.y, 23, 23, col);
-      a.label(label, it.x, it.y, 14, '#ffffff', '#0b132b');
+      const col = it.kind === 'power' ? '#fbbf24' : it.kind === 'shield' ? '#00f5d4' : '#ff2a6d';
+      const label = it.kind === 'power' ? '★ 진화' : it.kind === 'shield' ? '★ 실드' : '★ 폭탄';
+      a.ellipse(it.x, it.y, 32, 32, '#0b132b');
+      a.ellipse(it.x, it.y, 27, 27, col);
+      a.ellipse(it.x - 7, it.y - 8, 9, 6, '#ffffff88');
+      a.label(label, it.x, it.y + 1, 14, '#ffffff', '#0b132b');
     }
 
-    // Enemies & Giant Alien UFO Mothership Boss
+    // Detailed Alien Enemies & Giant Dreadnought UFO Mothership!
     for (const e of g.enemies) {
       const flash = e.hitMs > 0;
       if (e.kind === 'boss') {
-        a.ellipse(e.x, e.y - 26, 62, 42, '#0b132b');
-        a.ellipse(e.x, e.y - 26, 55, 35, flash ? '#ffffff' : '#38bdf8');
-        a.ellipse(e.x, e.y + 6, 112, 42, '#0b132b');
-        a.ellipse(e.x, e.y + 6, 104, 34, flash ? '#fff3b0' : '#e11d48');
-        for (const lx of [-68, -34, 0, 34, 68]) a.ellipse(e.x + lx, e.y + 8, 9, 9, '#ffbe0b');
+        // Tractor-Beam Core Glow
+        a.poly([[e.x - 42, e.y + 28], [e.x + 42, e.y + 28], [e.x + 76, e.y + 92], [e.x - 76, e.y + 92]], '#00f5d428');
+        // Glass Commander Dome + Crowned Alien Boss Inside!
+        a.ellipse(e.x, e.y - 24, 66, 46, '#0b132b');
+        a.ellipse(e.x, e.y - 24, 60, 40, flash ? '#ffffff' : '#bae6fd');
+        // Alien King inside dome
+        a.ellipse(e.x, e.y - 18, 28, 24, '#0b132b');
+        a.ellipse(e.x, e.y - 18, 24, 20, '#10b981');
+        a.poly([[e.x - 14, e.y - 36], [e.x - 18, e.y - 50], [e.x, e.y - 40], [e.x + 18, e.y - 50], [e.x + 14, e.y - 36]], '#fde047', '#0b132b', 2.5);
+        a.ellipse(e.x - 9, e.y - 18, 5, 6, '#0b132b');
+        a.ellipse(e.x + 9, e.y - 18, 5, 6, '#0b132b');
+        // Armored Dreadnought Saucer Hull
+        a.ellipse(e.x, e.y + 10, 124, 42, '#0b132b');
+        a.ellipse(e.x, e.y + 10, 116, 35, flash ? '#fde047' : '#e11d48');
+        a.ellipse(e.x, e.y + 4, 96, 18, '#fb7185');
+        for (const lx of [-78, -39, 0, 39, 78]) {
+          a.ellipse(e.x + lx, e.y + 12, 11, 11, '#0b132b');
+          a.ellipse(e.x + lx, e.y + 12, 7.5, 7.5, '#fde047');
+        }
+        // 3 Under-Slung Laser Turrets jutting out beneath the saucer!
+        for (const tx of [-64, 0, 64]) {
+          a.rect(e.x + tx - 10, e.y + 38, 20, 20, '#475569', 6, '#0b132b');
+          a.ellipse(e.x + tx, e.y + 56, 6.5, 6.5, '#00f5d4');
+        }
         // Boss HP Bar
-        a.rect(e.x - 76, e.y - 82, 152, 14, '#0b132b', 7);
-        a.rect(e.x - 72, e.y - 79, 144 * Math.max(0, e.hp / e.maxHp), 8, '#00f5d4', 4);
+        a.rect(e.x - 92, e.y - 92, 184, 18, '#0b132b', 9);
+        a.rect(e.x - 88, e.y - 88, 176 * Math.max(0, e.hp / e.maxHp), 10, '#00f5d4', 5);
       } else if (e.kind === 'meteor') {
         a.poly([
-          [e.x, e.y - 36], [e.x + 34, e.y - 14], [e.x + 28, e.y + 28],
-          [e.x - 18, e.y + 34], [e.x - 36, e.y - 6]
-        ], flash ? '#ffffff' : '#64748b', '#0b132b', 4.5);
-        a.ellipse(e.x - 8, e.y - 6, 8, 7, '#475569');
+          [e.x - 6, e.y - 38], [e.x + 32, e.y - 20], [e.x + 38, e.y + 14],
+          [e.x + 14, e.y + 36], [e.x - 26, e.y + 30], [e.x - 38, e.y - 8]
+        ], flash ? '#ffffff' : '#78716c', '#0b132b', 4.5);
+        a.ellipse(e.x - 10, e.y - 8, 10, 8, '#57534e');
+        a.ellipse(e.x + 12, e.y + 10, 7, 6, '#57534e');
+        a.line([[e.x - 4, e.y + 4], [e.x + 8, e.y + 16]], '#fb923c', 3);
+      } else if (e.kind === 'cruiser') {
+        // Heavy Twin-Hull Purple Battlecruiser
+        a.poly([[e.x - 48, e.y - 28], [e.x + 48, e.y - 28], [e.x + 56, e.y + 12], [e.x + 24, e.y + 34], [e.x, e.y + 16], [e.x - 24, e.y + 34], [e.x - 56, e.y + 12]], flash ? '#ffffff' : '#9333ea', '#0b132b', 4.5);
+        a.ellipse(e.x, e.y - 2, 16, 18, '#0b132b');
+        a.ellipse(e.x, e.y - 2, 12, 14, '#fde047');
       } else {
-        const wing = e.kind === 'cruiser' ? 52 : 34;
-        const col = flash ? '#ffffff' : e.kind === 'cruiser' ? '#9b5de5' : '#ff2a6d';
-        a.poly([[e.x, e.y + 32], [e.x - wing, e.y - 22], [e.x, e.y - 10], [e.x + wing, e.y - 22]], col, '#0b132b', 4.5);
-        a.ellipse(e.x, e.y - 2, 12, 15, '#ffbe0b');
+        // Cute Horned Crimson Alien Viper!
+        a.poly([[e.x, e.y + 34], [e.x - 38, e.y - 18], [e.x - 14, e.y - 28], [e.x, e.y - 12], [e.x + 14, e.y - 28], [e.x + 38, e.y - 18]], flash ? '#ffffff' : '#f43f5e', '#0b132b', 4.5);
+        a.ellipse(e.x - 9, e.y + 2, 5, 4, '#fde047');
+        a.ellipse(e.x + 9, e.y + 2, 5, 4, '#fde047');
       }
     }
 
-    // Enemy Bullets
+    // Glowing Enemy Plasma Orbs
     for (const b of g.enemyBullets) {
-      a.ellipse(b.x, b.y, 11, 11, '#0b132b');
-      a.ellipse(b.x, b.y, 7.5, 7.5, '#ff2a6d');
-      a.ellipse(b.x, b.y, 3.5, 3.5, '#fff3b0');
+      a.ellipse(b.x, b.y, 12, 12, '#0b132b');
+      a.ellipse(b.x, b.y, 8.5, 8.5, '#ff2a6d');
+      a.ellipse(b.x, b.y, 4, 4, '#fff3b0');
     }
 
-    // Star Uju's Starfighter Jet
+    // Star Uju's Sleek White & Cobalt Chibi Starfighter + Wingman Bit-Drones!
     if (!s.over) {
       c.save();
       c.translate(s.x, s.y);
       if (s.invulnMs > 0 && Math.floor(this.time / 70) % 2 === 0) c.globalAlpha = 0.5;
-      // Afterburner Flames
-      const flame = 22 + Math.sin(this.time / 40) * 8;
-      a.poly([[-18, 28], [-8, 28], [-13, 28 + flame]], '#00f5d4', '#0b132b', 3);
-      a.poly([[8, 28], [18, 28], [13, 28 + flame]], '#00f5d4', '#0b132b', 3);
-      // Swept Starfighter Wings & Fuselage
-      a.poly([[0, -54], [58, 24], [22, 30], [0, 18], [-22, 30], [-58, 24]], '#2563eb', '#0b132b', 5);
-      a.poly([[0, -44], [38, 18], [0, 8], [-38, 18]], '#60a5fa');
-      a.ellipse(0, -4, 18, 22, '#0b132b');
-      a.ellipse(0, -4, 14, 18, '#00f5d4');
-      a.star(0, -4, 9, '#ffbe0b');
+
+      // Wingman Bit-Drones when Power >= 2
+      if (s.power >= 2) {
+        const bob = Math.sin(this.time / 140) * 5;
+        picoToy(a, -74, 8 + bob, 0.34, this.time);
+        picoToy(a, 74, 8 - bob, 0.34, this.time);
+      }
+
+      // Twin Layered Afterburner Plumes
+      const flame = 26 + Math.sin(this.time / 38) * 9;
+      for (const sx of [-17, 17]) {
+        a.poly([[sx - 8, 28], [sx + 8, 28], [sx, 28 + flame]], '#ff9f1c', '#0b132b', 3.5);
+        a.poly([[sx - 4, 28], [sx + 4, 28], [sx, 28 + flame * 0.6]], '#fff3b0');
+      }
+      // Wingtip Laser Pods
+      a.rect(-54, -8, 10, 28, '#00f5d4', 4, '#0b132b');
+      a.rect(44, -8, 10, 28, '#00f5d4', 4, '#0b132b');
+      // Main White-and-Blue Hero Starfighter Hull & Racing Stripes
+      a.poly([[0, -58], [58, 22], [24, 32], [0, 20], [-24, 32], [-58, 22]], '#fffdf7', '#0b132b', 5);
+      a.poly([[-52, 20], [-22, -6], [22, -6], [52, 20], [26, 26], [-26, 26]], '#2563eb', '#0b132b', 3);
+      a.poly([[0, -54], [12, -26], [-12, -26]], '#ff2a6d', '#0b132b', 2.5);
+      // Bubble Canopy with Astro-bot's Cute Star-Eyes Inside!
+      a.ellipse(0, -4, 22, 25, '#0b132b');
+      a.ellipse(0, -4, 18, 21, '#38bdf8');
+      a.ellipse(0, -2, 14, 12, '#0b132b');
+      a.star(-5, -2, 4.5, '#fde047');
+      a.star(5, -2, 4.5, '#fde047');
+      a.ellipse(-6, -13, 6, 4, '#ffffffaa');
+
       if (s.shield > 0) {
-        c.strokeStyle = '#00f5d4aa'; c.lineWidth = 4;
-        c.beginPath(); c.arc(0, 0, 62, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = '#00f5d4cc'; c.lineWidth = 5;
+        c.beginPath(); c.arc(0, 0, 66, 0, Math.PI * 2); c.stroke();
       }
       c.restore();
     }
 
-    // Bottom HP & Weapon Tier Bar
+    // Tactile Bottom Status Pill
+    a.rect(28, 1198, 664, 54, '#0b132bcc', 27, '#38bdf8');
     for (let i = 0; i < s.maxHp; i++) {
-      a.rect(42 + i * 38, 1218, 30, 18, i < s.hp ? '#00f5d4' : '#1e293b', 8, '#0b132b');
+      a.rect(52 + i * 40, 1215, 32, 20, i < s.hp ? '#00f5d4' : '#334155', 8, '#0b132b');
     }
-    a.label(`무기 ${s.power}단 · 실드 ${s.shield} · 드래그 조종`, 510, 1227, 16, '#ffe89c', '#0b132b');
+    a.label(`무기 ${s.power}단 · 실드 ${s.shield} · 드래그 조종`, 478, 1225, 16, '#fde047', '#0b132b');
 
-    this.hudBar('🚀 은하 제트 슈팅', `${s.wave}웨이브`, s.score, canHome);
+    this.hudBar('🚀 은하 제트 슈팅', `${s.wave}웨이브`, s.score, canHome, '#f472b6');
     if (s.over) this.gameOverOverlay('전투기 귀환! 다시 출격할까?', s.score, s.best);
   }
 
   // ==========================================================================
-  // 4. 스타 서바이벌 (Star Survivor — 360° Bullet-Heaven Swarm!)
+  // 4. 스타 서바이벌 — Sunlit Alien Emerald-Mint Arena (탕탕특공대 × Brawl Stars!)
   // ==========================================================================
   renderSurvivor(canHome) {
     const a = this.art, c = a.c, g = this.arcade.survivor, s = g.state;
-    c.fillStyle = a.gradient(0, 0, 720, 1280, ['#0f172a', '#1e293b', '#09152b']);
-    c.fillRect(0, 0, 720, 1280);
-    // Cyber Arena Grid
-    c.save(); c.strokeStyle = '#38bdf81c'; c.lineWidth = 2;
-    for (let gx = 40; gx < 720; gx += 80) { c.beginPath(); c.moveTo(gx, 110); c.lineTo(gx, 1250); c.stroke(); }
-    for (let gy = 140; gy < 1260; gy += 80) { c.beginPath(); c.moveTo(0, gy); c.lineTo(720, gy); c.stroke(); }
-    c.restore();
+    // Bright, Joyful Emerald-Mint Alien Park Turf (ZERO gloomy dark-gray Excel grid!)
+    a.cached('survivor-meadow-v2', [0, 0, 720, 1280], () => {
+      const c = a.c;
+      c.fillStyle = '#10b981';
+      c.fillRect(0, 0, 720, 1280);
+      for (let gx = 0; gx < 9; gx++) {
+        for (let gy = 1; gy < 16; gy++) {
+          if ((gx + gy) % 2 === 0) a.rect(gx * 80, gy * 80, 80, 80, '#05966955');
+        }
+      }
+      // Cute Grass Blades & Starflowers on Turf
+      for (let i = 0; i < 26; i++) {
+        const tx = 48 + ((i * 179) % 624), ty = 156 + ((i * 131) % 1010);
+        a.line([[tx - 5, ty], [tx - 8, ty - 9]], '#047857', 3);
+        a.line([[tx + 2, ty], [tx + 6, ty - 10]], '#047857', 3);
+        if (i % 3 === 0) a.ellipse(tx, ty + 3, 4.5, 4.5, '#fef08a');
+      }
+      // Arena Stone Border Frame
+      c.strokeStyle = '#065f46'; c.lineWidth = 12;
+      c.strokeRect(10, 104, 700, 1166);
+    });
 
-    // XP Level Progress Bar below Top HUD
-    a.rect(134, 98, 452, 22, '#0b132b', 11);
-    a.rect(138, 102, Math.max(14, 444 * (s.xp / Math.max(1, s.xpNeeded))), 14, '#00f5d4', 7);
-    a.label(`Lv.${s.level} · 격파 ${s.kills}`, 360, 109, 13.5, '#ffffff', '#0b132b');
+    // Crisp XP Level Progress Bar below Top HUD
+    a.rect(128, 96, 464, 26, '#0b132b', 13);
+    a.rect(132, 100, Math.max(18, 456 * (s.xp / Math.max(1, s.xpNeeded))), 18, '#fde047', 9);
+    a.label(`Lv.${s.level} · 격파 ${s.kills}`, 360, 109, 14, '#ffffff', '#0b132b');
 
-    // XP Gems & Pickups on Floor
+    // Sparkling XP Gems & Pickups on Bright Turf
     for (const gm of g.gems) {
       if (gm.kind === 'magnet') {
-        a.ellipse(gm.x, gm.y, 16, 16, '#0b132b');
-        a.ellipse(gm.x, gm.y, 12, 12, '#ffbe0b');
-        a.label('자석', gm.x, gm.y, 11, '#0b132b');
+        a.ellipse(gm.x, gm.y, 18, 18, '#0b132b');
+        a.ellipse(gm.x, gm.y, 14, 14, '#fde047');
+        a.label('자석', gm.x, gm.y, 11, '#ffffff', '#0b132b');
       } else if (gm.kind === 'heal') {
-        a.star(gm.x, gm.y, 15, '#0b132b');
-        a.star(gm.x, gm.y, 11, '#06d6a0');
+        a.star(gm.x, gm.y, 16, '#0b132b');
+        a.star(gm.x, gm.y, 12, '#ff2a6d');
       } else {
-        a.poly([[gm.x, gm.y - 10], [gm.x + 8, gm.y], [gm.x, gm.y + 10], [gm.x - 8, gm.y]], '#38bdf8', '#0b132b', 2.5);
+        a.poly([[gm.x, gm.y - 12], [gm.x + 10, gm.y], [gm.x, gm.y + 12], [gm.x - 10, gm.y]], '#38bdf8', '#0b132b', 3);
+        a.poly([[gm.x, gm.y - 7], [gm.x + 5, gm.y], [gm.x, gm.y + 7], [gm.x - 5, gm.y]], '#e0f2fe');
       }
     }
 
-    // Swarming Cute Alien Slimes & Elite Mechs
+    // Real Characterful Monsters: Horned Space-Slimes, Winged Bat-Bots & Armored Golem Elites!
     for (const m of g.mobs) {
-      const col = m.hitMs > 0 ? '#ffffff' : m.elite ? '#ff9f1c' : m.speeder ? '#ff2a6d' : '#a855f7';
-      a.ellipse(m.x, m.y + m.r * 0.65, m.r * 0.85, m.r * 0.3, '#050b1866');
-      a.ellipse(m.x, m.y, m.r + 3.5, m.r * 0.92 + 3.5, '#0b132b');
-      a.ellipse(m.x, m.y, m.r, m.r * 0.92, col);
-      for (const side of [-1, 1]) {
-        a.ellipse(m.x + side * m.r * 0.32, m.y - 2, m.r * 0.18, m.r * 0.22, '#0b132b');
-        a.ellipse(m.x + side * m.r * 0.32 - 2, m.y - 5, m.r * 0.08, m.r * 0.08, '#ffffff');
-      }
+      const flash = m.hitMs > 0;
+      const bounce = Math.sin(this.time / 130 + (m.id ?? m.x * 0.05)) * 2.5;
+      a.ellipse(m.x, m.y + m.r * 0.72, m.r * 0.85, m.r * 0.3, '#064e3b66');
       if (m.elite) {
-        a.rect(m.x - 28, m.y - m.r - 16, 56, 9, '#0b132b', 4);
-        a.rect(m.x - 26, m.y - m.r - 14, 52 * Math.max(0, m.hp / m.maxHp), 5, '#ffbe0b', 2.5);
+        // Armored Golden-Orange Crusher Golem!
+        a.poly([[m.x - m.r * 0.6, m.y - m.r * 0.6], [m.x - m.r * 0.95, m.y - m.r * 1.25], [m.x - m.r * 0.2, m.y - m.r * 0.85]], '#fde047', '#0b132b', 3.5);
+        a.poly([[m.x + m.r * 0.6, m.y - m.r * 0.6], [m.x + m.r * 0.95, m.y - m.r * 1.25], [m.x + m.r * 0.2, m.y - m.r * 0.85]], '#fde047', '#0b132b', 3.5);
+        a.rect(m.x - m.r - 4, m.y - m.r * 0.85 + bounce, m.r * 2 + 8, m.r * 1.7, '#0b132b', 18);
+        a.rect(m.x - m.r, m.y - m.r * 0.85 + 3 + bounce, m.r * 2, m.r * 1.7 - 6, flash ? '#ffffff' : '#ea580c', 15);
+        a.rect(m.x - m.r * 0.65, m.y - 8 + bounce, m.r * 1.3, 14, '#0b132b', 6);
+        a.ellipse(m.x - 10, m.y - 1 + bounce, 5, 4, '#fde047');
+        a.ellipse(m.x + 10, m.y - 1 + bounce, 5, 4, '#fde047');
+        a.rect(m.x - 30, m.y - m.r - 22, 60, 10, '#0b132b', 5);
+        a.rect(m.x - 28, m.y - m.r - 20, 56 * Math.max(0, m.hp / m.maxHp), 6, '#fde047', 3);
+      } else if (m.speeder) {
+        // Winged Crimson Bat-Bot!
+        a.poly([[m.x - m.r, m.y], [m.x - m.r * 1.7, m.y - 12 + bounce], [m.x - m.r * 1.3, m.y + 10]], '#0b132b', '#0b132b', 2);
+        a.poly([[m.x + m.r, m.y], [m.x + m.r * 1.7, m.y - 12 + bounce], [m.x + m.r * 1.3, m.y + 10]], '#0b132b', '#0b132b', 2);
+        a.ellipse(m.x, m.y + bounce, m.r + 3.5, m.r + 3.5, '#0b132b');
+        a.ellipse(m.x, m.y + bounce, m.r, m.r, flash ? '#ffffff' : '#f43f5e');
+        a.ellipse(m.x, m.y - 1 + bounce, m.r * 0.55, m.r * 0.32, '#0b132b');
+        a.ellipse(m.x, m.y - 1 + bounce, m.r * 0.3, m.r * 0.18, '#fde047');
+      } else {
+        // Bouncy Horned Purple Space-Slime with Angry Brows & Fang!
+        a.poly([[m.x - m.r * 0.55, m.y - m.r * 0.55 + bounce], [m.x - m.r * 0.85, m.y - m.r * 1.15 + bounce], [m.x - m.r * 0.2, m.y - m.r * 0.75 + bounce]], '#fde047', '#0b132b', 2.8);
+        a.poly([[m.x + m.r * 0.55, m.y - m.r * 0.55 + bounce], [m.x + m.r * 0.85, m.y - m.r * 1.15 + bounce], [m.x + m.r * 0.2, m.y - m.r * 0.75 + bounce]], '#fde047', '#0b132b', 2.8);
+        a.ellipse(m.x, m.y + bounce, m.r + 3.5, m.r * 0.9 + 3.5, '#0b132b');
+        a.ellipse(m.x, m.y + bounce, m.r, m.r * 0.9, flash ? '#ffffff' : '#9333ea');
+        a.ellipse(m.x - m.r * 0.3, m.y - m.r * 0.35 + bounce, m.r * 0.3, m.r * 0.16, '#d8b4fe');
+        for (const side of [-1, 1]) {
+          a.ellipse(m.x + side * m.r * 0.32, m.y - 1 + bounce, m.r * 0.2, m.r * 0.22, '#ffffff');
+          a.ellipse(m.x + side * m.r * 0.3, m.y + bounce, m.r * 0.11, m.r * 0.13, '#0b132b');
+        }
+        a.line([[m.x - m.r * 0.45, m.y - m.r * 0.24 + bounce], [m.x - m.r * 0.14, m.y - m.r * 0.12 + bounce]], '#0b132b', 2.8);
+        a.line([[m.x + m.r * 0.45, m.y - m.r * 0.24 + bounce], [m.x + m.r * 0.14, m.y - m.r * 0.12 + bounce]], '#0b132b', 2.8);
       }
     }
 
     // Chain Lightning Arcs
     for (const b of g.bolts) {
-      const mx = (b.x1 + b.x2) * 0.5 + (Math.sin(this.time) * 18);
+      const mx = (b.x1 + b.x2) * 0.5 + Math.sin(this.time) * 18;
       const my = (b.y1 + b.y2) * 0.5 - 16;
-      a.line([[b.x1, b.y1], [mx, my], [b.x2, b.y2]], '#00f5d4', 7);
-      a.line([[b.x1, b.y1], [mx, my], [b.x2, b.y2]], '#ffffff', 3);
+      a.line([[b.x1, b.y1], [mx, my], [b.x2, b.y2]], '#0b132b', 11);
+      a.line([[b.x1, b.y1], [mx, my], [b.x2, b.y2]], '#00f5d4', 6);
+      a.line([[b.x1, b.y1], [mx, my], [b.x2, b.y2]], '#ffffff', 2.5);
     }
 
-    // Auto-Blaster Projectiles
+    // Auto-Blaster Star Projectiles
     for (const sh of g.shots) {
-      a.star(sh.x, sh.y, 11, '#0b132b');
-      a.star(sh.x, sh.y, 8, '#ffbe0b');
+      a.star(sh.x, sh.y, 12, '#0b132b');
+      a.star(sh.x, sh.y, 8.5, '#fde047');
     }
 
-    // Hero Star Uju + Orbiting Star Sawblades!
+    // Spinning Toothed Mecha Guardian Chakram Sawblades!
     const bladeCount = Math.min(5, 2 + Math.floor(s.level / 2));
-    const bladeRadius = 96 + (s.level >= 5 ? 18 : 0);
-    c.save(); c.strokeStyle = '#00f5d433'; c.lineWidth = 2.5;
+    const bladeRadius = 98 + (s.level >= 5 ? 18 : 0);
+    c.save(); c.strokeStyle = '#ffffff66'; c.lineWidth = 3.5;
     c.beginPath(); c.arc(s.x, s.y - 20, bladeRadius, 0, Math.PI * 2); c.stroke(); c.restore();
     for (let b = 0; b < bladeCount; b++) {
       const ang = s.bladeAngle + (b * Math.PI * 2) / bladeCount;
       const bx = s.x + Math.cos(ang) * bladeRadius, by = s.y - 20 + Math.sin(ang) * bladeRadius;
-      a.star(bx, by, 20, '#0b132b');
-      a.star(bx, by, 15, b % 2 ? '#00f5d4' : '#ffbe0b');
-      a.ellipse(bx, by, 5, 5, '#ffffff');
+      c.save(); c.translate(bx, by); c.rotate(this.time / 42);
+      for (let tooth = 0; tooth < 6; tooth++) {
+        const ta = (tooth * Math.PI) / 3;
+        a.poly([
+          [Math.cos(ta) * 12, Math.sin(ta) * 12],
+          [Math.cos(ta + 0.35) * 24, Math.sin(ta + 0.35) * 24],
+          [Math.cos(ta + 0.7) * 12, Math.sin(ta + 0.7) * 12]
+        ], b % 2 ? '#00f5d4' : '#fde047', '#0b132b', 2.5);
+      }
+      a.ellipse(0, 0, 15, 15, '#0b132b');
+      a.ellipse(0, 0, 11, 11, '#fffdf7');
+      a.ellipse(0, 0, 5, 5, '#ff2a6d');
+      c.restore();
     }
 
     const moving = Math.hypot(s.vx, s.vz) > 0.05;
@@ -395,17 +662,19 @@ export class FunRenderer {
       gold: s.level >= 5, palette: this.profile.palette,
     });
     // Hero HP Bar right below feet
-    a.rect(s.x - 32, s.y + 26, 64, 10, '#0b132b', 5);
-    a.rect(s.x - 30, s.y + 28, 60 * Math.max(0, s.hp / s.maxHp), 6, '#06d6a0', 3);
+    a.rect(s.x - 34, s.y + 26, 68, 11, '#0b132b', 5.5);
+    a.rect(s.x - 31, s.y + 28.5, 62 * Math.max(0, s.hp / s.maxHp), 6, '#fde047', 3);
 
-    // Virtual Joystick feedback at bottom
+    // Tactile Virtual Joystick & Bottom Guide Pill
     const joy = this.joystick;
-    const jx = joy ? joy.x : 360, jy = joy ? joy.y : 1148;
+    const jx = joy ? joy.x : 360, jy = joy ? joy.y : 1138;
     a.ellipse(jx, jy, 44, 44, '#0b132b66');
-    a.ellipse(joy ? joy.knobX : jx, joy ? joy.knobY : jy, 20, 20, '#00f5d4bb');
-    a.label('드래그하여 360° 이동 · 무기 자동 진화!', 360, 1226, 16, '#bae6fd', '#0b132b');
+    a.ellipse(joy ? joy.knobX : jx, joy ? joy.knobY : jy, 22, 22, '#0b132b');
+    a.ellipse(joy ? joy.knobX : jx, joy ? joy.knobY : jy, 17, 17, '#fde047');
+    a.rect(136, 1204, 448, 42, '#0b132bb8', 21);
+    a.label('드래그하여 360° 이동 · 무기 자동 진화!', 360, 1225, 16, '#ffffff', '#0b132b');
 
-    this.hudBar('⚡ 스타 서바이벌', `Lv.${s.level}`, s.score, canHome);
+    this.hudBar('⚡ 스타 서바이벌', `Lv.${s.level}`, s.score, canHome, '#fde047');
     if (s.over) this.gameOverOverlay('포위망 돌파 종료! 다시 도전!', s.score, s.best);
   }
 }

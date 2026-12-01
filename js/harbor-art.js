@@ -1,3 +1,5 @@
+import { drawSpriteFit } from './sprites.js';
+
 export function trainParts(data={}){
   const p=data?.progress??data??{},b=p.battle??{},rescued=b.harbor?.rescued??0,battleCleared=b.cleared??0;
   const stairsCleared=p.stairs?.cleared??0,runnerCleared=p.runner?.cleared??0,plazaCleared=p.plaza?.cleared??0;
@@ -13,10 +15,11 @@ export function trainParts(data={}){
 }
 
 export function picoToy(a,x,y,scale=1,time=0){
-  // Super-Chibi Winged Holo-Fairy Bot (Pico) — Big Expressive Eyes & Rosy Cheeks!
+  const bob=Math.sin(time/200)*4;
+  a.ellipse(x,y+8*scale,22*scale,6*scale,'#07183244');
+  if(drawSpriteFit(a.c,'buddy_pico',x,y-44*scale+bob*scale,104*scale))return;
   const c=a.c;c.save();c.translate(x,y);c.scale(scale,scale);
-  const bob=Math.sin(time/200)*4;c.translate(0,bob);
-  a.ellipse(0,8,24,7,'#07183255');
+  c.translate(0,bob);
   for(const side of[-1,1]){
     const flap=Math.sin(time/140)*5;
     a.poly([[side*26,-48],[side*52,-68-flap],[side*46,-36-flap]],'#00f5d4','#0b132b',4);
@@ -45,10 +48,11 @@ export function picoToy(a,x,y,scale=1,time=0){
 }
 
 export function cocoToy(a,x,y,scale=1,time=0){
-  // 2-Head Super-Chibi Baby Dragon Engineer (Coco) — Big Cute Head, Tiny Stubby Body, Big Shiny Eyes & Golden Horns!
+  const bob=Math.abs(Math.sin(time/190))*3.5;
+  a.ellipse(x,y+7*scale,26*scale,7*scale,'#07183244');
+  if(drawSpriteFit(a.c,'buddy_coco',x,y-44*scale-bob*scale,102*scale))return;
   const c=a.c;c.save();c.translate(x,y);c.scale(scale,scale);
-  const bob=Math.abs(Math.sin(time/190))*3.5;c.translate(0,-bob);
-  a.ellipse(0,7,30,8,'#07183255');
+  c.translate(0,-bob);
   // Cute Stubby Dragon Tail & Tiny Body
   a.poly([[-12,-14],[-42,-24],[-32,-4],[-10,-4]],'#10b981','#0b132b',3.5);
   a.rect(-19,-36,38,32,'#0b132b',16);

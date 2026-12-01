@@ -115,12 +115,12 @@ export class Lobby {
       this.drawSpriteFit('bat', 90, -14, 46);
       this.drawSpriteFit('golem', 84, 24, 54);
       this.drawSpriteFit('xp_gem', -82, 26, 28);
-      this.drawSpriteFit('hero', 0, 6 + bob * 0.5, 68);
+      this.drawSpriteFit('pilot_run', 0, 6 + bob * 0.5, 74);
     }else if(mode==='battle'){
       a.rect(-140,24,280,34,'#cbd5e1dd',0,'#141026',2.5);
       this.drawSpriteFit('kraken', 0, -14 + bob * 0.5, 92);
-      this.drawSpriteFit('hero', -56, 24, 52);
-      this.drawSpriteFit('hero', 56, 24, 52);
+      this.drawSpriteFit('pilot_back', -54, 26, 58);
+      this.drawSpriteFit('pilot_back', 54, 26, 58);
       this.drawSpriteFit('star_coin', -98, -18, 28);
     }else if(mode==='stairs'){
       for(let i=0;i<3;i++){
@@ -128,16 +128,16 @@ export class Lobby {
         a.rect(sx-25,sy-8,50,16,i===0?'#fbbf24':'#fffdf9',8,'#141026',3);
       }
       this.drawSpriteFit('star_coin', 56, -34 + bob * 0.6, 30);
-      this.drawSpriteFit('hero', -46, -2 + bob * 0.6, 68);
+      this.drawSpriteFit('pilot_jump', -46, -4 + bob * 0.6, 74);
     }else if(mode==='runner'){
       a.rect(-140,30,280,14,'#2dd4bf',6,'#141026',3);
       this.drawSpriteFit('train', 52, 6, 86);
-      this.drawSpriteFit('hero', -58, 4 + bob * 0.8, 68);
+      this.drawSpriteFit('pilot_gold', -58, 2 + bob * 0.8, 74);
       this.drawSpriteFit('star_coin', -4, -18, 26);
     }else{
       a.ellipse(0,28,76,18,'#bae6fddd','#141026',3);
-      this.drawSpriteFit('hero', -22, 4 + bob * 0.5, 68);
-      this.drawSpriteFit('claw', 52, -10 - bob * 0.5, 56);
+      this.drawSpriteFit('hero', -22, 2 + bob * 0.5, 72);
+      this.drawSpriteFit('buddy_pico', 52, -10 - bob * 0.5, 56);
       this.drawSpriteFit('xp_gem', 38, 26, 28);
     }
     c.restore();
@@ -163,11 +163,8 @@ export class Lobby {
     // 2. Hero & Starlight Express Showcase Card
     a.rect(40,118,646,111,'#14102644',26);
     a.rect(37,113,646,111,'#fffdf9',26,'#141026',3.5);
-    a.ellipse(98,210,36,8,'#bae6fd');
-    if (!this.drawSpriteFit('hero', 98, 166 + bob * 0.5, 96)) {
-      a.toy(98,207,.57,{time:t,palette:this.profile.palette});
-    }
-    a.text('나만의 아스트로봇',164,142,20,'#141026','left',900);
+    a.toy(98,213,.56,{time:t,palette:this.profile.palette});
+    a.text('별빛 특공대 우주',164,142,20,'#141026','left',900);
     a.counter(`별빛특급 ${parts.doneCount}/4 · 전 게임 코인 공유`,164,169,212,14,'#0284c7','left');
     parts.ops.forEach((op,i)=>{
       const ox=180+i*44;

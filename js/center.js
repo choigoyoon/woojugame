@@ -1,6 +1,7 @@
 import { Art } from './art.js';
 import { CONFIG } from './config.js';
 import { PARTS, paletteFor } from './catalog.js';
+import { drawBg } from './sprites.js';
 
 const PERKS = Object.freeze({
   pilot: '⚡ 기본 파일럿 헬멧 · 밸런스 기동',
@@ -65,41 +66,49 @@ export class Center {
     }
     return null;
   }
-  background(title){const a=this.art,c=a.c;c.fillStyle=a.gradient(0,0,720,1280,['#122944','#30275b','#101f3d']);c.fillRect(0,0,720,1280);for(let i=0;i<20;i++)a.star((i*173)%720,(i*227+50)%1280,3,'#a7b9e733');a.home(true);a.text(title,390,65,32,'#fff0bd');}
+  background(title){
+    const a=this.art,c=a.c;
+    if(!drawBg(c,'bgSpace',0,0,720,1280)){
+      c.fillStyle=a.gradient(0,0,720,1280,['#122944','#30275b','#101f3d']);c.fillRect(0,0,720,1280);
+    }else{
+      a.rect(0,0,720,1280,'#0f172a44');
+    }
+    a.home(true);a.label(title,390,65,33,'#fde047','#141026');
+  }
   render(){
     if(this.keypad){this.renderKeypad();return;}
     if(this.stage==='dashboard'){this.dashboard();return;}
-    this.background('아스트로봇 커스텀 공방');const a=this.art,p=this.part;
-    a.ellipse(190,416,142,40,'#0b132b');
-    a.ellipse(190,412,134,34,p.legendary?'#ffbe0b':'#3b82f6');
-    a.ellipse(190,408,112,24,p.legendary?'#fff3b0':'#00f5d4');
+    this.background('별빛 특공대 커스텀 공방');const a=this.art,p=this.part;
+    a.ellipse(190,414,132,30,'#fffdf9','#141026',4);
+    a.ellipse(190,412,104,20,p.legendary?'#fde047':'#2dd4bf');
     if(p.legendary){
-      for(let i=0;i<8;i++){const ang=this.time/600+i*Math.PI/4;a.star(190+Math.cos(ang)*115,310+Math.sin(ang)*75,9,'#ffbe0b');}
+      for(let i=0;i<8;i++){const ang=this.time/600+i*Math.PI/4;a.star(190+Math.cos(ang)*115,310+Math.sin(ang)*75,9,'#fde047');}
     }
-    a.toy(186,397,1.34,{time:this.time,run:true,gold:p.legendary,glow:p.legendary?1:.4,palette:paletteFor({...this.profile.equipped,[this.slot]:p.id})});
-    a.rect(356,152,324,78,'#0b132b',24,'#4cc9f0');a.coin(398,191,.75);a.counter(this.profile.coins,442,193,210,32,'#ffbe0b','left');
-    a.label(p.name,516,268,31,'#fff6d6','#0b132b');
-    a.rect(356,294,320,36,p.legendary?'#4a3219':'#173354',12,p.legendary?'#ffbe0b':'#00f5d4');
-    a.text(p.legendary?'★ 전설 등급 · 특수 오라 발동':'★ 커스텀 등급 · 인게임 외형 & 이펙트',516,312,15.5,p.legendary?'#ffe694':'#9beeff');
-    a.rect(356,342,320,44,'#0b132b',14,'#4cc9f0');
-    a.counter(PERKS[p.id]??'모든 작전에 즉시 반영',516,364,296,15.5,'#00f5d4');
+    a.toy(188,404,1.38,{time:this.time,run:false,gold:p.legendary,glow:p.legendary?1:.4,palette:paletteFor({...this.profile.equipped,[this.slot]:p.id})});
+    a.rect(356,152,324,78,'#141026dd',24,'#fbbf24',3.2);a.coin(398,191,.82);a.counter(this.profile.coins,442,193,210,32,'#fde047','left');
+    a.label(p.name,516,268,32,'#ffffff','#141026');
+    a.rect(356,294,320,36,p.legendary?'#f59e0b':'#0284c7',14,'#141026',2.8);
+    a.text(p.legendary?'★ 전설 코스튬 · 황금 오라 발동':'★ 특공대 파츠 · 인게임 스킨 즉시 반영',516,312,15,'#ffffff');
+    a.rect(356,342,320,44,'#fffdf9',14,'#141026',3);
+    a.counter(PERKS[p.id]??'모든 작전에 즉시 반영',516,364,296,15,'#0f172a');
     for(const [i,slot]of ['head','body','back'].entries()){
-      a.rect(40+i*224,450,208,62,this.slot===slot?'#ffbe0b':'#1e3a8a',20,'#0b132b');
-      a.label(['헤드 기어','바디 아머','윙 부스터'][i],144+i*224,482,23,this.slot===slot?'#ffffff':'#c9dced','#0b132b');
+      a.rect(40+i*224,450,208,62,this.slot===slot?'#fbbf24':'#fffdf9',20,'#141026',3.2);
+      a.text(['헤드 기어','특공대 슈트','윙 부스터'][i],144+i*224,481,22,'#141026','center',900);
     }
     this.parts.forEach((part,i)=>{
       const x=36+i%2*342,y=540+Math.floor(i/2)*263,selected=part.id===this.selected,owned=this.profile.data.owned.includes(part.id);
-      a.rect(x,y+9,306,238,'#0b132b',24);
-      a.rect(x,y,306,238,selected?'#1d4ed8':part.legendary?'#3b1d6e':'#172a4f',24,selected?'#ffbe0b':part.legendary?'#ffbe0b':'#0b132b');
-      a.toy(x+86,y+162,.72,{time:this.time,run:selected,gold:part.legendary&&selected,palette:paletteFor({...this.profile.equipped,[this.slot]:part.id})});
-      if(part.legendary){a.star(x+268,y+34,18,'#0b132b');a.star(x+268,y+34,14,'#ffbe0b');}
-      a.label(part.name,x+212,y+72,20,'#fff5db','#0b132b');
-      a.label(owned?'✓ 보유 중':part.price+' 코인',x+212,y+112,23,owned?'#00f5d4':'#ffbe0b','#0b132b');
-      a.counter((PERKS[part.id]??'').replace(/^[^\s]+\s/,''),x+212,y+152,158,13,'#b8e4f5');
-      a.text(this.profile.data.equipped[this.slot]===part.id?'★ 현재 장착 중':part.legendary?'전설 파츠 (보호자 암호)':'탭하여 미리보기',x+153,y+208,15.5,this.profile.data.equipped[this.slot]===part.id?'#ffe885':'#bacde3');
+      a.rect(x+3,y+6,306,238,'#14102655',24);
+      a.rect(x,y,306,238,selected?'#fef9c3':'#fffdf9',24,selected?'#f59e0b':'#141026',selected?4.5:3.5);
+      a.ellipse(x+86,y+178,44,10,'#bae6fd');
+      a.toy(x+86,y+176,.74,{time:this.time,run:selected,gold:part.legendary&&selected,palette:paletteFor({...this.profile.equipped,[this.slot]:part.id})});
+      if(part.legendary){a.star(x+268,y+34,15,'#f59e0b','#141026',2.5);}
+      a.text(part.name,x+212,y+72,21,'#141026','center',900);
+      a.text(owned?'✓ 보유 중':part.price+' 코인',x+212,y+112,22,owned?'#059669':'#d97706','center',900);
+      a.counter((PERKS[part.id]??'').replace(/^[^\s]+\s/,''),x+212,y+152,158,13.5,'#475569');
+      a.text(this.profile.data.equipped[this.slot]===part.id?'★ 현재 장착 중':part.legendary?'전설 파츠 (보호자 암호)':'탭하여 미리보기',x+153,y+210,15,this.profile.data.equipped[this.slot]===part.id?'#db2777':'#64748b','center',900);
     });
-    const owned=this.profile.data.owned.includes(p.id);a.rect(80,1124,560,94,'#081c36',27);a.rect(80,1114,560,94,this.profile.coins>=p.price||owned?'#8de6cd':'#77919e',27,'#c7fff1');a.text(owned?'장착하기':p.price+' 코인으로 데려오기',360,1160,29,'#193f50');
-    if(this.message)a.text(this.message,360,1079,23,'#ffe3a4');
+    const owned=this.profile.data.owned.includes(p.id);a.rect(80,1114,560,94,this.profile.coins>=p.price||owned?'#fbbf24':'#94a3b8',27,'#141026',4);a.label(owned?'장착하기':p.price+' 코인으로 데려오기',360,1161,30,'#ffffff','#141026');
+    if(this.message)a.label(this.message,360,1079,23,'#fde047','#141026');
   }
   renderKeypad(){
     this.background(this.stage==='pin-buy'?'전설 파츠 해금':'보호자 확인');const a=this.art,gate=this.stage==='gate';

@@ -1,7 +1,7 @@
 import { AVATAR_PALETTE } from './profile.js';
 import { CONFIG } from './config.js';
 import { finish, shade, blockSprite } from './material.js';
-import { drawSprite } from './sprites.js';
+import { drawSprite, drawSpriteFit } from './sprites.js';
 
 const MOTION=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 const STAR_POINTS=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,d=i%2?.44:1;return[Math.cos(a)*d,Math.sin(a)*d];});
@@ -80,6 +80,7 @@ export class Art {
     });c.restore();
   }
   bag(x,y,scale=1) {
+    if (drawSpriteFit(this.c, 'item_bag', x, y + 6 * scale, 56 * scale)) return;
     const c=this.c;c.save();c.translate(x,y);c.scale(scale,scale);
     this.line([[-10,-9],[-10,-22],[10,-22],[10,-9]],'#0b132b',9);
     this.line([[-10,-9],[-10,-22],[10,-22],[10,-9]],'#00f5d4',4.5);
@@ -140,13 +141,56 @@ export class Art {
     const c=this.c,t=MOTION?.matches?0:time;
     if(MOTION?.matches){run=false;jump=0;pitch=0;squash=0;turn=0;}
     const phase=t/CONFIG.motion.avatarStrideMs;
-    const stride=run?Math.sin(phase):0,snap=run?Math.sin(phase*2):0,breath=Math.sin(t/460);
-    const lift=run?(Math.abs(stride)*8+Math.max(0,snap)*2.5):breath*2.5;
-    const lean=(run?stride*.065+(back?0:.035):Math.sin(t/1100)*.028)+pitch+turn*.13;
-    const stretch=1+jump*.11+(run?Math.abs(stride)*.045:0)-squash*.14;
-    const squashX=1-jump*.055-(run?Math.abs(stride)*.025:0)+squash*.15;
+    const stride=run?Math.sin(phase):0,snap=run?Math.sin(phase*2):0,breath=Math.sin(t/420);
+    const lift=run?(Math.abs(stride)*7+Math.max(0,snap)*2):breath*2.5;
+    const lean=(run?stride*.055+(back?0:.03):Math.sin(t/1100)*.022)+pitch+turn*.12;
+    const stretch=1+jump*.09+(run?Math.abs(stride)*.035:0)-squash*.12;
+    const squashX=1-jump*.045-(run?Math.abs(stride)*.02:0)+squash*.12;
+
+    // Select Hand-Illustrated Star Pilot Uju Sprite Pose & Skin!
+    const parts=palette?.parts??{};
+    let spriteKey='hero';
+    if(back){
+      spriteKey='pilot_back';
+    }else if(hurt){
+      spriteKey='pilot_hurt';
+    }else if(gold||parts.body==='solar'){
+      spriteKey='pilot_gold';
+    }else if(parts.body==='mint'){
+      spriteKey='pilot_mint';
+    }else if(parts.body==='armor'){
+      spriteKey='pilot_armor';
+    }else if(parts.head==='cat'){
+      spriteKey='pilot_mint';
+    }else if(parts.head==='visor'){
+      spriteKey='pilot_armor';
+    }else if(parts.head==='crown'||parts.back==='wings'){
+      spriteKey='pilot_gold';
+    }else if(jump>0.15){
+      spriteKey='pilot_jump';
+    }else if(run){
+      spriteKey=Math.floor(t/140)%2===0?'pilot_run':'hero';
+    }
+
+    // Attempt 100% Hand-Illustrated 2D Sprite Render (ground anchor at x, y)
+    c.save();
+    c.translate(x,y);
+    c.scale(scale,scale);
+    const shadowRx=Math.max(18,38-jump*10-lift*.4),shadowRy=Math.max(5,10-jump*3-lift*.15);
+    this.ellipse(0,2,shadowRx,shadowRy,'#06112444');
+    if(glow>0||gold||spriteKey==='pilot_gold'){
+      this.ellipse(0,-82,66,66,gold||spriteKey==='pilot_gold'?'#fde04726':'#38bdf822');
+    }
+    c.translate(run?stride*2:0,-lift);
+    c.rotate(lean);
+    c.scale(squashX,stretch);
+    if(flash>0)c.filter='brightness(1.65)';
+    const flipX=turn<-0.15;
+    const drawn=drawSpriteFit(c,spriteKey,0,-88,184,0,flipX);
+    c.restore();
+    if(drawn)return;
+
     c.save();c.translate(x,y);c.scale(scale,scale);
-    const shadowRx=Math.max(18,38-jump*10-lift*.4),shadowRy=Math.max(5,11-jump*3-lift*.15);
     this.ellipse(0,2,shadowRx,shadowRy,'#06112455');
     c.translate(run?stride*2:0,-lift);c.rotate(lean);c.scale(squashX,stretch);
 

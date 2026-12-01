@@ -206,15 +206,13 @@ export class FunRenderer {
       a.label(txt, d.x, d.y, 14.5, '#ffffff', '#141026');
     }
 
-    // Hover Paddle + Illustrated Hero Pilot!
+    // Hover Paddle + Illustrated Star Pilot Uju!
     const pw = g.paddleWidth, px = s.paddleX;
     a.rect(px - pw * 0.5, 1075, pw, 26, '#fffdf9', 13, '#141026', 3.5);
     a.rect(px - pw * 0.5 + 16, 1080, pw - 32, 16, s.fireMs > 0 ? '#ff595e' : '#2dd4bf', 8);
     a.ellipse(px - pw * 0.5 + 9, 1088, 9, 9, '#f43f5e', '#141026', 2.5);
     a.ellipse(px + pw * 0.5 - 9, 1088, 9, 9, '#f43f5e', '#141026', 2.5);
-    if (!this.drawSpriteFit('hero', px, 1188, 118)) {
-      a.toy(px, 1222, 0.62, { time: this.time, run: false, palette: this.profile.palette });
-    }
+    a.toy(px, 1236, 0.66, { time: this.time, run: Math.abs(s.axis) > 0.1, palette: this.profile.palette });
 
     for (const ball of g.balls) {
       const col = s.fireMs > 0 ? '#ff595e' : '#fde047';
@@ -299,19 +297,19 @@ export class FunRenderer {
       a.ellipse(b.x, b.y, 4, 4, '#fde047');
     }
 
-    // Hand-Painted Chibi Starfighter Jet!
+    // Hand-Painted Open-Cockpit Starfighter Jet + Winged Star-Drone Escorts!
     if (!s.over) {
       c.save();
       if (s.invulnMs > 0 && Math.floor(this.time / 70) % 2 === 0) c.globalAlpha = 0.5;
       if (s.power >= 2) {
         const bob = Math.sin(this.time / 140) * 5;
-        this.drawSpriteFit('sawblade', s.x - 76, s.y + 8 + bob, 38, this.time / 80);
-        this.drawSpriteFit('sawblade', s.x + 76, s.y + 8 - bob, 38, -this.time / 80);
+        this.drawSpriteFit('buddy_pico', s.x - 82, s.y + 8 + bob, 50);
+        this.drawSpriteFit('buddy_pico', s.x + 82, s.y + 8 - bob, 50, 0, true);
       }
-      this.drawSpriteFit('jet', s.x, s.y + Math.sin(this.time / 120) * 3, 146);
+      this.drawSpriteFit('jet', s.x, s.y + Math.sin(this.time / 120) * 3, 158);
       if (s.shield > 0) {
         c.strokeStyle = '#2dd4bfcc'; c.lineWidth = 5;
-        c.beginPath(); c.arc(s.x, s.y - 2, 74, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.arc(s.x, s.y - 2, 78, 0, Math.PI * 2); c.stroke();
       }
       c.restore();
     }
@@ -396,14 +394,16 @@ export class FunRenderer {
       this.drawSpriteFit('sawblade', bx, by, 54, this.time / 48);
     }
 
-    // Hand-Painted Hero Astro-Bot with Run Bob & Lean!
+    // Hand-Painted Star Pilot Uju with Dynamic 2-Frame Run Animation & Hurt/Solar Forms!
     const moving = Math.hypot(s.vx, s.vz) > 0.05;
-    const heroBob = moving ? Math.abs(Math.sin(this.time / 95)) * -7 : Math.sin(this.time / 320) * 2.5;
-    const heroLean = moving ? s.vx * 0.08 : 0;
-    a.ellipse(s.x, s.y + 22, 34, 10, '#14102644');
-    if (!this.drawSpriteFit('hero', s.x, s.y - 24 + heroBob, 118, heroLean, s.vx < -0.1)) {
-      a.toy(s.x, s.y + 16, 0.68, { time: this.time, run: moving, palette: this.profile.palette });
-    }
+    a.toy(s.x, s.y + 22, 0.68, {
+      time: this.time,
+      run: moving,
+      hurt: s.invulnMs > 600,
+      gold: s.level >= 7,
+      turn: s.vx < -0.08 ? -0.35 : s.vx > 0.08 ? 0.12 : 0,
+      palette: this.profile.palette,
+    });
     a.rect(s.x - 34, s.y + 28, 68, 11, '#141026', 5.5);
     a.rect(s.x - 31, s.y + 30.5, 62 * Math.max(0, s.hp / s.maxHp), 6, '#fde047', 3);
 

@@ -114,7 +114,7 @@ export class Juice {
   }
   frozen(){if(!this.hold)return false;this.art.c.drawImage(this.freeze,0,0,720,1280);return true;}
   render(){
-    if(!['stairs','battle','runner','plaza'].includes(this.mode))return;
+    if(!['stairs','battle','runner','plaza','merge','breaker','shooter','survivor'].includes(this.mode))return;
     const a=this.art,c=a.c,[tx,ty]=this.target,eq=this.profile?.equipped??{};
     c.save();c.beginPath();c.rect(0,132,720,1148);c.rect(tx-28,ty-28,56,56);c.clip();
     for(const p of this.trails){if(p.life<=0)continue;c.save();c.globalAlpha=(p.mint?.22:.11)*p.life/(p.mint?260:210);if(p.sprite)c.drawImage(p.sprite,p.x-115*p.scale,p.y-215*p.scale,230*p.scale,230*p.scale);else a.toy(p.x,p.y,p.scale,{palette:this.profile.palette,run:true,time:this.time-90});c.restore();}

@@ -5,6 +5,10 @@ export const SCORES=Object.freeze({
   battle:{title:'하늘 항구 출동',bpm:142,root:50,scale:[0,2,3,5,7,8,10],chords:[0,5,3,6],lead:'brass',melody:[0,0,-1,4,3,-1,2,0,4,4,5,-1,3,2,1,-1],bass:[0,12,0,7,0,12,10,7],swing:0},
   runner:{title:'황금 풍선 대시',bpm:136,root:65,scale:[0,2,4,7,9],chords:[0,4,3,0],lead:'pluck',melody:[0,2,4,3,-1,2,1,0,2,-1,3,4,2,1,0,3],bass:[0,-1,12,7,0,7,12,7],swing:.05},
   plaza:{title:'장난감 광장 산책',bpm:112,root:57,scale:[0,2,4,5,7,9,11],chords:[0,3,1,4],lead:'marimba',melody:[0,-1,4,2,1,-1,3,-1,2,4,-1,5,3,-1,1,0],bass:[0,-1,7,-1,9,-1,7,4],swing:.2},
+  merge:{title:'행성 팡팡 왈츠',bpm:118,root:64,scale:[0,2,4,7,9],chords:[0,3,4,2],lead:'bell',melody:[0,2,4,-1,5,4,2,0,1,2,4,-1,3,2,1,0],bass:[0,-1,7,-1,12,-1,7,4],swing:.14},
+  breaker:{title:'네온 핀볼 피버',bpm:138,root:58,scale:[0,2,4,5,7,9,11],chords:[0,4,5,3],lead:'pluck',melody:[0,2,4,7,5,4,2,0,2,4,6,7,5,-1,4,2],bass:[0,12,7,12,0,12,5,7],swing:0},
+  shooter:{title:'은하 제트 출격',bpm:148,root:52,scale:[0,2,3,5,7,8,10],chords:[0,6,5,4],lead:'brass',melody:[0,0,4,3,5,4,2,0,0,3,5,7,6,5,3,2],bass:[0,12,0,12,7,12,5,7],swing:0},
+  survivor:{title:'스타 서바이벌 비트',bpm:144,root:55,scale:[0,2,3,5,7,10],chords:[0,3,4,2],lead:'brass',melody:[0,2,3,5,4,3,2,0,2,3,5,7,5,-1,3,2],bass:[0,0,12,7,0,0,10,7],swing:0},
 });
 export const midi=note=>440*2**((note-69)/12);
 export function scoreFor(mode){return SCORES[mode]??SCORES.lobby;}

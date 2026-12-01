@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Profile } from '../js/profile.js';
+import { Arcade, PLAY_MODES } from '../js/arcade.js';
+import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor } from '../js/fun-games.js';
+
+const memory = () => {
+  const data = new Map();
+  return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+};
+
+test('Arcade supports all 8 diverse game modes and freezes inactive modes', () => {
+  const p = new Profile(memory());
+  const app = new Arcade(p, () => 0.4);
+  assert.equal(PLAY_MODES.length, 8);
+  for (const mode of ['merge', 'breaker', 'shooter', 'survivor']) {
+    assert.equal(app.enter(mode), true, mode);
+    app.advance(900);
+    assert.ok(app[mode].state.elapsedMs > 0, `${mode} advanced`);
+    assert.equal(app.home(false), true, `${mode} returned home`);
+    const frozen = app[mode].state.elapsedMs;
+    app.advance(1000);
+    assert.equal(app[mode].state.elapsedMs, frozen, `${mode} frozen in lobby`);
+  }
+});
+
+test('PlanetMerge drops orbs, merges matching planets into next tier, and credits shared coins', () => {
+  const p = new Profile(memory());
+  const g = new PlanetMerge(p, () => 0.2);
+  g.setPaused(false);
+  g.state.currentTier = 1;
+  g.state.nextTier = 1;
+  assert.equal(g.drop(360), true);
+  for (let i = 0; i < 65; i++) g.advance(25);
+  assert.equal(g.drop(360), true);
+  for (let i = 0; i < 65; i++) g.advance(25);
+  assert.ok(g.state.merges >= 1, 'two tier-1 moons merged into tier-2 Mars');
+  assert.ok(g.orbs.some(o => o.tier >= 2));
+  assert.ok(p.coins >= 3);
+});
+
+test('NeonBreaker bounces balls, splits multiball capsules, and chains bomb bricks', () => {
+  const p = new Profile(memory());
+  const g = new NeonBreaker(p, () => 0.1);
+  g.setPaused(false);
+  const initialBricks = g.bricks.filter(b => b.hp > 0).length;
+  g.drops.push({ x: 360, y: 1088, vy: 200, kind: 'multiball' });
+  g.advance(25);
+  assert.equal(g.balls.length, 3, 'multiball tripled active balls');
+  const bomb = g.bricks.find(b => b.kind === 'bomb');
+  g.damageBrick(bomb, bomb.x, bomb.y);
+  assert.ok(g.bricks.filter(b => b.hp > 0).length < initialBricks - 2, 'bomb brick triggered 3x3 chain blast');
+  assert.ok(p.coins > 0);
+});
+
+test('GalaxyShooter evolves weapons to 5-way + homing missiles and defeats UFO boss', () => {
+  const p = new Profile(memory());
+  const g = new GalaxyShooter(p, () => 0.3);
+  g.setPaused(false);
+  g.items.push({ x: g.state.x, y: g.state.y, vy: 0, kind: 'power' });
+  g.items.push({ x: g.state.x, y: g.state.y, vy: 0, kind: 'power' });
+  g.advance(20);
+  assert.equal(g.state.power, 3);
+  g.spawnBoss();
+  const boss = g.enemies.find(e => e.kind === 'boss');
+  assert.ok(boss);
+  boss.x = g.state.x;
+  boss.y = g.state.y - 120;
+  boss.hp = 10;
+  for (let i = 0; i < 20; i++) g.advance(20);
+  assert.equal(g.enemies.some(e => e.kind === 'boss'), false, 'boss destroyed');
+  assert.equal(g.state.wave, 2);
+  assert.ok(p.coins >= 35);
+});
+
+test('StarSurvivor slices swarm with orbiting blades, vacuums XP gems, and levels up', () => {
+  const p = new Profile(memory());
+  const g = new StarSurvivor(p, () => 0.5);
+  g.setPaused(false);
+  for (let i = 0; i < 8; i++) {
+    g.gems.push({ x: g.state.x + 10, y: g.state.y - 10, value: 2, kind: 'xp' });
+  }
+  for (let i = 0; i < 15; i++) g.advance(20);
+  assert.ok(g.state.level >= 2, 'leveled up from vacuumed XP gems');
+  assert.ok(p.coins >= 5);
+});

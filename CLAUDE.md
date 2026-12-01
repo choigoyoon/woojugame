@@ -12,8 +12,8 @@
    - 조작의 손맛, 레고 브릭 조립의 시각적 성취감, 별빛특급 구출 스토리가 중심(80%)이다. 판단·기억·수량·언어 요소는 플레이 흐름을 끊지 않는 인게임 부스터·단서(20%)로만 작동해야 한다.
 3. **금지어 및 훈계 노출 절대 금지**:
    - 화면·코드·문구 어디에도 `'교육'`, `'훈련'`, `'집중력'`, `'치료'`, `'학습'`, `'선생님 말씀'` 등의 단어를 노출하지 않는다 (`scripts/build-pwa.mjs` 및 `tests/harbor.test.js`가 자동 검사함).
-4. **외부 에셋 제로 (100% Procedural Canvas 2D & Web Audio API)**:
-   - 외부 이미지(`.png`, `.jpg`), 외부 사운드(`.mp3`, `.wav`), 외부 런타임 라이브러리를 사용하지 않는다. 모든 그래픽은 Canvas 2D 절차적 렌더링(`js/material.js`, `js/art.js`, `js/harbor-art.js`)으로, 모든 사운드는 Web Audio API(`js/sound.js`)로 합성한다.
+4. **제로 외부 런타임 의존성 (로컬 2D 일러스트 아틀라스 & Web Audio API)**:
+   - 외부 CDN·네트워크 요청 없이 로컬 번들된 2D 손그림 스프라이트 아틀라스(`assets/*.webp`, `js/sprites.js`), 내장 `Jua` 폰트(`assets/jua-game.ttf`), Canvas 2D(`js/art.js`, `js/harbor-art.js`), Web Audio API + ZzFX(`js/audio.js`, `js/music.js`, `js/zzfx.js`)만으로 100% 오프라인 동작한다.
 
 ---
 
@@ -32,29 +32,34 @@
 ```text
 index.html                  # 단일 진입점 (9:16 캔버스 + 접근성 라이브 영역)
 manifest.json / sw.js       # 오프라인 PWA 매니페스트 및 자동 생성 서비스 워커
-css/style.css               # 반응형 뷰포트, 안전 영역, 터치 액션 제어
+css/style.css               # 반응형 뷰포트, 안전 영역, 터치 액션 제어, Jua @font-face
+assets/                     # 2D 손그림 스프라이트 아틀라스, 배경, 10장 스토리 컷신(.webp), Jua 폰트(.ttf)
 js/
-├── main.js                 # 앱 상태 머신 (lobby/shop/center/stairs/runner/plaza/battle), 입력 라우팅
-├── constants.js            # 캔버스 규격, 물리 상수, 테마 팔레트, 상점 코스튬·무기 테이블
-├── profile.js              # ProfileStorage v4 (스키마 검증, 마이그레이션, 섀도 백업, 스타/진행도)
-├── perf.js                 # AdaptiveQualityGovernor (high/medium/low 자동 품질 조절 및 FPS 계측)
-├── sound.js                # Web Audio API 절차적 효과음·배경음 합성기
-├── material.js             # 오프스크린 3D 레고 스터드 블록, 구름, 나무, 스파크 스프라이트 캐시
-├── art.js                  # 레고 미니피겨(머리 스터드, C자 집게손, 2관절 팔다리), 골드 스터드 코인
-├── harbor-art.js           # 별빛특급 4파츠(trainParts), 레고 기차·객차, 삐코(picoToy), 코코(cocoToy)
-├── lobby.js                # 3구역 무겹침 히어로 선반(아바타/작전현황/기차도크) & 2×2 작전 카드
-├── center.js               # 레고 커스텀 조립 공방(Shop) & 보호자 센터(2초 롱프레스 + 곱셈 게이트)
-├── game.js                 # [작전 2: 블록 계단 점프] 시뮬레이션 코어
-├── scenarios.js            # [작전 2] 등대 다리 현장 판단 시나리오 데이터
-├── renderer.js             # [작전 2] 계단, 구름 등대, 고도 게이지, 2관절 점프 렌더러
-├── puzzle-renderer.js      # [작전 2] 갈라진 구름 다리 선택 이벤트 렌더러
-├── runner.js               # [작전 3: 슈퍼 블록 런] 폭주 객차 추격 시뮬레이션 코어
-├── word-data.js            # [작전 3] 행동 단서 및 어휘 브릭 데이터
-├── plaza.js                # [작전 4: 블록 광장 심부름] 엔진 코어 부품 수거 시뮬레이션 코어
-├── plaza-data.js           # [작전 4] 엔진 부품 도면 및 광장 작업대 배치 데이터
-├── adventure-renderer.js   # [작전 3 & 4] 러너·광장 통합 렌더러
-├── battle.js               # [작전 1: 다리 배틀 런] 2선로 분대·보스전 시뮬레이션 코어
-└── battle-renderer.js      # [작전 1] 3종 레고 보스 크레인, 잠금 볼트 HUD, 탄종별 발사체 렌더러
+├── boot.js / pwa.js        # 서비스 워커 설치·일관성 보장 부트스트랩 및 안전한 버전 업데이트 배너
+├── main.js                 # 앱 상태 머신 (lobby/story/profile/parents + 8종 게임 모드), 입력·렌더 루프
+├── arcade.js               # 8종 게임 통합 시뮬레이션 클럭, 홈 오터치 가드(800ms), 공유 지갑 연동
+├── config.js / catalog.js  # 캔버스 규격, 물리·밸런스 상수, 코스튬 파츠 카탈로그 및 팔레트
+├── engine.js               # 고정 타임스텝(5ms), 오브젝트 풀, 입력 버퍼, 카메라 리그, 콜아웃 풀, 햅틱
+├── frame-budget.js         # 60fps 페이서(FramePacer) 및 적응형 해상도 스케일러(FrameBudget)
+├── profile.js              # Profile v4 (스키마 검증, 마이그레이션, 이중 백업, PBKDF2 보호자 PIN)
+├── audio.js / music.js     # Web Audio API 10모드 시퀀서, ZzFX 효과음, 한국어 로컬 TTS 안전 가드
+├── sprites.js / art.js     # 2D 스프라이트 아틀라스 로더 및 2D 캐릭터·UI 드로잉 프리미티브
+├── harbor-art.js           # 별빛특급 4파츠(trainParts), 열차·객차, 피코(picoToy), 코코(cocoToy)
+├── story.js                # 10장(40장면) 동화 극장 및 인게임 8모드 4단계(기·승·전·결) 실시간 말풍선 디렉터
+├── lobby.js / center.js    # 8종 오락실 로비 쇼케이스, 커스텀 공방(Shop), 보호자 센터
+├── fun-games.js            # [1~4구역] 행성 팡팡 머지, 멀티볼 벽돌깨기, 은하 제트 슈팅, 스타 서바이벌 코어
+├── fun-renderer.js         # [1~4구역] 4종 아케이드 전용 2D 렌더러 및 게임오버·복구 목표 오버레이
+├── battle.js / campaign.js # [5구역: 다리 배틀 런] 분대·연산 게이트·무기 진화·체크포인트 시뮬레이션
+├── harbor.js               # [5구역] 크라켄 잠금 볼트, 보급 갈림길, 기차 구출 미션 디렉터
+├── battle-renderer.js      # [5구역] 대왕 크라켄 보스전, 분대 사격, 전술 신호 배너 및 결과 렌더러
+├── game.js / scenarios.js  # [6구역: 블록 계단 점프] 계단 등반, 돌풍 브레이크, 50층 다리 퍼즐 코어
+├── renderer.js             # [6구역] 2D 구름돌·별빛 계단 쿠션, 등대 배경, 스프링 물리 렌더러
+├── puzzle-renderer.js      # [6구역] 구름 등대 스타 브릿지 퍼즐 렌더러
+├── adventure.js            # [7~8구역] 공통 고정 스텝 어드벤처 체크포인트 베이스
+├── runner.js / sentences.js# [7구역: 슈퍼 블록 런] 폭주 객차 추격, 3단 부스터 합체, 황금 질주 코어
+├── plaza.js                # [8구역: 우주 광장 도킹] 쿼터뷰 스타 코어 수거 및 원자로 도킹 코어
+├── adventure-renderer.js   # [7~8구역] 슈퍼 블록 런 및 우주 광장 도킹 통합 2D 렌더러
+└── juice.js                # 히트스톱(50ms), 바운싱 크리스탈 파편, 지갑 코인 궤적, 아케이드 콜아웃
 ```
 
 ---

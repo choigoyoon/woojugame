@@ -1,7 +1,6 @@
 import { ACTION, CONFIG, MODE } from './config.js';
 import { Art } from './art.js';
 import { AVATAR_PALETTE } from './profile.js';
-import { webglStage } from './webgl-stage.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);

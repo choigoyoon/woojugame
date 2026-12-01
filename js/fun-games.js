@@ -93,6 +93,7 @@ export class PlanetMerge {
     this.nextId = 1;
   }
   setPaused(p) { this.state.paused = Boolean(p); }
+  restart() { this.reset(); this.state.paused = false; return true; }
   takeEvents() { return this.events.splice(0); }
   emit(e) { if (this.events.length < 64) this.events.push(e); }
   aim(x) {
@@ -101,8 +102,7 @@ export class PlanetMerge {
     this.state.aimX = clamp(x, 66 + r, 654 - r);
   }
   drop(x = this.state.aimX) {
-    if (this.state.paused) return false;
-    if (this.state.over) { this.reset(); this.state.paused = false; return true; }
+    if (this.state.paused || this.state.over) return false;
     this.aim(x);
     if (this.state.cooldownMs > 0 || this.orbs.length >= 72) return false;
     const tier = this.state.currentTier;
@@ -184,16 +184,12 @@ export class PlanetMerge {
       const [i, j] = mergedPair;
       const a = this.orbs[i], b = this.orbs[j];
       const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+      const supernova = a.tier === PLANET_TIERS.length - 1;
       const nextTier = Math.min(PLANET_TIERS.length - 1, a.tier + 1);
       const info = PLANET_TIERS[nextTier];
       this.orbs.splice(j, 1);
       this.orbs.splice(i, 1);
-      // Supernova tier 7 + tier 7 bursts into a massive coin jackpot!
-      if (a.tier === PLANET_TIERS.length - 1) {
-        s.score += 1500;
-        this.profile?.credit(50);
-        this.emit({ type: 'wave-clear', final: true, coins: 50, x: mx, y: my, mergeChain: true, callout: ['★ 초신성 대폭발! ★', '#fde047'] });
-      } else {
+      if (!supernova) {
         this.orbs.push({
           id: this.nextId++,
           tier: nextTier,
@@ -221,14 +217,18 @@ export class PlanetMerge {
       this.maxMerges = Math.max(this.maxMerges, s.merges);
       s.maxTier = Math.max(s.maxTier, nextTier);
       this.maxTier = Math.max(this.maxTier, s.maxTier);
-      const pts = info.score * s.combo;
-      const coins = info.coins + (s.combo >= 3 ? 2 : 0);
+      const pts = (supernova ? 1500 : info.score) * s.combo;
+      const coins = (supernova ? 50 : info.coins) + (s.combo >= 3 ? 2 : 0);
       s.score += pts;
       this.best = s.best = Math.max(this.best, s.score);
       writeFunRecord(this.profile, 'merge', { best: this.best, maxMerges: this.maxMerges, maxTier: this.maxTier });
       this.profile?.credit(coins);
       if (this.pops.length < 16) this.pops.push({ x: mx, y: my, r: info.r, color: info.color, text: s.combo > 1 ? `연쇄 ×${s.combo}! +${pts}` : `+${pts}`, life: 520 });
-      this.emit({ type: nextTier >= 5 || s.combo >= 3 ? 'explode' : 'merge-pop', tier: nextTier, boss: nextTier >= 6, coins, x: mx, y: my, combo: s.combo, callout: nextTier >= 4 ? [`★ ${info.name} 탄생!`, '#fde047'] : false });
+      if (supernova) {
+        this.emit({ type: 'wave-clear', final: true, coins, x: mx, y: my, combo: s.combo, mergeChain: true, callout: ['★ 초신성 대폭발! ★', '#fde047'] });
+      } else {
+        this.emit({ type: nextTier >= 5 || s.combo >= 3 ? 'explode' : 'merge-pop', tier: nextTier, boss: nextTier >= 6, coins, x: mx, y: my, combo: s.combo, callout: nextTier >= 4 ? [`★ ${info.name} 탄생!`, '#fde047'] : false });
+      }
     }
     // Danger line check at y = 294 (only for settled orbs older than 950ms)
     const overflowing = this.orbs.some(o => o.ageMs > 950 && o.y - o.r < 294 && Math.abs(o.vy) < 180);
@@ -309,13 +309,13 @@ export class NeonBreaker {
     this.spawnBall(360, 1045, 200, -560);
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) this.state.axis = 0; }
+  restart() { this.reset(); this.state.paused = false; return true; }
   setAxis(a) { this.state.axis = Number.isFinite(a) ? clamp(a, -1, 1) : 0; }
   takeEvents() { return this.events.splice(0); }
   emit(e) { if (this.events.length < 64) this.events.push(e); }
   get paddleWidth() { return this.state.wideMs > 0 ? 252 : 178; }
   steer(x) {
-    if (this.state.paused) return;
-    if (this.state.over) { this.reset(); this.state.paused = false; return; }
+    if (this.state.paused || this.state.over) return;
     if (Number.isFinite(x)) {
       const hw = this.paddleWidth * 0.5;
       this.state.targetX = clamp(x, 42 + hw, 678 - hw);
@@ -545,12 +545,12 @@ export class GalaxyShooter {
     };
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) { this.state.axisX = 0; this.state.axisY = 0; } }
+  restart() { this.reset(); this.state.paused = false; return true; }
   setAxes(ax, ay) { this.state.axisX = clamp(ax || 0, -1, 1); this.state.axisY = clamp(ay || 0, -1, 1); }
   takeEvents() { return this.events.splice(0); }
   emit(e) { if (this.events.length < 64) this.events.push(e); }
   moveTo(x, y) {
-    if (this.state.paused) return;
-    if (this.state.over) { this.reset(); this.state.paused = false; return; }
+    if (this.state.paused || this.state.over) return;
     if (Number.isFinite(x) && Number.isFinite(y)) {
       this.state.targetX = clamp(x, 64, 656);
       this.state.targetY = clamp(y - 55, 220, 1140);
@@ -644,18 +644,20 @@ export class GalaxyShooter {
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       if (b.homing && this.enemies.length > 0) {
-        let target = this.enemies[0], bestDist = Infinity;
+        let target = null, bestDist = Infinity;
         for (const cand of this.enemies) {
           if (cand.y > -20 && cand.y < b.y + 140) {
             const d = Math.hypot(cand.x - b.x, cand.y - b.y);
             if (d < bestDist) { bestDist = d; target = cand; }
           }
         }
-        const ang = Math.atan2(target.y - b.y, target.x - b.x);
-        b.vx += Math.cos(ang) * 1800 * dt;
-        b.vy += Math.sin(ang) * 1800 * dt;
-        const spd = Math.hypot(b.vx, b.vy);
-        if (spd > 940) { b.vx = (b.vx / spd) * 940; b.vy = (b.vy / spd) * 940; }
+        if (target) {
+          const ang = Math.atan2(target.y - b.y, target.x - b.x);
+          b.vx += Math.cos(ang) * 1800 * dt;
+          b.vy += Math.sin(ang) * 1800 * dt;
+          const spd = Math.hypot(b.vx, b.vy);
+          if (spd > 940) { b.vx = (b.vx / spd) * 940; b.vy = (b.vy / spd) * 940; }
+        }
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
       let spent = b.y < -40 || b.x < -40 || b.x > 760 || b.y > 1320;
@@ -763,6 +765,7 @@ export class GalaxyShooter {
         } else {
           // Nova Bomb wipes all enemy bullets & damages all enemies on screen!
           this.enemyBullets.length = 0;
+          let bossKilled = false, killCoins = 0;
           for (let j = this.enemies.length - 1; j >= 0; j--) {
             const e = this.enemies[j];
             e.hp -= 180;
@@ -770,8 +773,11 @@ export class GalaxyShooter {
               const boss = e.kind === 'boss';
               this.enemies.splice(j, 1);
               s.score += boss ? 1000 : 80;
-              this.profile?.credit(boss ? 35 : 3);
+              const c = boss ? 35 : 3;
+              killCoins += c;
+              this.profile?.credit(c);
               if (boss) {
+                bossKilled = true;
                 s.wave += 1;
                 this.maxWave = Math.max(this.maxWave, s.wave);
                 s.bossTimerMs = 20000;
@@ -782,7 +788,7 @@ export class GalaxyShooter {
           this.best = s.best = Math.max(this.best, s.score);
           writeFunRecord(this.profile, 'shooter', { best: this.best, maxWave: this.maxWave });
           this.profile?.credit(8);
-          this.emit({ type: 'explode', boss: true, coins: 8, x: 360, y: 540, callout: ['★ 노바 폭탄! ★', '#fde047'] });
+          this.emit({ type: bossKilled ? 'wave-clear' : 'explode', final: bossKilled, boss: true, coins: 8 + killCoins, x: 360, y: 540, callout: [bossKilled ? '★ 제논 구출 성공! ★' : '★ 노바 폭탄! ★', '#fde047'] });
         }
       } else if (it.y > 1300) {
         this.items.splice(i, 1);
@@ -875,11 +881,11 @@ export class StarSurvivor {
     };
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) { this.state.vx = 0; this.state.vz = 0; } }
+  restart() { this.reset(); this.state.paused = false; return true; }
   takeEvents() { return this.events.splice(0); }
   emit(e) { if (this.events.length < 64) this.events.push(e); }
   move(vx, vy) {
-    if (this.state.paused) return;
-    if (this.state.over) { this.reset(); this.state.paused = false; return; }
+    if (this.state.paused || this.state.over) return;
     const len = Math.hypot(vx, vy);
     if (len > 0.01) {
       const k = Math.min(1, len);

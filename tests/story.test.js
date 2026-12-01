@@ -57,8 +57,10 @@ test('All 8 games progress through 4-stage live guardian & hero dialogue arcs', 
   dir.onEnterMode('shooter');
   assert.equal(dir.bubble.speaker, '특공대 우주');
   app.shooter.state.score = 260;
+  app.shooter.best = 320;
   dir.update(1500);
   assert.doesNotMatch(dir.bubble.zone, /4\/4/, '4/4 must not fire before Boss Xenon is defeated');
+  assert.equal(restorationStatus(app, p).done.shooter, false, 'small fighter score alone must not mark Sector 3 restored');
   app.shooter.spawnBoss();
   dir.update(50);
   assert.equal(dir.bubble.speaker, '외계 함장 제논');
@@ -80,10 +82,10 @@ test('All 8 games progress through 4-stage live guardian & hero dialogue arcs', 
   dir.update(1500);
   assert.match(dir.bubble.zone, /4\/4/);
 
-  // Track 8-Sector Galaxy Restoration Status
+  // Track 8-Sector Galaxy Restoration Status (Sector 3 requires Boss Xenon defeat, not small fighter score!)
   app.merge.best = 300;
   app.breaker.best = 300;
-  app.shooter.best = 300;
+  app.shooter.maxWave = 2;
   app.survivor.best = 300;
   p.data.progress.battle.cleared = 3;
   p.data.progress.stairs.cleared = 1;

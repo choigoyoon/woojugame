@@ -15,7 +15,8 @@ async function bundle(name){
   bundled.add(name);
 }
 await bundle('main.js');
-const html=(await read('index.html')).replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]+>/g,'').replace('<link rel="stylesheet" href="./css/style.css">',`<style>\n${await read('css/style.css')}\n</style>`)
+const inlineCss=(await read('css/style.css')).replaceAll('../assets/','./assets/');
+const html=(await read('index.html')).replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]+>/g,'').replace('<link rel="stylesheet" href="./css/style.css">',`<style>\n${inlineCss}\n</style>`)
   .replace('<div id="loading" role="status">우주 오락실을 여는 중…</div>','').replace('<script type="module" src="./js/boot.js"></script>',`<script type="module">\n${chunks.join('\n').replaceAll('</script','<\\/script')}\n</script>`);
 await mkdir(new URL('dist/',root),{recursive:true});await writeFile(new URL('dist/index.html',root),html);
 await cp(new URL('assets/',root),new URL('dist/assets/',root),{recursive:true});

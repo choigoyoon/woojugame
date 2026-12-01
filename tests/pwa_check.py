@@ -7,7 +7,7 @@ from browser_support import ROOT, OUTPUT
 report={'checks':[]}
 with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
     root=Path(temp)/'site';root.mkdir()
-    for name in ['index.html','manifest.json','sw.js','js','css','icons','scripts']:
+    for name in ['index.html','manifest.json','sw.js','js','css','icons','assets','scripts']:
         source=ROOT/name
         if source.is_dir():shutil.copytree(source,root/name)
         else:shutil.copy2(source,root/name)

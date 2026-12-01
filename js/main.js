@@ -105,14 +105,14 @@ function changed(){transition.start();frameBudget.reset(performance.now());juice
 function advance(now){
   const delta=timer.tick(now);if(profile.writeProtected){arcade.setPaused(true);audio.pause();return;}if(arcade.paused)return;
   if(arcade.mode==='battle')arcade.battle.setAxis(input.axis());
-  if(arcade.mode==='breaker')arcade.breaker.setAxis(input.axis());
-  if(arcade.mode==='shooter')arcade.shooter.setAxes(input.axis(),(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0));
-  if(arcade.mode==='merge'&&input.axis())arcade.merge.aim(arcade.merge.state.aimX+input.axis()*delta*.45);
-  if(arcade.mode==='survivor'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.survivor.move(x,y);}
+  if(arcade.mode==='breaker'&&!arcade.breaker.state.over)arcade.breaker.setAxis(input.axis());
+  if(arcade.mode==='shooter'&&!arcade.shooter.state.over)arcade.shooter.setAxes(input.axis(),(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0));
+  if(arcade.mode==='merge'&&!arcade.merge.state.over&&input.axis())arcade.merge.aim(arcade.merge.state.aimX+input.axis()*delta*.45);
+  if(arcade.mode==='survivor'&&!arcade.survivor.state.over&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.survivor.move(x,y);}
   if(arcade.mode==='plaza'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.plaza.move(x+y,y-x);}
   transition.update(delta);juice.update(delta);arcade.advance(delta);story.update(delta);events();
   const funOver=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&arcade[arcade.mode].state.over;
-  if(funOver&&dragId!==null){dragId=null;funView.joystick=null;arcade.survivor.release();input.reset();}
+  if(funOver&&(dragId!==null||input.active.size>0)){dragId=null;funView.joystick=null;arcade.survivor.release();input.reset();}
   const funPlaying=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&!funOver;
   const playing=arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;audio.update(delta,playing);
   if(arcade.mode==='stairs'){
@@ -135,7 +135,7 @@ const input=new Input(element,{
       lobby.tap(action);
       if(action==='train'){audio.play({type:'train'});return;}
       if(action?.startsWith('story-open-')){pendingChapter=action.slice(11);if(arcade.enter('story'))changed();return;}
-      lobby.render();
+      render(true);
       if(arcade.enter(action))changed();else audio.play({type:'locked'});
       return;
     }
@@ -153,8 +153,8 @@ const input=new Input(element,{
     if(['merge','breaker','shooter','survivor'].includes(arcade.mode)){
       const g=arcade[arcade.mode];
       if(g.state.over){
-        if((g.state.overMs??999)<360)return;
-        g.reset();g.setPaused(false);story.onEnterMode(arcade.mode);events();syncUI();render();return;
+        if((g.state.overMs??0)<420)return;
+        g.restart();story.onEnterMode(arcade.mode);events();syncUI();render();return;
       }
       record.gameplay=true;arcade.interact();
       if(arcade.mode==='merge'){
@@ -202,10 +202,10 @@ const input=new Input(element,{
   move(record){
     if(arcade.mode==='plaza'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();const j=adventureView.joystick;if(j){const dx=record.point.x-j.x,dy=record.point.y-j.y,len=Math.hypot(dx,dy),k=len>CONFIG.plaza.joystickRadius?CONFIG.plaza.joystickRadius/len:1;j.knobX=j.x+dx*k;j.knobY=j.y+dy*k;const x=dx*k/CONFIG.plaza.joystickRadius,y=dy*k/CONFIG.plaza.joystickRadius;arcade.plaza.move(x/44+y/33,y/33-x/44);const magnitude=Math.min(1,len/CONFIG.plaza.joystickRadius),v=arcade.plaza.state,n=Math.hypot(v.vx,v.vz);if(n)arcade.plaza.move(v.vx/n*magnitude,v.vz/n*magnitude);}}
     if(arcade.mode==='battle'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();arcade.battle.steer((record.point.x-360)/300);}
-    if(arcade.mode==='merge'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();arcade.merge.aim(record.point.x);}
-    if(arcade.mode==='breaker'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();arcade.breaker.steer(record.point.x);}
-    if(arcade.mode==='shooter'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();arcade.shooter.moveTo(record.point.x,record.point.y);}
-    if(arcade.mode==='survivor'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();const j=funView.joystick;if(j){const dx=record.point.x-j.x,dy=record.point.y-j.y,len=Math.hypot(dx,dy),r=80,k=len>r?r/len:1;j.knobX=j.x+dx*k;j.knobY=j.y+dy*k;arcade.survivor.move(dx/r,dy/r);}}
+    if(arcade.mode==='merge'&&record.id===dragId&&!arcade.paused){advance(performance.now());if(!arcade.merge.state.over&&record.id===dragId){arcade.interact();arcade.merge.aim(record.point.x);}}
+    if(arcade.mode==='breaker'&&record.id===dragId&&!arcade.paused){advance(performance.now());if(!arcade.breaker.state.over&&record.id===dragId){arcade.interact();arcade.breaker.steer(record.point.x);}}
+    if(arcade.mode==='shooter'&&record.id===dragId&&!arcade.paused){advance(performance.now());if(!arcade.shooter.state.over&&record.id===dragId){arcade.interact();arcade.shooter.moveTo(record.point.x,record.point.y);}}
+    if(arcade.mode==='survivor'&&record.id===dragId&&!arcade.paused){advance(performance.now());const j=funView.joystick;if(!arcade.survivor.state.over&&record.id===dragId&&j){arcade.interact();const dx=record.point.x-j.x,dy=record.point.y-j.y,len=Math.hypot(dx,dy),r=80,k=len>r?r/len:1;j.knobX=j.x+dx*k;j.knobY=j.y+dy*k;arcade.survivor.move(dx/r,dy/r);}}
   },
   release(record){
     if(arcade.mode==='runner'&&record.gameplay)arcade.runner.releaseJump();
@@ -295,11 +295,11 @@ function resize(){
   const scale=Math.max(0,Math.min(width/720,height/1280)),w=720*scale,h=1280*scale,dpr=window.devicePixelRatio||1;
   if(w===viewWidth&&h===viewHeight&&dpr===viewDpr)return;
   viewWidth=w;viewHeight=h;viewDpr=dpr;element.style.width=w+'px';element.style.height=h+'px';
-  backingResize();qualityPending=false;frameBudget.reset(performance.now());input.reset();dragId=null;adventureView.joystick=null;arcade.runner.release();arcade.plaza.release();render(true);
+  backingResize();qualityPending=false;frameBudget.reset(performance.now());input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;arcade.runner.release();arcade.plaza.release();arcade.survivor.release();render(true);
 }
 function syncVisibility(){
   const paused=document.hidden||pageAway||windowBlurred||!document.hasFocus();if(paused===arcade.paused)return;
-  advance(performance.now());arcade.setPaused(paused);input.reset();dragId=null;
+  advance(performance.now());arcade.setPaused(paused);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;
   if(paused){transition.stop();juice.stop();audio.pause();haptics.stop();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);profile.save();if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;render();}
   else{timer.reset(performance.now());framePacer.reset();frameBudget.reset(performance.now());audio.resume();events();if(arcade.mode==='stairs')speakPuzzle();if(frameId===null)frameId=requestAnimationFrame(frame);}
 }

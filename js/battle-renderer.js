@@ -1,7 +1,6 @@
 import { CONFIG } from './config.js';
 import { Art } from './art.js';
 import { train, wagon, lockToy, cargoToy, picoToy, cocoToy, trainParts } from './harbor-art.js';
-import { webglStage } from './webgl-stage.js';
 
 export class BattleRenderer {
   constructor(ctx,battle,profile) {
@@ -34,7 +33,9 @@ export class BattleRenderer {
       const surface=typeof OffscreenCanvas==='function'?new OffscreenCanvas(208*density,224*density):document.createElement('canvas');
       surface.width=208*density;surface.height=224*density;
       const context=surface.getContext('2d');context.setTransform(density,0,0,density,0,0);
-      new Art(context).toy(104,210,1,{time:i/CONFIG.battle.spriteFrames*Math.PI*2*CONFIG.motion.avatarStrideMs,run:true,back:true,palette:recruitPalette});
+      const tArt=new Art(context);
+      tArt.ellipse(104,211,34,9,(palette.helmet??'#39cbd6')+'66');
+      tArt.toy(104,210,1,{time:i/CONFIG.battle.spriteFrames*Math.PI*2*CONFIG.motion.avatarStrideMs,run:true,back:true,palette:recruitPalette});
       return surface;
     });
   }

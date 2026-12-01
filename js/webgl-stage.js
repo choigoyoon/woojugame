@@ -98,7 +98,6 @@ export class OGLStage {
     this.brawlBolts = Array.from({ length: 12 }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0 }));
     this.brawlBoltCursor = 0;
     this.lastBrawlShot = 0;
-    this.init();
   }
 
   init() {

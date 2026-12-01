@@ -51,11 +51,12 @@ with ArcadeBrowser(controlled=False) as h:
     report['checks'].append('1,000 distinct boss depths create zero additional block sprites after warmup')
     report['materials']=cache
     equipment=h.page.evaluate('''()=>{
-      const {p,b}=window.__visualFixture;
+      const {p,b,l,canvas,ctx}=window.__visualFixture;
       const checksum=surface=>surface.getContext('2d').getImageData(0,0,surface.width,surface.height).data.reduce((n,v,i)=>(n+v*(i%97+1))%2147483647,0);
-      b.prepareTroops();b.hud(true);const hud=checksum(b.art.layers.get('hud').surface),troop=checksum(b.troopSprites[0]);
-      p.equip('cat');b.prepareTroops();b.hud(true);
-      return{hudChanged:hud!==checksum(b.art.layers.get('hud').surface),troopChanged:troop!==checksum(b.troopSprites[0])};
+      b.prepareTroops();l.render();const lobbySnap=ctx.getImageData(50,115,120,110).data.reduce((n,v,i)=>(n+v*(i%97+1))%2147483647,0),troop=checksum(b.troopSprites[0]);
+      p.equip('cat');b.prepareTroops();l.render();
+      const nextLobby=ctx.getImageData(50,115,120,110).data.reduce((n,v,i)=>(n+v*(i%97+1))%2147483647,0);
+      return{hudChanged:lobbySnap!==nextLobby,troopChanged:troop!==checksum(b.troopSprites[0])};
     }''')
     assert equipment['hudChanged'] and equipment['troopChanged'],equipment
     report['checks'].append('Equipping a new part updates actual HUD and troop sprite pixels after cache warmup')

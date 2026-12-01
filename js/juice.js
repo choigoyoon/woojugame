@@ -1,7 +1,6 @@
 import { Art } from './art.js';
 import { CONFIG } from './config.js';
 import { PhysicsWorld, CameraRig, CalloutPool } from './engine.js';
-import { webglStage } from './webgl-stage.js';
 
 // Unified Presentation Engine: hit-stop, 3D bouncing LEGO brick physics, camera rig, and arcade callouts.
 export class Juice {

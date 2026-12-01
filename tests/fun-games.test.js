@@ -119,3 +119,57 @@ test('StarSurvivor prevents corner spawn telefragging and never skips Elite Gole
   g.spawnMob();
   assert.equal(g.mobs.some(m => m.elite), true, 'Elite Golem spawned even when multi-kill skipped exact modulo');
 });
+
+test('Game Over state in all 4 fun modes ignores residual drag/movement inputs until explicit restart()', () => {
+  const p = new Profile(memory());
+  const merge = new PlanetMerge(p, () => 0.2);
+  merge.setPaused(false); merge.state.score = 180; merge.state.over = true;
+  assert.equal(merge.drop(360), false);
+  assert.equal(merge.state.over, true);
+  assert.equal(merge.state.score, 180);
+  merge.restart();
+  assert.equal(merge.state.over, false);
+  assert.equal(merge.state.score, 0);
+
+  const breaker = new NeonBreaker(p, () => 0.2);
+  breaker.setPaused(false); breaker.state.score = 220; breaker.state.over = true;
+  breaker.steer(420);
+  assert.equal(breaker.state.over, true);
+  assert.equal(breaker.state.score, 220);
+
+  const shooter = new GalaxyShooter(p, () => 0.2);
+  shooter.setPaused(false); shooter.state.score = 450; shooter.state.over = true;
+  shooter.moveTo(300, 900);
+  assert.equal(shooter.state.over, true);
+  assert.equal(shooter.state.score, 450);
+
+  const survivor = new StarSurvivor(p, () => 0.2);
+  survivor.setPaused(false); survivor.state.score = 310; survivor.state.over = true;
+  survivor.move(0, 0);
+  survivor.move(1, 0);
+  assert.equal(survivor.state.over, true, 'idle or held movement must never wipe Game Over');
+  assert.equal(survivor.state.score, 310);
+});
+
+test('PlanetMerge Tier-7 Supernova awards jackpot once without spawning duplicate orb or overwriting callout, and GalaxyShooter homing ignores rear enemies', () => {
+  const p = new Profile(memory());
+  const merge = new PlanetMerge(p, () => 0.2);
+  merge.setPaused(false);
+  merge.orbs.push({ id: 1, tier: 7, x: 300, y: 900, vx: 10, vy: 0, r: 132, ageMs: 500, angle: 0 });
+  merge.orbs.push({ id: 2, tier: 7, x: 420, y: 900, vx: -10, vy: 0, r: 132, ageMs: 500, angle: 0 });
+  const beforeCoins = p.coins;
+  merge.advance(10);
+  const evts = merge.takeEvents();
+  assert.equal(merge.orbs.length, 0, 'two Tier-7 supernova stars annihilate cleanly');
+  assert.equal(merge.state.score, 1500);
+  assert.equal(p.coins - beforeCoins, 50);
+  assert.equal(evts.length, 1);
+  assert.deepEqual(evts[0].callout, ['★ 초신성 대폭발! ★', '#fde047']);
+
+  const shooter = new GalaxyShooter(p, () => 0.3);
+  shooter.setPaused(false);
+  shooter.enemies.push({ kind: 'fighter', x: 360, y: 1300, vx: 0, vy: 100, hp: 20, maxHp: 20, r: 32, shootMs: 999, hitMs: 0, phase: 0 });
+  shooter.bullets.push({ x: 360, y: 900, vx: 0, vy: -720, dmg: 18, homing: true });
+  shooter.advance(20);
+  assert.ok(shooter.bullets[0].vy < -700, 'homing missile must not U-turn toward enemies already behind player');
+});

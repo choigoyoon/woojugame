@@ -4,7 +4,6 @@ import { SYMBOLS, SENTENCES } from './sentences.js';
 import { GOODS } from './plaza.js';
 import { train, wagon, picoToy, cocoToy, trainParts } from './harbor-art.js';
 import { drawSpriteFit, drawBg, ensureSprites } from './sprites.js';
-import { webglStage } from './webgl-stage.js';
 
 export class AdventureRenderer {
   constructor(ctx,runner,plaza,profile){

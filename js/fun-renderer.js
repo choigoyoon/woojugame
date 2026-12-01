@@ -293,7 +293,7 @@ export class FunRenderer {
         a.rect(e.x - 94, e.y - 108, 188, 18, '#141026', 9);
         a.rect(e.x - 90, e.y - 104, 180 * Math.max(0, e.hp / e.maxHp), 10, '#2dd4bf', 5);
       } else if (e.kind === 'meteor') {
-        this.drawSpriteFit('meteor', e.x, e.y, 92, this.time / 420 + e.id);
+        this.drawSpriteFit('meteor', e.x, e.y, 92, this.time / 420 + (e.phase ?? 0));
       } else if (e.kind === 'cruiser') {
         this.drawSpriteFit('viper', e.x, e.y, 112);
       } else {

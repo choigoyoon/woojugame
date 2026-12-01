@@ -129,7 +129,7 @@ export const SECTOR_EPISODES = Object.freeze({
       title: '제1화 4막 · 활짝 피어난 황금 태양',
       line1: '“와아, 간지럽고 따뜻해! 내 주변에 다시 행성 친구들이 모여들었어!”',
       line2: '환하게 웃음을 되찾은 솔라 덕분에 1구역 중력로에 봄날 같은 빛이 돌아왔답니다.',
-      sub: '★ 제1구역 목표: 행성 합체 4회 또는 150점 달성 시 솔라의 태양로 완전 복구!',
+      sub: '★ 제1구역 목표: 고리토성 합체, 합체 6회, 또는 250점 달성 시 태양로 복구!',
     },
   ],
   breaker: [
@@ -163,7 +163,7 @@ export const SECTOR_EPISODES = Object.freeze({
       title: '제2화 4막 · 무지개 철길 개통 완료!',
       line1: '쨍그랑—! 마지막 얼음벽이 무지개 별빛으로 흩어지며 터널이 활짝 열렸어요!',
       line2: '품으로 뛰어든 프리즘은 고마움의 표시로 철길 전체에 오색 등불을 켜 주었답니다.',
-      sub: '★ 제2구역 목표: 2웨이브 진입 또는 150점 달성 시 무지개 터널 완전 복구!',
+      sub: '★ 제2구역 목표: 1단계 돌파(2웨이브) 또는 250점 달성 시 무지개 터널 복구!',
     },
   ],
   shooter: [
@@ -197,7 +197,7 @@ export const SECTOR_EPISODES = Object.freeze({
       title: '제3화 4막 · 든든한 성운 순찰대 친구',
       line1: '“크하하! 고맙다 지구인 파일럿! 이 은혜는 제논 함장님이 잊지 않으마!”',
       line2: '수리된 UFO로 성운 등불을 밝혀 준 제논 함장님은 최고의 우주 친구가 되었답니다.',
-      sub: '★ 제3구역 목표: 폭주 모선 진압 또는 150점 달성 시 성운 항로 완전 복구!',
+      sub: '★ 제3구역 목표: 폭주 UFO 모선 진압(보스전 클리어) 시 성운 항로 완전 복구!',
     },
   ],
   survivor: [
@@ -231,7 +231,7 @@ export const SECTOR_EPISODES = Object.freeze({
       title: '제4화 4막 · 들꽃 화관과 평화로운 낮잠',
       line1: '어둠 파편이 사라지자 모스는 커다란 손으로 아기 슬라임들을 포근히 안아 올렸어요.',
       line2: '우주가 엮어 준 노란 들꽃 화관을 쓴 모스의 얼굴에 인자한 미소가 번졌답니다.',
-      sub: '★ 제4구역 목표: 레벨 3 달성 또는 200점 기록 시 별꽃 초원 완전 복구!',
+      sub: '★ 제4구역 목표: 수호골렘 모스 정화, Lv.3 달성, 또는 300점 기록 시 초원 복구!',
     },
   ],
   battle: [
@@ -482,7 +482,7 @@ export function restorationStatus(arcade, profile) {
   const done = {
     merge: Math.max(arcade?.merge?.best ?? 0, rec.merge.best) >= 250 || Math.max(arcade?.merge?.maxTier ?? 0, arcade?.merge?.state?.maxTier ?? 0, rec.merge.maxTier) >= 4 || Math.max(arcade?.merge?.maxMerges ?? 0, arcade?.merge?.state?.merges ?? 0, rec.merge.maxMerges) >= 6,
     breaker: Math.max(arcade?.breaker?.best ?? 0, rec.breaker.best) >= 250 || Math.max(arcade?.breaker?.maxWave ?? 1, arcade?.breaker?.state?.wave ?? 1, rec.breaker.maxWave) >= 2,
-    shooter: Math.max(arcade?.shooter?.best ?? 0, rec.shooter.best) >= 300 || Math.max(arcade?.shooter?.maxWave ?? 1, arcade?.shooter?.state?.wave ?? 1, rec.shooter.maxWave) >= 2,
+    shooter: Math.max(arcade?.shooter?.best ?? 0, rec.shooter.best) >= 1000 || Math.max(arcade?.shooter?.maxWave ?? 1, arcade?.shooter?.state?.wave ?? 1, rec.shooter.maxWave) >= 2,
     survivor: Math.max(arcade?.survivor?.best ?? 0, rec.survivor.best) >= 300 || Math.max(arcade?.survivor?.eliteKills ?? 0, arcade?.survivor?.state?.eliteKills ?? 0, rec.survivor.eliteKills) >= 1 || Math.max(arcade?.survivor?.maxLevel ?? 1, arcade?.survivor?.state?.level ?? 1, rec.survivor.maxLevel) >= 3,
     battle: tp.loco,
     stairs: tp.beacon || Math.max(arcade?.stairs?.state?.best ?? 0, arcade?.stairs?.state?.step ?? 0, rec.stairs.bestStep) >= 25,
@@ -640,9 +640,9 @@ export class StoryDirector {
       const s = g.state;
       const hasElite = g.mobs.some(e => e.elite);
       const eliteDone = (s.eliteKills ?? 0) >= 1;
-      if (hasElite || eliteDone || s.kills >= 8) this.triggerBeat('survivor', 1, hasElite);
-      if ((hasElite && s.level >= 2) || s.level >= 3 || eliteDone) this.triggerBeat('survivor', 2, true);
-      if (eliteDone || s.level >= 4) this.triggerBeat('survivor', 3, true);
+      if (hasElite || eliteDone || s.kills >= 6) this.triggerBeat('survivor', 1, hasElite);
+      if ((hasElite && s.level >= 2) || s.kills >= 12 || eliteDone) this.triggerBeat('survivor', 2, true);
+      if (eliteDone || s.level >= 3 || s.score >= 300) this.triggerBeat('survivor', 3, true);
     } else if (m === 'battle') {
       const g = this.arcade.battle;
       const s = g.state;

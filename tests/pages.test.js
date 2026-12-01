@@ -26,4 +26,7 @@ test('entry assets and every ES module resolve beneath the GitHub Pages project 
   for (const module of ['main', 'config', 'game', 'input', 'renderer', 'audio']) {
     assert.ok(visited.has(new URL(`./js/${module}.js`, page).href), `${module} must be loaded`);
   }
+  const distHtml = await readFile(new URL('dist/index.html', root), 'utf8');
+  assert.doesNotMatch(distHtml, /url\(['"]?\.\.\/assets\//, 'dist/index.html inline CSS must rewrite ../assets/ to ./assets/');
+  assert.match(distHtml, /url\(['"]?\.\/assets\/jua-game\.ttf['"]?\)/);
 });

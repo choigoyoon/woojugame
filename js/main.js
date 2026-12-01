@@ -33,7 +33,7 @@ const transition=new ScreenTransition(canvas);
 const controls=new Map();
 const timer=new FrameClock(performance.now()),frameBudget=new FrameBudget(),framePacer=new FramePacer();
 let viewWidth=0,viewHeight=0,viewDpr=0,qualityPending=false;
-let frames=0,frameId=null,pageAway=false,dragId=null,uiKey='',pendingChapter=null;
+let frames=0,frameId=null,pageAway=false,windowBlurred=false,dragId=null,uiKey='',pendingChapter=null;
 const readyMs=performance.now();
 
 function button(id,action,label,x,y,w,h){
@@ -158,7 +158,7 @@ const input=new Input(element,{
       record.gameplay=true;arcade.interact();
       if(arcade.mode==='merge'){
         if(record.point){dragId=record.id;g.aim(record.point.x);}
-        else if(['up','climb','jump'].includes(action)){g.drop();events();}
+        else if(['up','down','climb','jump'].includes(action)){g.drop();events();}
       }else if(arcade.mode==='breaker'){
         if(record.point&&dragId===null){dragId=record.id;g.steer(record.point.x);}
       }else if(arcade.mode==='shooter'){
@@ -173,7 +173,7 @@ const input=new Input(element,{
     }
     if(arcade.mode==='plaza'){
       if(action==='mission-speech'){arcade.plaza.remind();events();return;}
-      if(action==='plaza-start'){if(arcade.plaza.state.phase!=='success'||arcade.plaza.state.resultMs>=CONFIG.plaza.resultMs){arcade.plaza.start();changed();}return;}
+      if(action==='plaza-start'||(['briefing','success'].includes(arcade.plaza.state.phase)&&['up','jump','climb'].includes(action))){if(arcade.plaza.state.phase!=='success'||arcade.plaza.state.resultMs>=CONFIG.plaza.resultMs){arcade.plaza.start();changed();}return;}
       if(arcade.plaza.state.phase==='active'&&(record.point||['left','right','up','down'].includes(action))){record.gameplay=true;arcade.interact();if(record.point&&dragId===null){dragId=record.id;adventureView.joystick={x:record.point.x,y:record.point.y,knobX:record.point.x,knobY:record.point.y};}}return;
     }
     if(arcade.mode==='stairs'){
@@ -189,7 +189,8 @@ const input=new Input(element,{
     }else if(arcade.mode==='battle'){
       if(arcade.battle.state.phase!=='combat'){
         if(input.hasGameplayInput())return;
-        const accepted=action==='weapon-0'?arcade.battle.choose(0):action==='weapon-1'?arcade.battle.choose(1):action==='replay'?arcade.battle.replay():action?.startsWith('loadout-')?arcade.battle.selectLoadout(action.slice(8)):action?.startsWith('route-')?arcade.battle.selectRoute(Number(action.slice(6))):false;
+        const p=arcade.battle.state.phase;
+        const accepted=(action==='weapon-0'||(p==='result'&&action==='left'))?arcade.battle.choose(0):(action==='weapon-1'||(p==='result'&&action==='right'))?arcade.battle.choose(1):(action==='replay'||(p==='complete'&&['up','jump','climb'].includes(action)))?arcade.battle.replay():action?.startsWith('loadout-')?arcade.battle.selectLoadout(action.slice(8)):action?.startsWith('route-')?arcade.battle.selectRoute(Number(action.slice(6))):false;
         if(accepted){arcade.interact();changed();}return;
       }
       if(['left','right'].includes(action)){record.gameplay=true;arcade.interact();}
@@ -290,13 +291,13 @@ function resize(){
   backingResize();qualityPending=false;frameBudget.reset(performance.now());input.reset();dragId=null;adventureView.joystick=null;arcade.runner.release();arcade.plaza.release();render(true);
 }
 function syncVisibility(){
-  const paused=document.hidden||pageAway||!document.hasFocus();if(paused===arcade.paused)return;
+  const paused=document.hidden||pageAway||windowBlurred||!document.hasFocus();if(paused===arcade.paused)return;
   advance(performance.now());arcade.setPaused(paused);input.reset();dragId=null;
   if(paused){transition.stop();juice.stop();audio.pause();haptics.stop();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);profile.save();if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;render();}
   else{timer.reset(performance.now());framePacer.reset();frameBudget.reset(performance.now());audio.resume();events();if(arcade.mode==='stairs')speakPuzzle();if(frameId===null)frameId=requestAnimationFrame(frame);}
 }
 new ResizeObserver(resize).observe(viewport);window.visualViewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);
-document.addEventListener('visibilitychange',syncVisibility);window.addEventListener('blur',syncVisibility);window.addEventListener('focus',syncVisibility);
+document.addEventListener('visibilitychange',syncVisibility);window.addEventListener('blur',()=>{windowBlurred=true;syncVisibility();});window.addEventListener('focus',()=>{windowBlurred=false;syncVisibility();});
 window.addEventListener('pagehide',()=>{pageAway=true;syncVisibility();});window.addEventListener('pageshow',()=>{pageAway=false;syncVisibility();});
 syncUI();resize();frameId=requestAnimationFrame(frame);syncVisibility();
 setupPWA(()=>{arcade.setPaused(true);profile.save();});

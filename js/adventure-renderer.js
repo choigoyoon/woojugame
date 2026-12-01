@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { SYMBOLS, SENTENCES } from './sentences.js';
 import { GOODS } from './plaza.js';
 import { train, wagon, picoToy, cocoToy, trainParts } from './harbor-art.js';
+import { drawSpriteFit, ensureSprites } from './sprites.js';
 import { webglStage } from './webgl-stage.js';
 
 export class AdventureRenderer {
@@ -328,55 +329,15 @@ export class AdventureRenderer {
     c.restore();
   }
   robot(x,y){
-    // 2-Head Super-Chibi Harbor Commander (Captain Dock) — Big Cute Head, Tiny Stubby Body, Big Shiny Eyes & Golden Captain Cap!
-    const a=this.art,c=a.c,t=this.reduced?0:this.time,bob=Math.sin(t/220)*2.5;
-    c.save();c.translate(x,y);c.scale(.72,.72);
-    a.ellipse(0,0,42,14,'#0d224055');
-    a.ellipse(0,-2,30,10,'#00f5d444');
-    // Stubby Chibi Boots
-    for(const side of[-1,1]){
-      a.rect(side*11-9,-16+bob,18,18,'#0b132b',9);
-      a.rect(side*11-6,-13+bob,12,12,'#ffffff',6);
+    // Hand-Illustrated Stationmaster Coco & Clockwork Star Fairy Gear at the Sky Harbor Reactor Dock!
+    ensureSprites();
+    const a=this.art,c=a.c,t=this.reduced?0:this.time,bob=Math.sin(t/220)*3;
+    a.ellipse(x,y,42,14,'#0d224055');
+    a.ellipse(x,y-2,30,10,'#00f5d455');
+    if(!drawSpriteFit(c,'buddy_coco',x,y-36+bob,84)){
+      cocoToy(a,x,y-8+bob,.62,t);
     }
-    // Tiny Stubby Commander Torso (-48..-4, width 44px)
-    a.rect(-22,-50+bob,44,42,'#0b132b',20);
-    a.rect(-18,-46+bob,36,34,'#1d4ed8',16);
-    a.star(0,-29+bob,11,'#ffbe0b');
-    // Outstretched Chubby Chibi Arms & Seamless Mitten Gloves
-    for(const side of[-1,1]){
-      c.save();c.translate(side*19,-41+bob);c.rotate(-side*.58);
-      a.rect(-8,-3,16,16,'#0b132b',8);
-      a.rect(-5.5,0,11,11,'#1d4ed8',5.5);
-      a.rect(-8,8,16,6,'#0b132b',3);
-      a.rect(-5.5,9.5,11,3,'#ffbe0b',1.5);
-      a.ellipse(-side*6,16,5.2,4.8,'#0b132b');
-      a.ellipse(0,18.5,9.5,9,'#0b132b');
-      a.ellipse(-side*5.5,16,3,2.8,'#ffffff');
-      a.ellipse(0,18,6.5,6.2,'#ffffff');
-      c.restore();
-    }
-    // Oversized 2-Head Super-Chibi Commander Head (-122..-42, width 88px, height 78px!)
-    for(const side of[-1,1]){
-      a.ellipse(side*43,-82+bob,9,13,'#0b132b');
-      a.ellipse(side*43,-82+bob,6,9,'#38bdf8');
-    }
-    a.rect(-44,-122+bob,88,78,'#0b132b',38);
-    a.rect(-39,-117+bob,78,68,'#ffffff',34);
-    a.rect(-33,-104+bob,66,44,'#0f172a',22,'#00f5d4');
-    // Rosy Cheeks & Big Friendly Cyan Eyes
-    a.ellipse(-22,-70+bob,6,3.5,'#ff4d8d88');
-    a.ellipse(22,-70+bob,6,3.5,'#ff4d8d88');
-    for(const ex of[-14,14]){
-      a.ellipse(ex,-82+bob,9.5,12,'#00f5d4');
-      a.ellipse(ex-3,-86+bob,4,4.5,'#ffffff');
-      a.ellipse(ex+3,-77+bob,1.8,2,'#ffffff');
-    }
-    a.line([[-5,-69+bob],[0,-65+bob],[5,-69+bob]],'#ffffff',3);
-    // Cute Golden Captain Cap & Star Emblem on Top
-    a.rect(-28,-132+bob,56,16,'#1e3a8a',8,'#0b132b');
-    a.rect(-32,-120+bob,64,8,'#ffbe0b',4,'#0b132b');
-    a.star(0,-125+bob,8,'#ffbe0b');
-    c.restore();
+    drawSpriteFit(c,'star_coin',x+38,y-68-bob,34,t/240);
   }
   plazaView(canHome){
     // Brawl Stars Spacious Isometric Arena + Top Orbital Train Docking Pier (100% unclipped train, zero bomb overlap!)
@@ -576,7 +537,7 @@ export class AdventureRenderer {
         a.ellipse(360,1148,46,46,'#0b132b88');
         a.ellipse(360,1148,38,38,'#00f5d433');
         a.ellipse(360,1148,16,16,'#00f5d4');
-        a.label(this.plaza.ready?'대장 로봇의 황금 원으로!':'드래그하여 이동',360,1214,20,'#eaf3ff','#0b132b');
+        a.label(this.plaza.ready?'코코 역장님의 황금 도크로!':'드래그하여 이동',360,1214,20,'#eaf3ff','#0b132b');
       }
       const j=this.joystick;if(j){a.ellipse(j.x,j.y,CONFIG.plaza.joystickRadius,CONFIG.plaza.joystickRadius,'#0b132b88');a.ellipse(j.x,j.y,CONFIG.plaza.joystickRadius-4,CONFIG.plaza.joystickRadius-4,'#00f5d422');a.ellipse(j.knobX,j.knobY+4,38,38,'#0b132b');a.ellipse(j.knobX,j.knobY,33,33,'#00f5d4');a.ellipse(j.knobX-8,j.knobY-10,12,6,'#ffffff88');}
     }

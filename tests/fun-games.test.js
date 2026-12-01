@@ -84,3 +84,38 @@ test('StarSurvivor slices swarm with orbiting blades, vacuums XP gems, and level
   assert.ok(g.state.level >= 2, 'leveled up from vacuumed XP gems');
   assert.ok(p.coins >= 5);
 });
+
+test('GalaxyShooter Nova Bomb boss kill advances wave without infinite boss respawn loop', () => {
+  const p = new Profile(memory());
+  const g = new GalaxyShooter(p, () => 0.3);
+  g.setPaused(false);
+  g.state.bossTimerMs = 0;
+  g.spawnBoss();
+  const boss = g.enemies.find(e => e.kind === 'boss');
+  boss.hp = 100;
+  g.items.push({ x: g.state.x, y: g.state.y, vy: 0, kind: 'bomb' });
+  g.advance(20);
+  assert.equal(g.state.wave, 2, 'wave incremented when Nova Bomb killed boss');
+  assert.ok(g.state.bossTimerMs >= 19000, 'boss timer reset cleanly');
+  g.advance(20);
+  assert.equal(g.enemies.some(e => e.kind === 'boss'), false, 'no duplicate boss respawned on next tick');
+});
+
+test('StarSurvivor prevents corner spawn telefragging and never skips Elite Golem on multi-kills', () => {
+  const p = new Profile(memory());
+  let seed = 0;
+  const g = new StarSurvivor(p, () => ((seed = (seed + 0.137) % 1)));
+  g.setPaused(false);
+  // Park player right in top-left corner and spawn 40 mobs across all angles
+  g.state.x = 62;
+  g.state.y = 172;
+  for (let i = 0; i < 40; i++) g.spawnMob();
+  for (const m of g.mobs) {
+    assert.ok(Math.hypot(m.x - g.state.x, m.y - g.state.y) >= 220, 'mob spawned at safe distance from cornered player');
+  }
+  // Jump kills from 15 -> 17 (skipping 16 & 18) and verify Elite Golem still spawns!
+  g.mobs.length = 0;
+  g.state.kills = 17;
+  g.spawnMob();
+  assert.equal(g.mobs.some(m => m.elite), true, 'Elite Golem spawned even when multi-kill skipped exact modulo');
+});

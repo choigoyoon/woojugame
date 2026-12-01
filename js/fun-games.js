@@ -103,7 +103,7 @@ export class PlanetMerge {
     if (this.state.paused) return false;
     if (this.state.over) { this.reset(); this.state.paused = false; return true; }
     this.aim(x);
-    if (this.state.cooldownMs > 0 || this.orbs.length >= 44) return false;
+    if (this.state.cooldownMs > 0 || this.orbs.length >= 72) return false;
     const tier = this.state.currentTier;
     const info = PLANET_TIERS[tier];
     this.orbs.push({
@@ -324,7 +324,7 @@ export class NeonBreaker {
     const rows = Math.min(7, 5 + Math.floor((wave - 1) / 2)), cols = 7;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const x = 52 + c * 89 + 42, y = 186 + r * 54;
+        const x = 52 + c * 89 + 42, y = 212 + r * 52;
         const bomb = (r === 2 && (c === 1 || c === 5)) || (wave > 1 && r === 4 && c === 3);
         const bossCore = r === 0 && c === 3;
         const hp = bossCore ? 3 + wave : bomb ? 1 : r < 2 ? 2 : 1;
@@ -387,9 +387,14 @@ export class NeonBreaker {
         this.drops.splice(i, 1);
         if (d.kind === 'multiball') {
           const snapshot = [...this.balls];
-          for (const ball of snapshot) {
-            this.spawnBall(ball.x, ball.y, -290, -Math.abs(ball.vy));
-            this.spawnBall(ball.x, ball.y, 290, -Math.abs(ball.vy));
+          if (snapshot.length === 0) {
+            this.spawnBall(s.paddleX, 1045, -240, -560);
+            this.spawnBall(s.paddleX, 1045, 240, -560);
+          } else {
+            for (const ball of snapshot) {
+              this.spawnBall(ball.x, ball.y, -290, -Math.max(480, Math.abs(ball.vy)));
+              this.spawnBall(ball.x, ball.y, 290, -Math.max(480, Math.abs(ball.vy)));
+            }
           }
         } else if (d.kind === 'wide') {
           s.wideMs = 9000;
@@ -407,8 +412,8 @@ export class NeonBreaker {
       const ball = this.balls[i];
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
-      if (ball.x - ball.r < 36) { ball.x = 36 + ball.r; ball.vx = Math.abs(ball.vx); }
-      if (ball.x + ball.r > 684) { ball.x = 684 - ball.r; ball.vx = -Math.abs(ball.vx); }
+      if (ball.x - ball.r < 36) { ball.x = 36 + ball.r; ball.vx = Math.abs(ball.vx); if (Math.abs(ball.vy) < 180) ball.vy = (ball.vy >= 0 ? 1 : -1) * 200; }
+      if (ball.x + ball.r > 684) { ball.x = 684 - ball.r; ball.vx = -Math.abs(ball.vx); if (Math.abs(ball.vy) < 180) ball.vy = (ball.vy >= 0 ? 1 : -1) * 200; }
       if (ball.y - ball.r < 126) {
         ball.y = 126 + ball.r;
         ball.vy = Math.abs(ball.vy);
@@ -747,9 +752,16 @@ export class GalaxyShooter {
             const e = this.enemies[j];
             e.hp -= 180;
             if (e.hp <= 0) {
+              const boss = e.kind === 'boss';
               this.enemies.splice(j, 1);
-              s.score += e.kind === 'boss' ? 1000 : 80;
-              this.profile?.credit(e.kind === 'boss' ? 35 : 3);
+              s.score += boss ? 1000 : 80;
+              this.profile?.credit(boss ? 35 : 3);
+              if (boss) {
+                s.wave += 1;
+                this.maxWave = Math.max(this.maxWave, s.wave);
+                s.bossTimerMs = 20000;
+                this.enemyBullets.length = 0;
+              }
             }
           }
           this.best = s.best = Math.max(this.best, s.score);
@@ -818,6 +830,7 @@ export class StarSurvivor {
     this.gems.length = 0;
     this.bolts.length = 0;
     this.events.length = 0;
+    this.nextEliteAt = 16;
     this.state = {
       paused: true,
       over: false,
@@ -863,13 +876,22 @@ export class StarSurvivor {
   release() { this.state.vx = 0; this.state.vz = 0; }
   spawnMob() {
     if (this.mobs.length >= 42) return;
-    const s = this.state, ang = this.random() * Math.PI * 2;
-    const elite = s.kills > 0 && s.kills % 18 === 0 && !this.mobs.some(m => m.elite);
+    const s = this.state;
+    let ang = this.random() * Math.PI * 2;
+    let mx = clamp(s.x + Math.cos(ang) * 430, 36, 684);
+    let my = clamp(s.y + Math.sin(ang) * 520, 140, 1210);
+    if (Math.hypot(mx - s.x, my - s.y) < 240) {
+      ang += Math.PI;
+      mx = clamp(s.x + Math.cos(ang) * 430, 36, 684);
+      my = clamp(s.y + Math.sin(ang) * 520, 140, 1210);
+    }
+    const elite = s.kills >= (this.nextEliteAt ?? 16) && !this.mobs.some(m => m.elite);
+    if (elite) this.nextEliteAt = s.kills + 18;
     const speeder = !elite && this.random() < 0.28;
     const hp = elite ? 95 + s.level * 28 : speeder ? 14 + s.level * 4 : 22 + s.level * 6;
     this.mobs.push({
-      x: clamp(s.x + Math.cos(ang) * 430, 36, 684),
-      y: clamp(s.y + Math.sin(ang) * 520, 140, 1210),
+      x: mx,
+      y: my,
       hp, maxHp: hp,
       r: elite ? 42 : speeder ? 22 : 27,
       speed: elite ? 92 : speeder ? 168 : 118 + Math.min(60, s.level * 5),

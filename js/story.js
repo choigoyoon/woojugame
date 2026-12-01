@@ -643,7 +643,7 @@ export class StoryDirector {
     } else if (m === 'stairs') {
       const s = this.arcade.stairs.state;
       if (s.step >= 7) this.triggerBeat('stairs', 1);
-      if (s.step >= 15 || s.mode === 'auto_climb') this.triggerBeat('stairs', 2, true);
+      if (s.step >= 15 || s.mode === 'auto-climb') this.triggerBeat('stairs', 2, true);
       if (s.step >= 25 || s.puzzle?.solved) this.triggerBeat('stairs', 3, true);
     } else if (m === 'runner') {
       const s = this.arcade.runner.state;
@@ -675,24 +675,33 @@ export class StoryDirector {
     c.globalAlpha = k * 0.96;
     c.translate(0, yOff);
 
-    const byBase = (m === 'plaza' && this.arcade.plaza?.state?.phase === 'briefing')
-      ? 246
-      : (m === 'battle' && this.arcade.battle?.state?.phase !== 'combat')
-        ? 412
-        : (m === 'survivor' ? 130 : 102);
-    const bx = 28, by = byBase, bw = 664, bh = 86;
-    a.rect(bx + 3, by + 5, bw, bh, '#14102666', 22);
-    a.rect(bx, by, bw, bh, '#fffdf9f4', 22, '#141026', 3.2);
-    a.rect(bx + 6, by + 7, 72, 72, b.color + '26', 17);
-    drawSpriteFit(c, b.portrait, bx + 42, by + 43, 68);
+    // Per-mode pixel-calibrated safe zones so speech bubbles NEVER overlap HUD counters, next-planet boxes, modals, or buttons!
+    const compactBattleResult = m === 'battle' && this.arcade.battle?.state?.phase !== 'combat';
+    const bx = m === 'merge' ? 198 : 28;
+    const bw = m === 'merge' ? 494 : (m === 'plaza' ? 564 : 664);
+    const bh = compactBattleResult ? 68 : 82;
+    const by = compactBattleResult ? 82
+      : m === 'stairs' ? 202
+      : m === 'survivor' ? 130
+      : m === 'runner' ? 108
+      : m === 'plaza' ? 94
+      : m === 'merge' ? 96 : 94;
+
+    a.rect(bx + 3, by + 5, bw, bh, '#14102666', 20);
+    a.rect(bx, by, bw, bh, '#fffdf9f4', 20, '#141026', 3.2);
+    const pBox = bh - 12;
+    a.rect(bx + 6, by + 6, pBox, pBox, b.color + '26', 15);
+    drawSpriteFit(c, b.portrait, bx + 6 + pBox / 2, by + bh / 2, pBox - 4);
 
     // Speaker Badge & 4-Act Stage Progress Pill
-    a.rect(bx + 88, by + 10, 148, 25, b.color, 12.5, '#141026', 2.2);
-    a.label(b.speaker, bx + 162, by + 22.5, 13, '#ffffff', '#141026');
-    a.text(b.zone, bx + 246, by + 22.5, 13, '#64748b', 'left', 850);
+    const textX = bx + pBox + 16;
+    const textMaxW = bw - pBox - 28;
+    a.rect(textX, by + 8, 144, 23, b.color, 11.5, '#141026', 2.2);
+    a.label(b.speaker, textX + 72, by + 19.5, 12.5, '#ffffff', '#141026');
+    a.counter(b.zone, textX + 152, by + 19.5, Math.max(80, textMaxW - 154), 12.5, '#64748b', 'left');
 
     // Crisp Omnibus Dialogue Line
-    a.counter(b.text, bx + 90, by + 59, 554, 16.5, '#141026', 'left');
+    a.counter(b.text, textX + 2, by + (compactBattleResult ? 49 : 56), textMaxW - 4, compactBattleResult ? 15 : 16, '#141026', 'left');
     c.restore();
   }
 

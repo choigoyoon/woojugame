@@ -315,7 +315,7 @@ export class Renderer {
     this.rect(-24, -48, 48, 22, '#ff2a6d', 2);
     this.rect(-32, -122, 64, 14, '#0b132b', 5);
     this.rect(-20, -146, 40, 26, '#ffbe0b', 6, '#0b132b');
-    this.art.stud(0, -148, 12, 4, 5, '#ff9f1c', '#fff5bd');
+    this.ellipse(0, -148, 13, 6, '#fff5bd');
     c.restore();
   }
 

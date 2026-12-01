@@ -11,8 +11,14 @@ const PREFIX='uju-arcade:'+SCOPE.pathname+':';
 const CACHE=PREFIX+VERSION;
 const FILES=${JSON.stringify(files.map(n=>'./'+n),null,2)};
 self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const entries=await Promise.all(FILES.map(async path=>{
+    const req=new Request(new URL(path,SCOPE),{cache:'reload'});
+    const res=await fetch(req);
+    if(!res.ok)throw Error(path);
+    return [req,await res.arrayBuffer(),res.headers.get('Content-Type')||'application/octet-stream'];
+  }));
   const cache=await caches.open(CACHE);
-  try{await cache.addAll(FILES.map(path=>new Request(new URL(path,SCOPE),{cache:'reload'})));}
+  try{await Promise.all(entries.map(([req,buf,type])=>cache.put(req,new Response(buf,{status:200,headers:{'Content-Type':type}}))));}
   catch(error){await caches.delete(CACHE);throw error;}
 })()));
 self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE')self.skipWaiting();});

@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
     base=re.search(r'http://\S+',server.stdout.readline()).group().replace('localhost','127.0.0.1')
     try:
         with sync_playwright() as p:
-            executable=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium')
+            executable=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('google-chrome')
             data=Path(temp)/'browser'
             def context(offline=False):return p.chromium.launch_persistent_context(str(data),headless=True,executable_path=executable,viewport={'width':412,'height':915},is_mobile=True,has_touch=True,offline=offline)
             ctx=context();page=ctx.pages[0];errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
@@ -39,21 +39,23 @@ with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
             report['cachedAssets']=count
             # Test fixture grants owned parts as an existing wallet, then actual gameplay saves it.
             page.evaluate("window.dispatchEvent(new Event('pagehide'));localStorage.setItem('uju-arcade-profile',JSON.stringify({version:3,coins:812,owned:['pilot','coral','none','cat','mint','wings'],equipped:{head:'cat',body:'mint',back:'wings'}}))")
-            page.reload();page.wait_for_function('!!window.__uju');page.locator('#mode-runner').tap();page.wait_for_timeout(1200)
+            page.reload();page.bring_to_front();page.wait_for_function('!!window.__uju && !window.__uju.snapshot().paused')
+            page.locator('#mode-runner').tap();page.wait_for_timeout(1200);page.wait_for_function('window.__uju.snapshot().canHome')
             page.locator('#home').tap();page.wait_for_function("window.__uju.snapshot().screen==='lobby'")
-            saved=page.evaluate('window.__uju.snapshot().profile');ctx.close()
+            saved=page.evaluate('window.__uju.snapshot().profile');page.evaluate("window.dispatchEvent(new Event('pagehide'))");page.wait_for_timeout(150);ctx.close()
 
             # Entire browser process dies; launch the same installed profile with network unavailable.
-            ctx=context(True);page=ctx.pages[0];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(base+'?debug');page.bring_to_front();page.wait_for_function('!!window.__uju')
+            ctx=context(True);page=ctx.pages[0];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(base+'?debug');page.bring_to_front();page.wait_for_function('!!window.__uju && !window.__uju.snapshot().paused')
             state=page.evaluate('window.__uju.snapshot()');assert state['profile']['coins']==saved['coins'] and state['profile']['equipped']==saved['equipped']
             assert not state['runner']['recovered']
             for mode in ['stairs','battle','runner','plaza']:
                 page.locator('#mode-'+mode).tap();page.wait_for_timeout(950);assert page.evaluate('window.__uju.snapshot().screen')==mode
+                page.wait_for_function('window.__uju.snapshot().canHome')
                 page.locator('#home').tap();page.wait_for_function("window.__uju.snapshot().screen==='lobby'")
             page.locator('#game').screenshot(path=str(OUTPUT/'production-offline.png'))
             report['checks'].append('all precached assets, manifest/icon dimensions, whole browser exit and offline restart, four modes and owned parts/coins restored')
             # Damage the primary document; the second durable copy must recover the latest wallet.
-            page.evaluate("window.dispatchEvent(new Event('pagehide'));localStorage.setItem('uju-arcade-profile','{corrupt')");page.reload();page.wait_for_function('!!window.__uju')
+            page.evaluate("window.dispatchEvent(new Event('pagehide'));localStorage.setItem('uju-arcade-profile','{corrupt')");page.reload();page.bring_to_front();page.wait_for_function('!!window.__uju')
             assert page.evaluate('window.__uju.snapshot().profile.equipped.back')=='wings',page.evaluate('window.__uju.snapshot().profile')
             assert page.evaluate('window.__uju.snapshot().profile.coins')>=saved['coins']
             report['checks'].append('offline corrupt-primary recovery from redundant saved profile')
@@ -61,6 +63,7 @@ with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
             # A partially deployed update cannot replace the complete current worker/cache.
             sw=root/'sw.js';original=sw.read_text();sw.write_text(original.replace("const VERSION=", "const VERSION='bad-'+").replace('const FILES=[','const FILES=["./missing-required.js",'))
             page.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>{})");page.wait_for_timeout(1700)
+            page.wait_for_function("async()=>!(await navigator.serviceWorker.getRegistration())?.installing")
             assert page.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)")==False
             assert page.evaluate('caches.keys()')==keys
             # Complete new revision waits. An explicit update saves, activates, then reloads.
@@ -75,5 +78,8 @@ with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
             assert len(page.evaluate('caches.keys()'))==1
             report['checks'].append('failed partial update retains previous cache; complete update waits for consent and preserves wallet; old scoped cache removed')
             assert not errors,errors;report['errors']=errors;ctx.close()
+    except Exception as exc:
+        import traceback;tb=traceback.extract_tb(exc.__traceback__)[-1]
+        print(f'::error file=tests/pwa_check.py,line={tb.lineno}::{type(exc).__name__}: {exc}',flush=True);raise
     finally:server.terminate();server.wait(timeout=5)
 (OUTPUT/'pwa-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2));print(json.dumps(report,ensure_ascii=False,indent=2))

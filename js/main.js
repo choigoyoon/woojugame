@@ -33,7 +33,7 @@ const transition=new ScreenTransition(canvas);
 const controls=new Map();
 const timer=new FrameClock(performance.now()),frameBudget=new FrameBudget(),framePacer=new FramePacer();
 let viewWidth=0,viewHeight=0,viewDpr=0,qualityPending=false;
-let frames=0,frameId=null,pageAway=false,windowBlurred=false,dragId=null,uiKey='',pendingChapter=null;
+let frames=0,frameId=null,pageAway=false,dragId=null,uiKey='',pendingChapter=null;
 const readyMs=performance.now();
 
 function button(id,action,label,x,y,w,h){
@@ -297,13 +297,13 @@ function resize(){
   backingResize();qualityPending=false;frameBudget.reset(performance.now());input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;arcade.runner.release();arcade.plaza.release();arcade.survivor.release();render(true);
 }
 function syncVisibility(){
-  const paused=document.hidden||pageAway||windowBlurred||!document.hasFocus();if(paused===arcade.paused)return;
+  const paused=document.hidden||pageAway||!document.hasFocus();if(paused===arcade.paused)return;
   advance(performance.now());arcade.setPaused(paused);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;
   if(paused){transition.stop();juice.stop();audio.pause();haptics.stop();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);profile.save();if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;render();}
   else{timer.reset(performance.now());framePacer.reset();frameBudget.reset(performance.now());audio.resume();events();if(arcade.mode==='stairs')speakPuzzle();if(frameId===null)frameId=requestAnimationFrame(frame);}
 }
 const ro=new ResizeObserver(resize);ro.observe(viewport);ro.observe(element);window.visualViewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);
-document.addEventListener('visibilitychange',syncVisibility);window.addEventListener('blur',()=>{windowBlurred=true;syncVisibility();});window.addEventListener('focus',()=>{windowBlurred=false;syncVisibility();});
+document.addEventListener('visibilitychange',syncVisibility);window.addEventListener('blur',syncVisibility);window.addEventListener('focus',syncVisibility);
 window.addEventListener('pagehide',()=>{pageAway=true;syncVisibility();});window.addEventListener('pageshow',()=>{pageAway=false;syncVisibility();});
 syncUI();resize();frameId=requestAnimationFrame(frame);syncVisibility();
 setupPWA(()=>{arcade.setPaused(true);profile.save();});

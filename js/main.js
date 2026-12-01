@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 import { SCENARIOS } from './scenarios.js';
 import { AdventureRenderer } from './adventure-renderer.js';
 import { FunRenderer } from './fun-renderer.js';
+import { ensureSprites } from './sprites.js';
 import { Center } from './center.js';
 import { Haptics } from './engine.js';
 import { setupPWA } from './pwa.js';
@@ -19,6 +20,7 @@ import { FrameBudget, FramePacer } from './frame-budget.js';
 import { ScreenTransition } from './screen-transition.js';
 
 const canvas=document.querySelector('#scene'),element=document.querySelector('#game'),viewport=document.querySelector('#viewport'),score=document.querySelector('#score');
+ensureSprites();
 const profile=new Profile();
 if(profile.writeProtected)throw new FutureSaveError();
 const arcade=new Arcade(profile),audio=new Audio(profile),haptics=new Haptics(profile);

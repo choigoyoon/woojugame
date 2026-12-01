@@ -9,14 +9,14 @@ const port = Number(portIndex >= 0 ? process.argv[portIndex + 1] : process.env.P
 const baseIndex = process.argv.indexOf('--base');
 const base = baseIndex >= 0 ? process.argv[baseIndex + 1] : '/';
 if (!/^\/(?:[\w-]+\/)*$/.test(base)) throw new Error('Base must be a path such as /woojugame/');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json':'application/manifest+json', '.png':'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json':'application/manifest+json', '.png':'image/png', '.webp':'image/webp', '.ttf':'font/ttf', '.woff2':'font/woff2' };
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     if (!pathname.startsWith(base)) { response.writeHead(404); response.end('Not found'); return; }
     const relative = pathname.slice(base.length) || 'index.html';
     // Serve only game and store verification assets; repository documents and .git stay private.
-    if (!['index.html','privacy.html','manifest.json','sw.js','.well-known/assetlinks.json'].includes(relative) && !/^(js\/[\w-]+\.js|css\/[\w-]+\.css|icons\/[\w-]+\.png)$/.test(relative)) {
+    if (!['index.html','privacy.html','manifest.json','sw.js','.well-known/assetlinks.json'].includes(relative) && !/^(js\/[\w-]+\.js|css\/[\w-]+\.css|icons\/[\w-]+\.png|assets\/[\w.-]+\.(?:webp|png|ttf|woff2))$/.test(relative)) {
       response.writeHead(404); response.end('Not found'); return;
     }
     const path = resolve(root, relative);

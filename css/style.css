@@ -1,8 +1,14 @@
+@font-face {
+  font-family: 'Jua';
+  src: url('../assets/jua-game.ttf') format('truetype');
+  font-weight: 400 900;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --safe-min: 48px;
   --controls-height: 22%;
-  font-family: system-ui, sans-serif;
+  font-family: 'Jua', system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;

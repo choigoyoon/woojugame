@@ -4,7 +4,7 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
 
 export function readFunRecords(profile) {
-  const empty = { merge: { best: 0, maxMerges: 0 }, breaker: { best: 0, maxWave: 1 }, shooter: { best: 0, maxWave: 1 }, survivor: { best: 0, maxLevel: 1 }, stairs: { bestStep: 0 } };
+  const empty = { merge: { best: 0, maxMerges: 0, maxTier: 0 }, breaker: { best: 0, maxWave: 1 }, shooter: { best: 0, maxWave: 1 }, survivor: { best: 0, maxLevel: 1, eliteKills: 0 }, stairs: { bestStep: 0 } };
   if (!profile?.storage || profile.writeProtected) return empty;
   try {
     const raw = profile.storage.getItem(FUN_SAVE_KEY) ?? profile.storage.getItem(FUN_SAVE_KEY + '.backup');
@@ -13,10 +13,10 @@ export function readFunRecords(profile) {
     if (!parsed || typeof parsed !== 'object') return empty;
     const safe = (v, fb = 0) => (Number.isSafeInteger(v) && v >= 0 && v <= 1e9 ? v : fb);
     return {
-      merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges) },
+      merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges), maxTier: safe(parsed.merge?.maxTier) },
       breaker: { best: safe(parsed.breaker?.best), maxWave: Math.max(1, safe(parsed.breaker?.maxWave, 1)) },
       shooter: { best: safe(parsed.shooter?.best), maxWave: Math.max(1, safe(parsed.shooter?.maxWave, 1)) },
-      survivor: { best: safe(parsed.survivor?.best), maxLevel: Math.max(1, safe(parsed.survivor?.maxLevel, 1)) },
+      survivor: { best: safe(parsed.survivor?.best), maxLevel: Math.max(1, safe(parsed.survivor?.maxLevel, 1)), eliteKills: safe(parsed.survivor?.eliteKills) },
       stairs: { bestStep: safe(parsed.stairs?.bestStep) },
     };
   } catch {
@@ -65,6 +65,7 @@ export class PlanetMerge {
     const rec = readFunRecords(profile).merge;
     this.best = rec.best;
     this.maxMerges = rec.maxMerges;
+    this.maxTier = rec.maxTier;
     this.reset();
   }
   reset() {
@@ -110,7 +111,7 @@ export class PlanetMerge {
       id: this.nextId++,
       tier,
       x: this.state.aimX + (this.random() - 0.5) * 2.5,
-      y: 238,
+      y: 248,
       vx: 0,
       vy: 60,
       r: info.r,
@@ -121,7 +122,7 @@ export class PlanetMerge {
     this.state.currentTier = this.state.nextTier;
     this.state.nextTier = Math.floor(this.random() * 4);
     this.state.cooldownMs = 360;
-    this.emit({ type: 'jump', noteIndex: tier, x: this.state.aimX, y: 238 });
+    this.emit({ type: 'jump', noteIndex: tier, x: this.state.aimX, y: 248, callout: false });
     return true;
   }
   stepPhysics(dt) {
@@ -191,7 +192,7 @@ export class PlanetMerge {
       if (a.tier === PLANET_TIERS.length - 1) {
         s.score += 1500;
         this.profile?.credit(50);
-        this.emit({ type: 'sentence', coins: 50, x: mx, y: my, mergeChain: true });
+        this.emit({ type: 'wave-clear', final: true, coins: 50, x: mx, y: my, mergeChain: true, callout: ['★ 초신성 대폭발! ★', '#fde047'] });
       } else {
         this.orbs.push({
           id: this.nextId++,
@@ -219,17 +220,18 @@ export class PlanetMerge {
       s.merges += 1;
       this.maxMerges = Math.max(this.maxMerges, s.merges);
       s.maxTier = Math.max(s.maxTier, nextTier);
+      this.maxTier = Math.max(this.maxTier, s.maxTier);
       const pts = info.score * s.combo;
       const coins = info.coins + (s.combo >= 3 ? 2 : 0);
       s.score += pts;
       this.best = s.best = Math.max(this.best, s.score);
-      writeFunRecord(this.profile, 'merge', { best: this.best, maxMerges: this.maxMerges });
+      writeFunRecord(this.profile, 'merge', { best: this.best, maxMerges: this.maxMerges, maxTier: this.maxTier });
       this.profile?.credit(coins);
       if (this.pops.length < 16) this.pops.push({ x: mx, y: my, r: info.r, color: info.color, text: s.combo > 1 ? `연쇄 ×${s.combo}! +${pts}` : `+${pts}`, life: 520 });
-      this.emit({ type: nextTier >= 5 || s.combo >= 3 ? 'explode' : 'word', boss: nextTier >= 6, coins, x: mx, y: my, combo: s.combo });
+      this.emit({ type: nextTier >= 5 || s.combo >= 3 ? 'explode' : 'merge-pop', tier: nextTier, boss: nextTier >= 6, coins, x: mx, y: my, combo: s.combo, callout: nextTier >= 4 ? [`★ ${info.name} 탄생!`, '#fde047'] : false });
     }
-    // Danger line check at y = 278 (only for settled orbs older than 900ms)
-    const overflowing = this.orbs.some(o => o.ageMs > 950 && o.y - o.r < 278 && Math.abs(o.vy) < 180);
+    // Danger line check at y = 294 (only for settled orbs older than 950ms)
+    const overflowing = this.orbs.some(o => o.ageMs > 950 && o.y - o.r < 294 && Math.abs(o.vy) < 180);
     if (overflowing) {
       s.dangerMs += dt * 1000;
       if (s.dangerMs >= 1600) {
@@ -357,7 +359,7 @@ export class NeonBreaker {
     this.best = s.best = Math.max(this.best, s.score);
     writeFunRecord(this.profile, 'breaker', { best: this.best, maxWave: this.maxWave });
     this.profile?.credit(coins);
-    this.emit({ type: brick.kind === 'normal' ? 'word' : 'explode', boss: brick.kind === 'core', coins, x: brick.x, y: brick.y });
+    this.emit({ type: brick.kind === 'normal' ? 'brick-break' : 'explode', boss: brick.kind === 'core', combo: s.combo, coins, x: brick.x, y: brick.y, callout: brick.kind === 'core' ? ['★ 수정 코어 파쇄! ★', '#fde047'] : false });
     // Drop power-up capsule (~26% chance or guaranteed from core)
     if (this.drops.length < 6 && (brick.kind === 'core' || this.random() < 0.26)) {
       const kinds = ['multiball', 'multiball', 'wide', 'fire'];
@@ -402,7 +404,8 @@ export class NeonBreaker {
           s.fireMs = 7000;
         }
         this.profile?.credit(2);
-        this.emit({ type: 'gate-win', coins: 2, x: d.x, y: 1080 });
+        const capLabel = d.kind === 'multiball' ? '×3 멀티볼 발동!' : d.kind === 'wide' ? '↔ 와이드 패들!' : '★ 관통 파이어볼!';
+        this.emit({ type: 'power-up', coins: 2, x: d.x, y: 1080, callout: [capLabel, '#7effe8'] });
       } else if (d.y > 1260) {
         this.drops.splice(i, 1);
       }
@@ -460,7 +463,7 @@ export class NeonBreaker {
       this.buildWave(s.wave);
       this.balls.length = 0;
       this.spawnBall(s.paddleX, 1045, 220, -590);
-      this.emit({ type: 'sentence', coins: 20, x: 360, y: 520 });
+      this.emit({ type: 'wave-clear', final: true, coins: 20, x: 360, y: 520, callout: ['★ 운석 방벽 돌파! ★', '#fde047'] });
       return;
     }
 
@@ -533,7 +536,7 @@ export class GalaxyShooter {
       invulnMs: 0,
       shotMs: 0,
       spawnMs: 500,
-      bossTimerMs: 18000,
+      bossTimerMs: 12000,
       wave: 1,
       score: 0,
       best: this.best,
@@ -641,10 +644,18 @@ export class GalaxyShooter {
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       if (b.homing && this.enemies.length > 0) {
-        const target = this.enemies[0];
+        let target = this.enemies[0], bestDist = Infinity;
+        for (const cand of this.enemies) {
+          if (cand.y > -20 && cand.y < b.y + 140) {
+            const d = Math.hypot(cand.x - b.x, cand.y - b.y);
+            if (d < bestDist) { bestDist = d; target = cand; }
+          }
+        }
         const ang = Math.atan2(target.y - b.y, target.x - b.x);
         b.vx += Math.cos(ang) * 1800 * dt;
         b.vy += Math.sin(ang) * 1800 * dt;
+        const spd = Math.hypot(b.vx, b.vy);
+        if (spd > 940) { b.vx = (b.vx / spd) * 940; b.vy = (b.vy / spd) * 940; }
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
       let spent = b.y < -40 || b.x < -40 || b.x > 760 || b.y > 1320;
@@ -655,7 +666,9 @@ export class GalaxyShooter {
             spent = true;
             e.hp -= b.dmg;
             e.hitMs = 90;
-            if (e.hp <= 0) {
+            if (e.hp > 0) {
+              this.emit({ type: 'hit', x: b.x, y: b.y, callout: false });
+            } else {
               this.enemies.splice(j, 1);
               const boss = e.kind === 'boss';
               const coins = boss ? 35 : e.kind === 'cruiser' ? 5 : 2;
@@ -663,7 +676,7 @@ export class GalaxyShooter {
               s.score += pts;
               this.best = s.best = Math.max(this.best, s.score);
               this.profile?.credit(coins);
-              this.emit({ type: boss ? 'sentence' : 'explode', boss, coins, x: e.x, y: e.y });
+              this.emit({ type: boss ? 'wave-clear' : 'explode', final: boss, boss, coins, x: e.x, y: e.y, callout: boss ? ['★ 제논 구출 성공! ★', '#fde047'] : false });
               if (boss) {
                 s.wave += 1;
                 this.maxWave = Math.max(this.maxWave, s.wave);
@@ -689,7 +702,7 @@ export class GalaxyShooter {
       e.hitMs = Math.max(0, e.hitMs - ms);
       e.phase += dt * 3;
       if (e.kind === 'boss') {
-        if (e.y < 235) e.y += e.vy * dt;
+        if (e.y < 282) e.y += e.vy * dt;
         e.x += e.vx * dt;
         if (e.x < 150 || e.x > 570) e.vx = -e.vx;
       } else if (e.kind === 'fighter') {
@@ -740,11 +753,13 @@ export class GalaxyShooter {
         this.items.splice(i, 1);
         if (it.kind === 'power') {
           s.power = Math.min(3, s.power + 1);
-          this.emit({ type: 'gate-win', coins: 3, x: s.x, y: s.y });
+          this.profile?.credit(3);
+          this.emit({ type: 'power-up', coins: 3, x: s.x, y: s.y, callout: ['★ 무기 진화!', '#fde047'] });
         } else if (it.kind === 'shield') {
           s.shield = Math.min(3, s.shield + 1);
           s.hp = Math.min(s.maxHp, s.hp + 1);
-          this.emit({ type: 'shield-block', x: s.x, y: s.y });
+          this.profile?.credit(3);
+          this.emit({ type: 'shield-block', coins: 3, x: s.x, y: s.y, callout: ['★ 실드 충전!', '#7effe8'] });
         } else {
           // Nova Bomb wipes all enemy bullets & damages all enemies on screen!
           this.enemyBullets.length = 0;
@@ -766,9 +781,9 @@ export class GalaxyShooter {
           }
           this.best = s.best = Math.max(this.best, s.score);
           writeFunRecord(this.profile, 'shooter', { best: this.best, maxWave: this.maxWave });
-          this.emit({ type: 'explode', boss: true, coins: 8, x: 360, y: 540 });
+          this.profile?.credit(8);
+          this.emit({ type: 'explode', boss: true, coins: 8, x: 360, y: 540, callout: ['★ 노바 폭탄! ★', '#fde047'] });
         }
-        this.profile?.credit(3);
       } else if (it.y > 1300) {
         this.items.splice(i, 1);
       }
@@ -822,6 +837,7 @@ export class StarSurvivor {
     const rec = readFunRecords(profile).survivor;
     this.best = rec.best;
     this.maxLevel = rec.maxLevel;
+    this.eliteKills = rec.eliteKills;
     this.reset();
   }
   reset() {
@@ -830,7 +846,7 @@ export class StarSurvivor {
     this.gems.length = 0;
     this.bolts.length = 0;
     this.events.length = 0;
-    this.nextEliteAt = 16;
+    this.nextEliteAt = 10;
     this.state = {
       paused: true,
       over: false,
@@ -846,6 +862,7 @@ export class StarSurvivor {
       xp: 0,
       xpNeeded: 6,
       kills: 0,
+      eliteKills: 0,
       score: 0,
       best: this.best,
       bladeAngle: 0,
@@ -902,17 +919,21 @@ export class StarSurvivor {
     const m = this.mobs[idx], s = this.state;
     this.mobs.splice(idx, 1);
     s.kills += 1;
+    if (m.elite) {
+      s.eliteKills = (s.eliteKills ?? 0) + 1;
+      this.eliteKills = Math.max(this.eliteKills, s.eliteKills);
+    }
     const coins = m.elite ? 10 : 1;
     const pts = m.elite ? 250 : 25;
     s.score += pts;
     this.best = s.best = Math.max(this.best, s.score);
-    writeFunRecord(this.profile, 'survivor', { best: this.best, maxLevel: this.maxLevel });
+    writeFunRecord(this.profile, 'survivor', { best: this.best, maxLevel: this.maxLevel, eliteKills: this.eliteKills });
     this.profile?.credit(coins);
     if (this.gems.length < 48) {
       const kind = m.elite ? 'magnet' : this.random() < 0.06 ? 'heal' : 'xp';
       this.gems.push({ x: m.x, y: m.y, value: m.elite ? 4 : 1, kind });
     }
-    this.emit({ type: m.elite ? 'explode' : 'hit', boss: m.elite, coins: m.elite ? 10 : 0, x: m.x, y: m.y });
+    this.emit({ type: m.elite ? 'explode' : 'hit', boss: m.elite, coins, x: m.x, y: m.y, callout: m.elite ? ['★ 수호골렘 정화! ★', '#fde047'] : false });
   }
   gainXp(amount) {
     const s = this.state;
@@ -921,11 +942,11 @@ export class StarSurvivor {
       s.xp -= s.xpNeeded;
       s.level += 1;
       this.maxLevel = Math.max(this.maxLevel, s.level);
-      writeFunRecord(this.profile, 'survivor', { best: this.best, maxLevel: this.maxLevel });
+      writeFunRecord(this.profile, 'survivor', { best: this.best, maxLevel: this.maxLevel, eliteKills: this.eliteKills });
       s.xpNeeded = Math.min(28, 6 + s.level * 3);
       s.hp = Math.min(s.maxHp, s.hp + 1);
       this.profile?.credit(5);
-      this.emit({ type: 'brake-win', coins: 5, x: s.x, y: s.y - 50 });
+      this.emit({ type: 'power-up', coins: 5, x: s.x, y: s.y - 50, callout: [`★ Lv.${s.level} 무기 진화!`, '#fde047'] });
     }
   }
   tick(dt) {
@@ -1024,8 +1045,8 @@ export class StarSurvivor {
       const m = this.mobs[j];
       m.hitMs = Math.max(0, m.hitMs - ms);
       const dx = s.x - m.x, dy = s.y - m.y, dist = Math.hypot(dx, dy) || 1;
-      m.x += ((dx / dist) * m.speed + m.knockX) * dt;
-      m.y += ((dy / dist) * m.speed + m.knockY) * dt;
+      m.x = clamp(m.x + ((dx / dist) * m.speed + m.knockX) * dt, 28, 692);
+      m.y = clamp(m.y + ((dy / dist) * m.speed + m.knockY) * dt, 140, 1210);
       m.knockX *= 0.85; m.knockY *= 0.85;
 
       // Check orbiting blades
@@ -1067,13 +1088,14 @@ export class StarSurvivor {
         this.gems.splice(i, 1);
         if (g.kind === 'magnet') {
           s.magnetMs = 4500;
-          this.emit({ type: 'gate-win', coins: 3, x: s.x, y: s.y });
+          this.profile?.credit(3);
+          this.emit({ type: 'power-up', coins: 3, x: s.x, y: s.y, callout: ['★ 스타 자석 발동!', '#fde047'] });
         } else if (g.kind === 'heal') {
           s.hp = Math.min(s.maxHp, s.hp + 2);
-          this.emit({ type: 'shield-block', x: s.x, y: s.y });
+          this.emit({ type: 'shield-block', x: s.x, y: s.y, callout: ['★ 체력 회복!', '#7effe8'] });
         } else {
           this.gainXp(g.value);
-          this.emit({ type: 'pickup', x: s.x, y: s.y });
+          this.emit({ type: 'pickup', x: s.x, y: s.y, callout: false });
         }
       }
     }

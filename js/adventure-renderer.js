@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { SYMBOLS, SENTENCES } from './sentences.js';
 import { GOODS } from './plaza.js';
 import { train, wagon, picoToy, cocoToy, trainParts } from './harbor-art.js';
-import { drawSpriteFit, ensureSprites } from './sprites.js';
+import { drawSpriteFit, drawBg, ensureSprites } from './sprites.js';
 import { webglStage } from './webgl-stage.js';
 
 export class AdventureRenderer {
@@ -70,41 +70,42 @@ export class AdventureRenderer {
     const wagonX=s.goldMs?540:642-s.slot*38+Math.sin(t/210)*8-(hitReaction*18);
     const zone=s.round%3;
     const skies=[['#3769b5','#75d5dc','#f5ecb6'],['#3f4b9c','#8b7fd6','#ffd6b0'],['#16244f','#355a96','#8ee8e2']][zone];
-    c.fillStyle=a.gradient(0,0,0,1280,skies);c.fillRect(0,0,720,1280);
-    a.ellipse(590,367,64,64,zone===2?'#b9fff5':'#fff2bc');
-    for(let layer=0;layer<3;layer++)for(let i=0;i<6;i++){
-      const x=(i*310-d*(.12+layer*.12))%1600-310,y=550+layer*100;
-      a.poly([[x,y+220],[x+160,y-70],[x+320,y+220]],[['#89d4d2','#53b9b6','#398c9c'],['#9a93d8','#6d67b5','#4a468c'],['#4d7fb8','#325c91','#1f3d68']][zone][layer]);
-    }
-    // Shared Harbor World landmarks on the horizon: Cloud Lighthouse (Stairs), Suspension Bridge & Skyline!
-    const parts=trainParts(this.profile.data);
-    // Distant LEGO Harbor City Skyline silhouettes so the middle screen is never empty dead space
-    for(let i=0;i<7;i++){
-      const bx=((i*165-d*.22)%1155+1155)%1155-180,bh=110+(i*47)%115,bw=78+(i%3)*26,by=870-bh;
-      a.rect(bx,by,bw,bh,zone===2?'#18325cbb':'#2a587899',6);
-      for(let wy=by+18;wy<850;wy+=26)for(let wx=bx+14;wx<bx+bw-16;wx+=22){
-        a.rect(wx,wy,10,14,(i+wy)%3===0?'#ffe89499':'#8eeeff55',2);
+    const hasPaintedSky=drawBg(c,zone===2?'bgSpace':'bgLobby',0,0,720,922);
+    if(!hasPaintedSky){
+      c.fillStyle=a.gradient(0,0,0,1280,skies);c.fillRect(0,0,720,1280);
+      a.ellipse(590,367,64,64,zone===2?'#b9fff5':'#fff2bc');
+      for(let layer=0;layer<3;layer++)for(let i=0;i<6;i++){
+        const x=(i*310-d*(.12+layer*.12))%1600-310,y=550+layer*100;
+        a.poly([[x,y+220],[x+160,y-70],[x+320,y+220]],[['#89d4d2','#53b9b6','#398c9c'],['#9a93d8','#6d67b5','#4a468c'],['#4d7fb8','#325c91','#1f3d68']][zone][layer]);
       }
-    }
-    // Red Suspension Bridge Towers & Cables spanning the background
-    for(let i=0;i<2;i++){
-      const tx=((i*580-d*.32)%1160+1160)%1160-200;
-      a.rect(tx,420,28,450,'#c84b5eaa',4);a.rect(tx+4,420,9,450,'#ff968288',2);
-      a.rect(tx-18,480,64,18,'#e0675acc',4);a.rect(tx-18,610,64,16,'#e0675acc',4);
-      a.ellipse(tx+14,416,12,4,'#ffb5a6aa');
-      a.line([[tx+14,430],[tx-190,690]],'#ffb5a655',3);
-      a.line([[tx+14,430],[tx+220,690]],'#ffb5a655',3);
-    }
-    a.rect(112,515,26,115,'#e8f1facc',4);a.rect(112,538,26,18,'#e0675acc',2);a.rect(112,576,26,18,'#e0675acc',2);
-    a.ellipse(125,511,11,4,'#ffe66dcc');
-    if(parts.beacon)a.poly([[125,511],[280,465+Math.sin(t/700)*18],[280,545+Math.sin(t/700)*18]],'#fff6b548');
-    for(let i=0;i<5;i++){const x=((i*251-d*.08)%1200+1200)%1200-220,y=335+(i%3)*55;a.ellipse(x,y,70,16,'#e8fff2bb');a.ellipse(x+20,y-14,35,25,'#f1fff3bb');}
-    // Track distance markers, overhead railway gantries & catenary power wires
-    a.line([[0,595],[720,595]],'#7bc8dc55',3);
-    for(let i=0;i<3;i++){
-      const gx=((i*360-d*.45)%1080+1080)%1080-180;
-      a.rect(gx,590,14,280,'#2b5468cc',3);a.rect(gx-22,582,58,18,'#498399dd',5);
-      a.ellipse(gx+7,591,5,5,s.goldMs||s.slot>=2?'#7effd8':'#ffd573');
+      const parts=trainParts(this.profile.data);
+      for(let i=0;i<7;i++){
+        const bx=((i*165-d*.22)%1155+1155)%1155-180,bh=110+(i*47)%115,bw=78+(i%3)*26,by=870-bh;
+        a.rect(bx,by,bw,bh,zone===2?'#18325cbb':'#2a587899',6);
+        for(let wy=by+18;wy<850;wy+=26)for(let wx=bx+14;wx<bx+bw-16;wx+=22){
+          a.rect(wx,wy,10,14,(i+wy)%3===0?'#ffe89499':'#8eeeff55',2);
+        }
+      }
+      for(let i=0;i<2;i++){
+        const tx=((i*580-d*.32)%1160+1160)%1160-200;
+        a.rect(tx,420,28,450,'#c84b5eaa',4);a.rect(tx+4,420,9,450,'#ff968288',2);
+        a.rect(tx-18,480,64,18,'#e0675acc',4);a.rect(tx-18,610,64,16,'#e0675acc',4);
+        a.ellipse(tx+14,416,12,4,'#ffb5a6aa');
+        a.line([[tx+14,430],[tx-190,690]],'#ffb5a655',3);
+        a.line([[tx+14,430],[tx+220,690]],'#ffb5a655',3);
+      }
+      a.rect(112,515,26,115,'#e8f1facc',4);a.rect(112,538,26,18,'#e0675acc',2);a.rect(112,576,26,18,'#e0675acc',2);
+      a.ellipse(125,511,11,4,'#ffe66dcc');
+      if(parts.beacon)a.poly([[125,511],[280,465+Math.sin(t/700)*18],[280,545+Math.sin(t/700)*18]],'#fff6b548');
+      for(let i=0;i<5;i++){const x=((i*251-d*.08)%1200+1200)%1200-220,y=335+(i%3)*55;a.ellipse(x,y,70,16,'#e8fff288');a.ellipse(x+20,y-14,35,25,'#f1fff388');}
+      a.line([[0,595],[720,595]],'#7bc8dc55',3);
+      for(let i=0;i<3;i++){
+        const gx=((i*360-d*.45)%1080+1080)%1080-180;
+        a.rect(gx,590,14,280,'#2b5468cc',3);a.rect(gx-22,582,58,18,'#498399dd',5);
+        a.ellipse(gx+7,591,5,5,s.goldMs||s.slot>=2?'#7effd8':'#ffd573');
+      }
+    }else{
+      c.fillStyle=zone===2?'#0f172a38':'#0ea5e918';c.fillRect(0,0,720,922);
     }
     // Cel-Shaded Sky-Rail Viaduct over Shimmering Starlight Harbor Ocean (replaces the 410px dark wall!)
     c.fillStyle=a.gradient(0,922,0,1280,['#0284c7','#1d4ed8','#0f172a']);
@@ -181,7 +182,7 @@ export class AdventureRenderer {
     }
     for(const item of this.runner.items.active){
       if(item.kind==='word'){
-        const stageIdx=s.slot%3,title=['⚡ 1단 연결기','🪽 2단 부스터','🚀 3단 스타제트'][stageIdx];
+        const stageIdx=(item.slot??s.slot)%3,title=['★ 1단 연결기','★ 2단 부스터','★ 3단 스타제트'][stageIdx];
         // Commercial 2D Cel-Shaded Hover Booster Capsule with glowing thruster wings and bold ink outline!
         const bob=this.reduced?0:Math.sin(t/140+item.x*.02)*6;
         const iy=item.y+bob;
@@ -190,28 +191,20 @@ export class AdventureRenderer {
         a.rect(item.x-70,iy-12,140,68,'#0b132b',20);
         a.rect(item.x-66,iy-10,132,62,a.gradient(item.x-66,iy-10,item.x-66,iy+52,['#ffe66d','#ff9f1c']),18,'#0b132b');
         a.rect(item.x-56,iy,112,44,'#0b132bf2',12,'#00f5d4');
-        a.label(title,item.x,iy+23,20,'#fff8d6','#0b132b');
+        a.label(title,item.x,iy+23,19.5,'#fff8d6','#0b132b');
       }else if(item.kind==='coin')a.coin(item.x,item.y+Math.sin(t/180+item.x)*5,.65);
       else{
-        // Horned Cyber-Beetle Tank Bot with Neon Yellow Spring Stomp-Pad & bold Cel-Shaded ink contours!
+        ensureSprites();
         const walk=this.reduced?0:Math.sin(t/65+item.x*.05)*5;
         a.ellipse(item.x,872,38,10,'#091d3455');
-        for(const side of[-1,1]){
-          a.ellipse(item.x+side*20,862+(side>0?walk:-walk)*.3,13,13,'#0b132b');
-          a.ellipse(item.x+side*20,862+(side>0?walk:-walk)*.3,10,10,'#1e2f4d');
-          a.ellipse(item.x+side*20,862+(side>0?walk:-walk)*.3,5,5,'#ff2a6d');
+        if(!drawSpriteFit(c,'slime',item.x,838+walk*.35,74)){
+          a.ellipse(item.x,838,38,29,'#0b132b');
+          a.ellipse(item.x,838,34,25,'#2b1e4a');
         }
-        // Beetle Armored Shell & Front Plasma Horn
-        a.ellipse(item.x,838,38,29,'#0b132b');
-        a.ellipse(item.x,838,34,25,'#2b1e4a');
-        a.poly([[item.x-32,838],[item.x-50,816],[item.x-22,824]],'#ff2a6d','#0b132b',3);
-        a.rect(item.x-26,828,52,16,'#0b132b',8,'#ff2a6d');
-        a.ellipse(item.x-10+Math.sin(t/120)*8,836,6,6,'#ff2a6d');
-        a.ellipse(item.x-10+Math.sin(t/120)*8,836,2.5,2.5,'#ffe875');
         // Neon Spring-Loaded Top Stomp Target Pad
-        a.ellipse(item.x,810,24,8,'#0b132b');
-        a.ellipse(item.x,810,21,6.5,'#ffbe0b');
-        a.ellipse(item.x,807,15,4.5,'#00f5d4');
+        a.ellipse(item.x,802,24,8,'#0b132b');
+        a.ellipse(item.x,802,21,6.5,'#ffbe0b');
+        a.ellipse(item.x,799,15,4.5,'#00f5d4');
       }
     }
     // Render spent/transformed solid blocks that were headbutted (hide once they approach the player or left edge so no cut-off grey box photobombs!)
@@ -263,8 +256,8 @@ export class AdventureRenderer {
     a.toy(0,0,scale,{time:t,run:s.y<=0,jump:jumpFactor,pitch,squash,gold:s.goldMs>0,glow:s.slot/3,palette:this.profile.palette});
     c.restore();
     this.effects();this.header('작전 3 · 폭주 기차칸 추격',canHome);
-    // Cookie Run Minimalist Open-Sky Booster Progress Pills (No giant dark-navy boxes covering the top 330px!)
-    const labels=['⚡ 1단 범퍼','🪽 2단 윙','🚀 3단 제트'];
+    // Cookie Run Minimalist Open-Sky Booster Progress Pills
+    const labels=['★ 1단 범퍼','★ 2단 윙','★ 3단 제트'];
     for(let i=0;i<3;i++){
       const x=136+i*126,filled=i<s.slot||s.goldMs>0,active=i===s.slot&&!s.goldMs;
       a.rect(x-2,32,116,44,'#0b132b',22);
@@ -275,16 +268,23 @@ export class AdventureRenderer {
       a.rect(180,88,360,14,'#0b132b',7);
       a.rect(183,91,354*s.goldMs/CONFIG.runner.goldMs,8,'#ffbe0b',4);
     }
+    if(s.messageMs>0&&s.message){
+      c.save();c.globalAlpha=Math.min(1,s.messageMs/220);
+      a.rect(168,180,384,38,'#0b132be8',19,'#ffbe0b',2.6);
+      a.counter(s.message,360,199,356,17,'#fde047');
+      c.restore();
+    }
     a.cached(pressed?'jump-held':'jump-ready',[64,1076,592,156],()=>{
       a.rect(66,1090,588,134,'#0b132b',38);
       a.rect(66,1078+(pressed?8:0),588,132,a.gradient(66,1078,66,1210,['#ffbe0b','#fb5607']),38,'#0b132b');
       a.rect(82,1086+(pressed?8:0),556,46,'#ffffff28',24);
       a.poly([[156,1158+(pressed?8:0)],[182,1122+(pressed?8:0)],[208,1158+(pressed?8:0)]],'#ffffff','#0b132b',3.5);
-      a.label('⚡ 터보 점프',382,1144+(pressed?8:0),42,'#ffffff','#0b132b');
+      a.label('★ 터보 점프',382,1144+(pressed?8:0),42,'#ffffff','#0b132b');
     });
   }
   iso(x,z){return{x:360+(x-z)*52,y:648+(x+z)*39};}
   good(kind,x,y,scale=1){
+    ensureSprites();
     const a=this.art,c=a.c,color=GOODS[kind].color;c.save();c.translate(x,y);c.scale(scale,scale);
     a.ellipse(0,10,22,7,'#10295344');
     if(kind==='key'){
@@ -294,16 +294,16 @@ export class AdventureRenderer {
       a.ellipse(-7,-17,13,13,color);
       a.ellipse(-7,-17,5.5,5.5,'#0b132b');
     }
-    if(kind==='star'){
+    if(kind==='star'&&!drawSpriteFit(c,'star_coin',0,-11,54)){
       a.star(0,-11,30,'#0b132b');
       a.star(0,-11,25,color);
       a.ellipse(0,-11,7,7,'#ffffff');
     }
-    if(kind==='gem'){
+    if(kind==='gem'&&!drawSpriteFit(c,'xp_gem',0,-12,52)){
       a.poly([[0,-38],[24,-17],[14,11],[-14,11],[-24,-17]],color,'#0b132b',4);
       a.poly([[0,-28],[12,-14],[0,2],[-12,-14]],'#ffffff88');
     }
-    if(kind==='book'){
+    if(kind==='book'&&!drawSpriteFit(c,'item_bag',0,-11,50)){
       a.rect(-23,-32,46,48,'#0b132b',10);
       a.rect(-19,-28,38,40,color,8,'#ffffff88');
       a.star(0,-8,13,'#0b132b');
@@ -317,7 +317,7 @@ export class AdventureRenderer {
       a.ellipse(19,-10,5,5,'#0b132b');
       a.ellipse(19,-10,3.5,3.5,'#ff2a6d');
     }
-    if(kind==='bomb'){
+    if(kind==='bomb'&&!drawSpriteFit(c,'bomb_brick',0,-14,56)){
       a.line([[5,-34],[14,-43],[20,-35]],'#0b132b',8);
       a.line([[5,-34],[14,-43],[20,-35]],'#ffbe0b',4);
       a.ellipse(0,-11,25,27,'#0b132b');
@@ -334,30 +334,33 @@ export class AdventureRenderer {
     const a=this.art,c=a.c,t=this.reduced?0:this.time,bob=Math.sin(t/220)*3;
     a.ellipse(x,y,42,14,'#0d224055');
     a.ellipse(x,y-2,30,10,'#00f5d455');
-    if(!drawSpriteFit(c,'buddy_coco',x,y-36+bob,84)){
+    if(!drawSpriteFit(c,'buddy_coco',x,y-36+bob,80)){
       cocoToy(a,x,y-8+bob,.62,t);
     }
-    drawSpriteFit(c,'star_coin',x+38,y-68-bob,34,t/240);
   }
   plazaView(canHome){
-    // Brawl Stars Spacious Isometric Arena + Top Orbital Train Docking Pier (100% unclipped train, zero bomb overlap!)
+    // Brawl Stars Spacious Isometric Arena + Top Orbital Train Docking Pier (Zero overlap with Speech Bubble!)
     const a=this.art,c=a.c,s=this.plaza.state,t=this.reduced?0:this.time;
-    const dock={x:360,y:222},collectedTotal=s.collectedA+s.collectedB;
+    const dock={x:360,y:232},collectedTotal=s.collectedA+s.collectedB;
     a.cached('plaza-ground',[0,0,720,1280],()=>{
-      a.c.fillStyle=a.gradient(0,0,720,1280,['#172554','#1d4ed8','#0f172a']);a.c.fillRect(0,0,720,1280);
+      if(!drawBg(a.c,'bgSpace',0,0,720,1280)){
+        a.c.fillStyle=a.gradient(0,0,720,1280,['#172554','#1d4ed8','#0f172a']);a.c.fillRect(0,0,720,1280);
+      }else{
+        a.rect(0,0,720,1280,'#0f172a66');
+      }
       for(let i=0;i<24;i++)a.star((i*173+19)%720,104+(i*67)%1120,3+i%3,'#fff0bb44');
-      // Subtle Orbital Station Radar Rings framing the top dock & bottom joystick deck so the void never looks empty
+      // Subtle Orbital Station Radar Rings framing the top dock & bottom joystick deck
       a.c.save();a.c.strokeStyle='#38bdf826';a.c.lineWidth=2.5;
-      a.c.beginPath();a.c.ellipse(360,224,255,46,0,0,Math.PI*2);a.c.stroke();
+      a.c.beginPath();a.c.ellipse(360,234,255,44,0,0,Math.PI*2);a.c.stroke();
       a.c.beginPath();a.c.ellipse(360,1130,220,54,0,0,Math.PI*2);a.c.stroke();
       a.c.restore();
-      // Top-Center Orbital Express Docking Pier (x: 136..584, y: 188..252)
-      a.rect(136,204,448,44,'#0b132b',22);
-      a.rect(140,206,440,36,'#1e3a8a',18,'#00f5d4');
-      a.line([[168,224],[552,224]],'#38bdf888',4);
+      // Top-Center Orbital Express Docking Pier (x: 136..584, y: 214..258)
+      a.rect(136,214,448,44,'#0b132b',22);
+      a.rect(140,216,440,36,'#1e3a8a',18,'#00f5d4');
+      a.line([[168,234],[552,234]],'#38bdf888',4);
       // Energy Bridge Conduit linking the Orbital Pier into the North Vertex of the Plaza
-      a.rect(344,242,32,96,'#0b132b',8);
-      a.rect(348,244,24,92,'#1e293b',6,'#38bdf8');
+      a.rect(344,252,32,86,'#0b132b',8);
+      a.rect(348,254,24,82,'#1e293b',6,'#38bdf8');
       const corners=[this.iso(-4,-4),this.iso(4,-4),this.iso(4,4),this.iso(-4,4)];
       a.poly([corners[0],[corners[1].x,corners[1].y],[corners[2].x,corners[2].y+42],[corners[3].x,corners[3].y+42]].map(p=>Array.isArray(p)?p:[p.x,p.y+32]),'#1e293b','#0b132b',6);
       for(let x=-4;x<4;x++)for(let z=-4;z<4;z++){
@@ -382,7 +385,7 @@ export class AdventureRenderer {
     // Glowing Power Conduit along the North Bridge lighting up as core bricks are gathered
     for(let i=0;i<3;i++){
       const lit=collectedTotal>i||s.phase==='success';
-      a.line([[352+i*8,246],[352+i*8,334]],lit?'#00f5d4':'#32517877',lit?4:2);
+      a.line([[352+i*8,256],[352+i*8,334]],lit?'#00f5d4':'#32517877',lit?4:2);
     }
     c.save();c.translate(dock.x+16,dock.y);c.scale(1+dockDent,1-dockDent*.7);
     train(a,0,0,.52,{time:t,cars:Math.max(1,parts.harborCars),beacon:parts.beacon,coach:true,reactor:parts.reactor||s.phase==='success'||collectedTotal>=totalNeeded,complete:parts.complete});
@@ -463,18 +466,14 @@ export class AdventureRenderer {
         }
       }
       else{
-        // Cel-Shaded Pirate Spider-Walker Patrol Drone Hazard (replaces old pink rectangle!)
+        ensureSprites();
         const leg=this.reduced?0:Math.sin(t/90+o.x)*4;
         a.ellipse(p.x,p.y+2,26,10,'#09182e66');
-        for(const side of[-1,1]){
-          a.line([[p.x+side*10,p.y-16],[p.x+side*24,p.y-8+side*leg*.4],[p.x+side*20,p.y+2]],'#0b132b',6);
-          a.line([[p.x+side*10,p.y-16],[p.x+side*24,p.y-8+side*leg*.4],[p.x+side*20,p.y+2]],'#ff2a6d',3);
+        if(!drawSpriteFit(c,'bat',p.x,p.y-20+leg*.5,62)){
+          a.ellipse(p.x,p.y-20,24,18,'#0b132b');
+          a.ellipse(p.x,p.y-20,20,14,'#2b1e4a');
+          a.rect(p.x-15,p.y-25,30,10,'#0b132b',5,'#ff2a6d');
         }
-        a.ellipse(p.x,p.y-20,24,18,'#0b132b');
-        a.ellipse(p.x,p.y-20,20,14,'#2b1e4a');
-        a.rect(p.x-15,p.y-25,30,10,'#0b132b',5,'#ff2a6d');
-        a.ellipse(p.x+Math.sin(t/120)*5,p.y-20,4.5,4.5,'#ff2a6d');
-        a.ellipse(p.x+Math.sin(t/120)*5,p.y-20,2,2,'#ffe66d');
       }
     }
     if(this.plaza.ready){
@@ -517,9 +516,9 @@ export class AdventureRenderer {
     a.rect(602,162,66,56,'#0b132b',17);
     a.rect(605,165,60,50,'#1d4ed8',15,'#00f5d4');a.label('♪',635,191,28,'#ffffff','#0b132b');
     if(s.phase==='briefing'||s.remindMs>0){
-      a.rect(64,230,592,220,'#0b132bf2',28,'#00f5d4');a.label('⚡ 기차 엔진에 조립할 스타 코어 도면!',360,268,26,'#ffbe0b','#0b132b');
-      this.plaza.mission.forEach((m,i)=>{this.good(m.kind,220+i*270,334,.92);a.label(m.count+'개',280+i*270,326,28,'#00f5d4','#0b132b');a.label(GOODS[m.kind].name,225+i*270,374,20,'#d8edff','#0b132b');});
-      a.text('가까이 다가가 이름표를 확인하고, 고장·과열 부품은 피해 수거!',360,418,18,'#c9c4e8');
+      a.rect(64,246,592,216,'#0b132bf2',28,'#00f5d4');a.label('★ 기차 엔진에 조립할 스타 코어 도면!',360,282,25,'#ffbe0b','#0b132b');
+      this.plaza.mission.forEach((m,i)=>{this.good(m.kind,220+i*270,346,.92);a.label(m.count+'개',280+i*270,338,28,'#00f5d4','#0b132b');a.label(GOODS[m.kind].name,225+i*270,388,20,'#d8edff','#0b132b');});
+      a.text('가까이 다가가 이름표를 확인하고, 고장·과열 부품은 피해 수거!',360,432,18,'#c9c4e8');
     }
     if(s.phase==='retry'){a.rect(110,381,500,135,'#0b132bf2',28,'#ff2a6d');a.label('앗! 고장·과열 부품이야! 도면을 다시 확인하자!',360,435,24,'#ffe0ba','#0b132b');}
     if(s.phase==='success'){

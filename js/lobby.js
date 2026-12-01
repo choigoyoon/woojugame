@@ -5,15 +5,15 @@ import { restorationStatus, SECTOR_STORY } from './story.js';
 
 export const CARTRIDGES = Object.freeze([
   // Top 2 Rows: Galaxy Restoration Squad — Sectors 1–4
-  { id:'merge', title:'행성 팡팡 머지', sub:'아기 태양 ‘솔라’ 온기 합체!', tag:'📖 1화 · 솔라', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
-  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'수정 요정 ‘프리즘’ 구출 파쇄!', tag:'📖 2화 · 프리즘', x:374, y:244, w:312, h:208, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
-  { id:'shooter', title:'은하 제트 슈팅', sub:'조난된 ‘제논 함장’ UFO 진압!', tag:'📖 3화 · 제논', x:34, y:468, w:312, h:208, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 신작', badgeCol:'#ef4444' },
-  { id:'survivor', title:'스타 서바이벌', sub:'꽃밭 수호골렘 ‘모스’ 정화!', tag:'📖 4화 · 모스', x:374, y:468, w:312, h:208, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
+  { id:'merge', title:'행성 팡팡 머지', sub:'아기 태양 ‘솔라’ 온기 합체!', tag:'★ 1화 · 솔라', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
+  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'수정 요정 ‘프리즘’ 구출 파쇄!', tag:'★ 2화 · 프리즘', x:374, y:244, w:312, h:208, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
+  { id:'shooter', title:'은하 제트 슈팅', sub:'조난된 ‘제논 함장’ UFO 진압!', tag:'★ 3화 · 제논', x:34, y:468, w:312, h:208, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 신작', badgeCol:'#ef4444' },
+  { id:'survivor', title:'스타 서바이벌', sub:'꽃밭 수호골렘 ‘모스’ 정화!', tag:'★ 4화 · 모스', x:374, y:468, w:312, h:208, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
   // Rows 3–4: Galaxy Restoration Squad — Sectors 5–8 (Sky Harbor & Starlight Express)
-  { id:'battle', title:'다리 배틀 런', sub:'겁쟁이 ‘크라켄’과 기관차 구출', tag:'📖 5화 · 크라켄', x:34, y:692, w:312, h:208, stripe:'#f97316', subCol:'#ea580c' },
-  { id:'stairs', title:'블록 계단 점프', sub:'등대지기 ‘루나’의 구름탑 점등!', tag:'📖 6화 · 루나', x:374, y:692, w:312, h:208, stripe:'#0ea5e9', subCol:'#0284c7' },
-  { id:'runner', title:'슈퍼 블록 런', sub:'표류하는 꼬마 객차 ‘블루’ 도킹!', tag:'📖 7화 · 블루', x:34, y:916, w:312, h:208, stripe:'#22c55e', subCol:'#16a34a' },
-  { id:'plaza', title:'우주 광장 도킹', sub:'태엽 요정 ‘기어’와 심장 코어!', tag:'📖 8화 · 기어', x:374, y:916, w:312, h:208, stripe:'#a855f7', subCol:'#7e22ce' },
+  { id:'battle', title:'다리 배틀 런', sub:'겁쟁이 ‘크라켄’과 기관차 구출', tag:'★ 5화 · 크라켄', x:34, y:692, w:312, h:208, stripe:'#f97316', subCol:'#ea580c' },
+  { id:'stairs', title:'블록 계단 점프', sub:'등대지기 ‘루나’의 구름탑 점등!', tag:'★ 6화 · 루나', x:374, y:692, w:312, h:208, stripe:'#0ea5e9', subCol:'#0284c7' },
+  { id:'runner', title:'슈퍼 블록 런', sub:'표류하는 꼬마 객차 ‘블루’ 도킹!', tag:'★ 7화 · 블루', x:34, y:916, w:312, h:208, stripe:'#22c55e', subCol:'#16a34a' },
+  { id:'plaza', title:'우주 광장 도킹', sub:'태엽 요정 ‘기어’와 심장 코어!', tag:'★ 8화 · 기어', x:374, y:916, w:312, h:208, stripe:'#a855f7', subCol:'#7e22ce' },
 ]);
 
 export class Lobby {
@@ -157,7 +157,7 @@ export class Lobby {
     a.label('특급 오락실',34,82,40,'#fde047','#141026','left');
     const pulse=Math.sin(t/260)*1.5;
     a.rect(250,48-pulse*0.5,192,42,'#f43f5e',21,'#fde047',3.2);
-    a.label(storyStatus.complete?'✨ 엔딩 극장':'📖 스토리 극장',346,69-pulse*0.5,16.5,'#ffffff','#141026');
+    a.label(storyStatus.complete?'★ 엔딩 극장':'★ 스토리 극장',346,69-pulse*0.5,16.5,'#ffffff','#141026');
 
     a.rect(459,30,224,58,'#141026e6',29,'#fbbf24',3.2);
     a.coin(496,59,.85);
@@ -168,17 +168,21 @@ export class Lobby {
     a.rect(37,113,646,111,'#fffdf9',26,'#141026',3.5);
     a.toy(98,213,.56,{time:t,palette:this.profile.palette});
     a.text('은하계 재건 수호대 · 우주',164,142,19.5,'#141026','left',900);
-    a.counter(`은하 재건 ${storyStatus.count}/8 · 별빛특급 ${parts.doneCount}/4`,164,169,212,14,'#0284c7','left');
+    const harborActiveCount=['battle','stairs','runner','plaza'].filter(id=>storyStatus.done[id]).length;
+    a.counter(`은하 재건 ${storyStatus.count}/8 · 별빛특급 ${harborActiveCount}/4`,164,169,212,14,'#0284c7','left');
     parts.ops.forEach((op,i)=>{
       const ox=180+i*44;
-      a.rect(ox-18,187,36,24,op.done?'#fde047':'#f1f5f9',8,'#141026',2.5);
+      const sectorLit=storyStatus.done[op.id];
+      const fullGold=op.done&&(op.id!=='battle'||parts.battleCleared>=3);
+      const chipFill=fullGold?'#fde047':sectorLit?'#a7f3d0':'#f1f5f9';
+      a.rect(ox-18,187,36,24,chipFill,8,'#141026',2.5);
       a.text(op.short,ox,199,11.5,'#141026','center',900);
     });
     // Illustrated Train Dock Bay
     a.rect(388,124,148,90,'#0284c7',16,'#141026',3);
     c.save();c.beginPath();c.roundRect(390,126,144,86,14);c.clip();
     drawBg(c, 'bgSpace', 360, 0, 220, 360);
-    a.rect(390,192,144,20,'#2dd4bf','#141026',2);
+    a.rect(390,192,144,20,'#2dd4bf',0,'#141026',2.5);
     this.drawSpriteFit('train', 462, 166, 112);
     c.restore();
     // Golden Customize Button
@@ -216,7 +220,7 @@ export class Lobby {
 
     // 4. Footer
     const footerTxt = storyStatus.complete
-      ? '★ 8구역 전원 복구 완료! 상단 [✨ 엔딩 극장]에서 대단원을 감상하세요!'
+      ? '★ 8구역 전원 복구 완료! 상단 [★ 엔딩 극장]에서 대단원을 감상하세요!'
       : '원하는 게임을 골라 신나게 놀고 코인으로 캐릭터를 진화시켜요!';
     a.counter(footerTxt,34,1178,486,16,'#fde047','left');
     a.rect(538,1146,146,60,'#38bdf8',18,'#141026',3.5);

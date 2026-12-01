@@ -32,7 +32,11 @@ export class Arcade {
     this.stairs.setPaused(true); this.battle.setPaused(true);
   }
   interact() { this.lastInputAt = this.clock; }
-  canHome(held = false) { return !held && this.clock - this.lastInputAt >= CONFIG.arcade.homeIdleMs; }
+  canHome(held = false) {
+    if (held) return false;
+    if (['merge','breaker','shooter','survivor'].includes(this.mode) && this[this.mode].state.over) return true;
+    return this.clock - this.lastInputAt >= CONFIG.arcade.homeIdleMs;
+  }
   enter(mode) {
     if (this.mode !== 'lobby' || ![...PLAY_MODES,'profile','parents','story'].includes(mode)) return false;
     this.mode = mode; this.interact();

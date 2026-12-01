@@ -373,7 +373,7 @@ export const SECTOR_EPISODES = Object.freeze({
 });
 
 export const CHAPTER_TABS = Object.freeze([
-  { id: 'prologue', short: '📖 서장', name: '오프닝 · 별빛의 약속', color: '#f59e0b' },
+  { id: 'prologue', short: '★ 서장', name: '오프닝 · 별빛의 약속', color: '#f59e0b' },
   { id: 'merge', short: '1화 솔라', name: '1화 · 아기 태양 솔라', color: '#ec4899', mode: 'merge' },
   { id: 'breaker', short: '2화 프리즘', name: '2화 · 수정 요정 프리즘', color: '#0284c7', mode: 'breaker' },
   { id: 'shooter', short: '3화 제논', name: '3화 · UFO 함장 제논', color: '#8b5cf6', mode: 'shooter' },
@@ -382,12 +382,14 @@ export const CHAPTER_TABS = Object.freeze([
   { id: 'stairs', short: '6화 루나', name: '6화 · 등대지기 루나', color: '#0ea5e9', mode: 'stairs' },
   { id: 'runner', short: '7화 블루', name: '7화 · 꼬마 객차 블루', color: '#22c55e', mode: 'runner' },
   { id: 'plaza', short: '8화 기어', name: '8화 · 시계탑 요정 기어', color: '#a855f7', mode: 'plaza' },
-  { id: 'epilogue', short: '✨ 종장', name: '엔딩 · 은하수의 새벽', color: '#f43f5e' },
+  { id: 'epilogue', short: '★ 종장', name: '엔딩 · 은하수의 새벽', color: '#f43f5e' },
 ]);
 
 export const SECTOR_STORY = Object.freeze({
   merge: {
-    epLabel: '📖 1화 · 솔라',
+    epLabel: '★ 1화 · 솔라',
+    goalText: '목표: 고리토성 합체 또는 250점',
+    clearText: '★ 1구역 솔라 복구 완료!',
     zone: '1화 · 아기 태양 솔라',
     beats: [
       ['buddy_coco', '역장 코코', '#ec4899', '1화 · 제1막 만남 (1/4)', '중력로 한가운데 아기 태양 ‘솔라’가 찬바람에 웅크리고 있어!'],
@@ -397,7 +399,9 @@ export const SECTOR_STORY = Object.freeze({
     ],
   },
   breaker: {
-    epLabel: '📖 2화 · 프리즘',
+    epLabel: '★ 2화 · 프리즘',
+    goalText: '목표: 1단계 돌파 또는 250점',
+    clearText: '★ 2구역 프리즘 구출 완료!',
     zone: '2화 · 수정 요정 프리즘',
     beats: [
       ['buddy_pico', '별요정 피코', '#0ea5e9', '2화 · 제1막 만남 (1/4)', '보랏빛 운석 얼음벽 너머에 꼬마 수정 요정 ‘프리즘’이 갇혀 있어!'],
@@ -407,17 +411,21 @@ export const SECTOR_STORY = Object.freeze({
     ],
   },
   shooter: {
-    epLabel: '📖 3화 · 제논',
+    epLabel: '★ 3화 · 제논',
+    goalText: '목표: 제논 UFO 진압 (보스전)',
+    clearText: '★ 3구역 제논 함장 구출 완료!',
     zone: '3화 · UFO 함장 제논',
     beats: [
-      ['jet', '특공대 우주', '#8b5cf6', '3화 · 제1막 만남 (1/4)', '성운 항로 진입! 전방에 연기 나는 붉은 UFO가 지그재그로 날아와!'],
+      ['jet', '특공대 우주', '#8b5cf6', '3화 · 제1막 만남 (1/4)', '성운 항로 진입! 전방에 연기 나는 거대 UFO 신호가 잡혔어!'],
       ['ufo_boss', '외계 함장 제논', '#ef4444', '3화 · 제2막 위기 (2/4)', '치지직— 유성에 날개를 맞아 조종간이 먹통이다! 다 비켜라, 충돌한다!!'],
       ['buddy_pico', '별요정 피코', '#0ea5e9', '3화 · 제3막 활약 (3/4)', '침략자가 아니라 조난당한 여행자야! 과열된 폭주 코어만 식혀 주자!'],
       ['ufo_boss', '외계 함장 제논', '#10b981', '3화 · 제4막 완결 ★ (4/4)', '휴우 살았다 친구들! 답례로 성운 항로의 통신 등불은 내가 다 켜 두마!'],
     ],
   },
   survivor: {
-    epLabel: '📖 4화 · 모스',
+    epLabel: '★ 4화 · 모스',
+    goalText: '목표: 수호골렘 모스 정화 / Lv.3',
+    clearText: '★ 4구역 모스 정화 완료!',
     zone: '4화 · 꽃밭 골렘 모스',
     beats: [
       ['buddy_pico', '별요정 피코', '#10b981', '4화 · 제1막 만남 (1/4)', '별꽃 초원이 소란스러워! 겁먹은 아기 슬라임들이 마구 뛰어다니고 있어!'],
@@ -427,17 +435,17 @@ export const SECTOR_STORY = Object.freeze({
     ],
   },
   battle: {
-    epLabel: '📖 5화 · 크라켄',
+    epLabel: '★ 5화 · 크라켄',
     zone: '5화 · 겁쟁이 크라켄',
     beats: [
       ['buddy_coco', '역장 코코', '#f97316', '5화 · 제1막 만남 (1/4)', '하늘대교 한가운데 대왕 크라켄이 별빛특급 기관차를 꽉 감싸고 있어!'],
       ['kraken', '수호자 크라켄', '#e11d48', '5화 · 제2막 사연 (2/4)', '훌쩍… 하늘에서 무서운 불덩이가 떨어져서… 기차를 숨겨 주려던 거란 말이야!'],
-      ['hero', '특공대 우주', '#0284c7', '5화 · 제3막 활약 (3/4)', '기차를 지켜 줘서 고마워 크라켄! 다리에 엉킨 잠금쇠만 안전히 풀어 줄게!'],
+      ['hero', '특공대 우주', '#0284c7', '5화 · 제3막 활약 (3/4)', '기차를 지켜 줘서 고마워 크라켄! 양쪽 잠금 볼트만 안전히 풀어 줄게!'],
       ['kraken', '수호자 크라켄', '#10b981', '5화 · 제4막 완결 ★ (4/4)', '불덩이를 막아 줘서 안심했어! 자, 기관차를 철길 위로 올려 줄게!'],
     ],
   },
   stairs: {
-    epLabel: '📖 6화 · 루나',
+    epLabel: '★ 6화 · 루나',
     zone: '6화 · 등대지기 루나',
     beats: [
       ['pilot_jump', '특공대 우주', '#0ea5e9', '6화 · 제1막 만남 (1/4)', '구름 등대 불이 꺼져서 밤하늘 별배들이 짙은 안개 속에 길을 잃었대!'],
@@ -447,7 +455,7 @@ export const SECTOR_STORY = Object.freeze({
     ],
   },
   runner: {
-    epLabel: '📖 7화 · 블루',
+    epLabel: '★ 7화 · 블루',
     zone: '7화 · 꼬마 객차 블루',
     beats: [
       ['buddy_coco', '역장 코코', '#22c55e', '7화 · 제1막 만남 (1/4)', '연결고리가 풀린 파란 꼬마 객차 ‘블루’가 외곽 선로로 혼자 굴러가고 있어!'],
@@ -457,7 +465,7 @@ export const SECTOR_STORY = Object.freeze({
     ],
   },
   plaza: {
-    epLabel: '📖 8화 · 기어',
+    epLabel: '★ 8화 · 기어',
     zone: '8화 · 시계탑 요정 기어',
     beats: [
       ['star_coin', '시계탑 요정 기어', '#a855f7', '8화 · 제1막 만남 (1/4)', '째깍… 심장 광장 시계탑이 얼어붙었어! 흩어진 스타 코어와 셀을 모아 줘!'],
@@ -472,10 +480,10 @@ export function restorationStatus(arcade, profile) {
   const tp = trainParts(profile.data);
   const rec = readFunRecords(profile);
   const done = {
-    merge: Math.max(arcade?.merge?.best ?? 0, rec.merge.best) >= 150 || Math.max(arcade?.merge?.maxMerges ?? 0, arcade?.merge?.state?.merges ?? 0, rec.merge.maxMerges) >= 4,
-    breaker: Math.max(arcade?.breaker?.best ?? 0, rec.breaker.best) >= 150 || Math.max(arcade?.breaker?.maxWave ?? 1, arcade?.breaker?.state?.wave ?? 1, rec.breaker.maxWave) >= 2,
-    shooter: Math.max(arcade?.shooter?.best ?? 0, rec.shooter.best) >= 150 || Math.max(arcade?.shooter?.maxWave ?? 1, arcade?.shooter?.state?.wave ?? 1, rec.shooter.maxWave) >= 2,
-    survivor: Math.max(arcade?.survivor?.best ?? 0, rec.survivor.best) >= 200 || Math.max(arcade?.survivor?.maxLevel ?? 1, arcade?.survivor?.state?.level ?? 1, rec.survivor.maxLevel) >= 3,
+    merge: Math.max(arcade?.merge?.best ?? 0, rec.merge.best) >= 250 || Math.max(arcade?.merge?.maxTier ?? 0, arcade?.merge?.state?.maxTier ?? 0, rec.merge.maxTier) >= 4 || Math.max(arcade?.merge?.maxMerges ?? 0, arcade?.merge?.state?.merges ?? 0, rec.merge.maxMerges) >= 6,
+    breaker: Math.max(arcade?.breaker?.best ?? 0, rec.breaker.best) >= 250 || Math.max(arcade?.breaker?.maxWave ?? 1, arcade?.breaker?.state?.wave ?? 1, rec.breaker.maxWave) >= 2,
+    shooter: Math.max(arcade?.shooter?.best ?? 0, rec.shooter.best) >= 300 || Math.max(arcade?.shooter?.maxWave ?? 1, arcade?.shooter?.state?.wave ?? 1, rec.shooter.maxWave) >= 2,
+    survivor: Math.max(arcade?.survivor?.best ?? 0, rec.survivor.best) >= 300 || Math.max(arcade?.survivor?.eliteKills ?? 0, arcade?.survivor?.state?.eliteKills ?? 0, rec.survivor.eliteKills) >= 1 || Math.max(arcade?.survivor?.maxLevel ?? 1, arcade?.survivor?.state?.level ?? 1, rec.survivor.maxLevel) >= 3,
     battle: tp.loco,
     stairs: tp.beacon || Math.max(arcade?.stairs?.state?.best ?? 0, arcade?.stairs?.state?.step ?? 0, rec.stairs.bestStep) >= 25,
     runner: tp.coach,
@@ -583,8 +591,8 @@ export class StoryDirector {
     if (!beat) return;
     this.flags[key] = true;
     const [portrait, speaker, color, stageTag, text] = beat;
-    // Urgent boss/climax/clear cut-ins smoothly fast-forward an older intro bubble after 1.1s
-    const fastSwap = urgent && this.bubble && (this.bubble.duration - this.bubble.life > 1100);
+    // Urgent boss/climax cut-ins fast-forward after 1.1s; final 4/4 victory cut-in always displays immediately!
+    const fastSwap = index === 3 || (urgent && this.bubble && (this.bubble.duration - this.bubble.life > 1100));
     if (fastSwap) this.queue.length = 0;
     this.say(portrait, speaker, color, stageTag, text, index === 3 ? 4000 : 3500, fastSwap);
   }
@@ -604,46 +612,48 @@ export class StoryDirector {
     const m = this.arcade.mode;
     if (!SECTOR_STORY[m]) return;
 
-    // 4-Stage (기·승·전·결) Live Omnibus Narrative Progression per Sector!
+    // 4-Stage (기·승·전·결) Live Omnibus Narrative Progression per Sector (Strict Causal Boss Order!)
     if (m === 'merge') {
       const g = this.arcade.merge;
       const s = g.state;
       const maxOrb = g.orbs.reduce((mx, o) => Math.max(mx, o.tier), s.maxTier ?? 0);
-      if (s.merges >= 1 || s.score >= 30 || g.orbs.length >= 4) this.triggerBeat('merge', 1);
-      if (maxOrb >= 3 || s.merges >= 3 || s.score >= 90) this.triggerBeat('merge', 2, true);
-      if (maxOrb >= 4 || s.merges >= 4 || s.score >= 150) this.triggerBeat('merge', 3, true);
+      if (s.merges >= 1 || g.orbs.length >= 3) this.triggerBeat('merge', 1);
+      if (maxOrb >= 3 || s.merges >= 4 || s.score >= 120) this.triggerBeat('merge', 2, true);
+      if (maxOrb >= 4 || s.merges >= 6 || s.score >= 250) this.triggerBeat('merge', 3, true);
     } else if (m === 'breaker') {
       const g = this.arcade.breaker;
       const s = g.state;
       const broken = g.bricks.filter(b => b.hp <= 0).length;
       if (broken >= 3 || s.score >= 60) this.triggerBeat('breaker', 1);
-      if (g.balls.length >= 2 || s.wideMs > 0 || s.fireMs > 0 || broken >= 9 || s.score >= 120) this.triggerBeat('breaker', 2, true);
-      if (s.wave >= 2 || s.score >= 150) this.triggerBeat('breaker', 3, true);
+      if (g.balls.length >= 2 || s.wideMs > 0 || s.fireMs > 0 || broken >= 12 || s.score >= 150) this.triggerBeat('breaker', 2, true);
+      if (s.wave >= 2 || s.score >= 250) this.triggerBeat('breaker', 3, true);
     } else if (m === 'shooter') {
       const g = this.arcade.shooter;
       const s = g.state;
-      const hasBoss = g.enemies.some(e => e.kind === 'boss');
-      if (hasBoss || s.score >= 60 || s.elapsedMs >= 4200) this.triggerBeat('shooter', 1, hasBoss);
-      if ((hasBoss && s.elapsedMs >= 2600) || s.power >= 2 && s.score >= 110) this.triggerBeat('shooter', 2);
-      if (s.wave >= 2 || (this.flags.b1 && !hasBoss && s.score >= 150)) this.triggerBeat('shooter', 3, true);
+      const boss = g.enemies.find(e => e.kind === 'boss');
+      const hasBoss = Boolean(boss);
+      if (hasBoss && s.wave < 2) this.triggerBeat('shooter', 1, true);
+      if (boss && boss.hp < boss.maxHp * 0.72 && s.wave < 2) this.triggerBeat('shooter', 2);
+      if (s.wave >= 2) this.triggerBeat('shooter', 3, true);
     } else if (m === 'survivor') {
       const g = this.arcade.survivor;
       const s = g.state;
       const hasElite = g.mobs.some(e => e.elite);
-      if (hasElite || s.kills >= 5 || s.level >= 2) this.triggerBeat('survivor', 1, hasElite);
-      if (s.level >= 3 || (hasElite && s.kills >= 10)) this.triggerBeat('survivor', 2, true);
-      if (s.level >= 4 || s.score >= 200) this.triggerBeat('survivor', 3, true);
+      const eliteDone = (s.eliteKills ?? 0) >= 1;
+      if (hasElite || eliteDone || s.kills >= 8) this.triggerBeat('survivor', 1, hasElite);
+      if ((hasElite && s.level >= 2) || s.level >= 3 || eliteDone) this.triggerBeat('survivor', 2, true);
+      if (eliteDone || s.level >= 4) this.triggerBeat('survivor', 3, true);
     } else if (m === 'battle') {
       const g = this.arcade.battle;
       const s = g.state;
       const hasBoss = Boolean(s.boss) || (g.entities?.some?.(e => e.kind === 'boss' || e.kind === 'lock') ?? false);
-      if (s.squad >= 4 || s.elapsedMs >= 4000 || hasBoss) this.triggerBeat('battle', 1, hasBoss);
-      if (hasBoss || s.squad >= 8) this.triggerBeat('battle', 2, hasBoss);
+      if (s.waveMs >= 5000 || s.squad >= 7 || hasBoss) this.triggerBeat('battle', 1, hasBoss);
+      if (hasBoss) this.triggerBeat('battle', 2, true);
       if (s.phase === 'result' || s.phase === 'complete') this.triggerBeat('battle', 3, true);
     } else if (m === 'stairs') {
       const s = this.arcade.stairs.state;
-      if (s.step >= 7) this.triggerBeat('stairs', 1);
-      if (s.step >= 15 || s.mode === 'auto-climb') this.triggerBeat('stairs', 2, true);
+      if (s.step >= 6) this.triggerBeat('stairs', 1);
+      if (s.step >= 14 || s.mode === 'auto-climb') this.triggerBeat('stairs', 2, true);
       if (s.step >= 25 || s.puzzle?.solved) this.triggerBeat('stairs', 3, true);
     } else if (m === 'runner') {
       const s = this.arcade.runner.state;
@@ -664,44 +674,45 @@ export class StoryDirector {
     const b = this.bubble;
     const m = this.arcade.mode;
     if (!b || b.life <= 0 || !SECTOR_STORY[m]) return;
-    if (this.arcade[m]?.state?.over || (m === 'stairs' && this.arcade.stairs?.state?.mode === 'puzzle')) return;
+    const stMode = this.arcade.stairs?.state?.mode;
+    if (this.arcade[m]?.state?.over || (m === 'stairs' && ['puzzle', 'brake-warning', 'brake-hold'].includes(stMode))) return;
     const a = this.art, c = a.c;
     const enter = Math.min(1, (b.duration - b.life) / 220);
     const exit = Math.min(1, b.life / 260);
     const k = Math.min(enter, exit);
-    const yOff = (1 - k) * -32;
+    const yOff = (1 - k) * (m === 'breaker' ? 24 : -24);
 
     c.save();
     c.globalAlpha = k * 0.96;
     c.translate(0, yOff);
 
-    // Per-mode pixel-calibrated safe zones so speech bubbles NEVER overlap HUD counters, next-planet boxes, modals, or buttons!
+    // Per-mode pixel-verified safe zones so speech bubbles NEVER overlap HUD counters, lives, bosses, trains, or buttons!
     const compactBattleResult = m === 'battle' && this.arcade.battle?.state?.phase !== 'combat';
-    const bx = m === 'merge' ? 198 : 28;
-    const bw = m === 'merge' ? 494 : (m === 'plaza' ? 564 : 664);
-    const bh = compactBattleResult ? 68 : 82;
-    const by = compactBattleResult ? 82
-      : m === 'stairs' ? 202
-      : m === 'survivor' ? 130
+    const bx = compactBattleResult ? 114 : m === 'merge' ? 194 : 28;
+    const bw = compactBattleResult ? 578 : m === 'merge' ? 498 : (m === 'plaza' ? 562 : 664);
+    const bh = (compactBattleResult || m === 'plaza' || m === 'breaker') ? 56 : 60;
+    const by = compactBattleResult ? 84
+      : m === 'breaker' ? 1134
+      : m === 'stairs' ? 204
+      : m === 'survivor' ? 128
       : m === 'runner' ? 108
-      : m === 'plaza' ? 94
-      : m === 'merge' ? 96 : 94;
+      : 92;
 
-    a.rect(bx + 3, by + 5, bw, bh, '#14102666', 20);
-    a.rect(bx, by, bw, bh, '#fffdf9f4', 20, '#141026', 3.2);
-    const pBox = bh - 12;
-    a.rect(bx + 6, by + 6, pBox, pBox, b.color + '26', 15);
-    drawSpriteFit(c, b.portrait, bx + 6 + pBox / 2, by + bh / 2, pBox - 4);
+    a.rect(bx + 3, by + 4, bw, bh, '#14102666', 18);
+    a.rect(bx, by, bw, bh, '#fffdf9f5', 18, '#141026', 3);
+    const pBox = bh - 10;
+    a.rect(bx + 5, by + 5, pBox, pBox, b.color + '26', 13);
+    drawSpriteFit(c, b.portrait, bx + 5 + pBox / 2, by + bh / 2, pBox - 2);
 
     // Speaker Badge & 4-Act Stage Progress Pill
-    const textX = bx + pBox + 16;
-    const textMaxW = bw - pBox - 28;
-    a.rect(textX, by + 8, 144, 23, b.color, 11.5, '#141026', 2.2);
-    a.label(b.speaker, textX + 72, by + 19.5, 12.5, '#ffffff', '#141026');
-    a.counter(b.zone, textX + 152, by + 19.5, Math.max(80, textMaxW - 154), 12.5, '#64748b', 'left');
+    const textX = bx + pBox + 13;
+    const textMaxW = bw - pBox - 22;
+    a.rect(textX, by + 6, 134, 20, b.color, 10, '#141026', 2);
+    a.label(b.speaker, textX + 67, by + 16, 11.5, '#ffffff', '#141026');
+    a.counter(b.zone, textX + 141, by + 16, Math.max(70, textMaxW - 144), 11.5, '#64748b', 'left');
 
     // Crisp Omnibus Dialogue Line
-    a.counter(b.text, textX + 2, by + (compactBattleResult ? 49 : 56), textMaxW - 4, compactBattleResult ? 15 : 16, '#141026', 'left');
+    a.counter(b.text, textX + 2, by + bh - 16, textMaxW - 4, 15, '#141026', 'left');
     c.restore();
   }
 
@@ -799,8 +810,8 @@ export class StoryDirector {
     const nextLabel = !isLast
       ? '다음 장면 ▶'
       : isSector
-        ? '🚀 이 구역 지금 출동하기!'
-        : (this.chapter === 'prologue' ? '🚀 재건 작전 출동!' : '★ 오락실로 돌아가기');
+        ? '★ 이 구역 지금 출동하기!'
+        : (this.chapter === 'prologue' ? '★ 재건 작전 출동!' : '★ 오락실로 돌아가기');
     const nextCol = !isLast ? '#fbbf24' : (isSector ? '#10b981' : '#f43f5e');
     a.rect(248, 1084, 436, 92, nextCol, 26, '#141026', 4);
     a.label(nextLabel, 466, 1130, 25, '#ffffff', '#141026');

@@ -207,9 +207,9 @@ export class Haptics {
   constructor(profile, device = globalThis.navigator) { this.profile = profile; this.device = device; this.last = -Infinity; }
   play(event, now = globalThis.performance?.now() ?? Date.now()) {
     if (!this.profile.data.settings.haptics || now - this.last < 60) return;
-    const pattern = event?.type === 'explode' && event.boss ? [18, 35, 28]
-      : ['brake-win', 'sentence', 'mission-win'].includes(event?.type) ? [10, 25, 16]
-      : ['hit', 'land', 'pickup', 'word', 'smash'].includes(event?.type) ? 7 : null;
+    const pattern = (event?.type === 'explode' && event.boss) || event?.type === 'wave-clear' ? [18, 35, 28]
+      : ['brake-win', 'sentence', 'mission-win', 'power-up', 'explode', 'stumble'].includes(event?.type) ? [10, 25, 16]
+      : ['hit', 'land', 'pickup', 'word', 'smash', 'merge-pop', 'brick-break', 'shield-block', 'bump'].includes(event?.type) ? 7 : null;
     if (!pattern) return;
     try { this.device?.vibrate?.(pattern); this.last = now; } catch { /* Optional hardware. */ }
   }

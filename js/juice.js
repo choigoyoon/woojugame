@@ -27,7 +27,7 @@ export class Juice {
   get target(){return [566,55];}
   impact(e,x,y){
     const eq=this.profile?.equipped??{};
-    const big=e.type==='explode'&&e.boss||['brake-win','sentence','mission-win'].includes(e.type);
+    const big=e.type==='explode'&&e.boss||['brake-win','sentence','mission-win','wave-clear'].includes(e.type);
     if(big&&!this.reduced.matches){
       this.freeze.width=this.canvas.width;this.freeze.height=this.canvas.height;
       this.freeze.getContext('2d').drawImage(this.canvas,0,0);
@@ -47,7 +47,7 @@ export class Juice {
         Object.assign(this.sparks[this.si++%this.sparks.length],{x:fxX+(i-2.5)*12,y:y+18,life:420,duration:420,vx:Math.cos(ang)*(i%2?75:-75),vy:45+Math.sin(ang)*55,size:5.5,color:jCol});
       }
     }
-    if(big||['word','pickup','land','gate-win','smash','explode','armor-break','hit'].includes(e.type)){
+    if(big||['word','merge-pop','brick-break','power-up','supply-pickup','shield-block','pickup','land','gate-win','smash','explode','armor-break','hit'].includes(e.type)){
       const ringCol=eq.head==='visor'?'#c084fc':eq.body==='solar'||eq.head==='crown'?'#ffbe0b':eq.body==='armor'?'#38bdf8':'#fff6c1';
       if(e.type!=='hit'||big){
         Object.assign(this.rings[this.ri++%this.rings.length],{x:fxX,y,life:big?600:360,duration:big?600:360,big,color:ringCol});
@@ -60,20 +60,21 @@ export class Juice {
         Object.assign(this.sparks[this.si++%this.sparks.length],{x:fxX,y,life:big?850:450,duration:big?850:450,vx:Math.cos(angle)*(big?220:115),vy:Math.sin(angle)*(big?190:95)-80,size:big?7:eq.head==='visor'?5.2:4,color:i%2===0&&perkCol?perkCol:null});
       }
       // Spawn physical bouncing crystals & star shards with floor collision!
-      if(!this.reduced.matches&&['word','sentence','smash','explode','armor-break','brake-win','mission-win','gate-win'].includes(e.type)){
+      if(!this.reduced.matches&&['word','merge-pop','brick-break','wave-clear','power-up','sentence','smash','explode','armor-break','brake-win','mission-win','gate-win'].includes(e.type)){
         const floorY=this.mode==='runner'?868:this.mode==='battle'?Math.min(1040,y+125):Math.min(1020,y+95);
         this.physics.burst({x:fxX,y,floorY,count:big?12:6});
         this.camera.impulse({trauma:big?.55:.28,zoom:big?.045:.02});
       }
       // Spawn floating arcade callout banner!
-      if(!this.reduced.matches){
-        const callout=e.type==='smash'&&e.stomp?['밟기 점프!','#7effe8']
+      if(!this.reduced.matches&&e.callout!==false){
+        const callout=Array.isArray(e.callout)?e.callout
+          :e.type==='smash'&&e.stomp?['밟기 점프!','#7effe8']
           :e.type==='smash'?['격파!','#ffe875']
           :e.type==='armor-break'?['장갑 파괴!','#ff9e75']
           :e.type==='word'?['부스터 장착!','#8effe8']
           :e.type==='sentence'?['★ 황금 질주! ★','#ffe875']
-          :e.type==='brake-win'?['🚀 로켓 부스터!','#7effe8']
-          :e.type==='mission-win'?['⚡ 코어 점화!','#ffe875']
+          :e.type==='brake-win'?['★ 로켓 부스터!','#7effe8']
+          :e.type==='mission-win'?['★ 코어 점화!','#ffe875']
           :e.type==='explode'&&e.boss?['★ 보스 격파! ★','#ffe875']
           :e.type==='gate-win'?['부대 합류!','#9effd8']:null;
         if(callout){

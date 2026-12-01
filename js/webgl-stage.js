@@ -620,7 +620,7 @@ export class OGLStage {
         this.wShadow(wx, 0, wz, 1.1, 1.1);
         this.wLegoBlock(wx, 1.05 + Math.sin(t / 180 + e.id) * 0.15, wz, 1.65, 1.45, 1.45, col, '#e0f2fe', 0.12, t * 0.0025, 0, flash, 0.38, 2, 2);
         const proj = this.worldToScreen(wx, 2.3, wz);
-        if (proj.visible) this.projectedEntities.push({ x: proj.x, y: proj.y, s: proj.s, hp: e.hp ? Math.ceil(e.hp) : '⚡', ratio: hpRatio, kind: e.kind });
+        if (proj.visible) this.projectedEntities.push({ x: proj.x, y: proj.y, s: proj.s, hp: e.hp ? Math.ceil(e.hp) : '★', ratio: hpRatio, kind: e.kind });
       } else if (e.kind === 'boss') {
         // Colossal 24-Part 3D Dreadnought Titan Mecha Boss + Captured 3D Galaxy-Liner Bullet Train!
         const stage = hpRatio < 0.34 ? 3 : hpRatio < 0.67 ? 2 : 1;
@@ -867,7 +867,7 @@ export class OGLStage {
         const proj = this.worldToScreen(ix, iy, 0.65);
         if (proj.visible) {
           const stageIdx = s.slot % 3;
-          const title = ['⚡ 1단 연결기', '🪽 2단 부스터', '🚀 3단 스타제트'][stageIdx];
+          const title = ['★ 1단 연결기', '★ 2단 부스터', '★ 3단 스타제트'][stageIdx];
           this.projectedCrates.push({ x: proj.x, y: proj.y, title });
         }
       } else if (item.kind === 'coin') {

@@ -204,7 +204,7 @@ export class Renderer {
 
   text(value, x, y, size, fill = '#fff', align = 'left', weight = 800) {
     const c = this.ctx;
-    c.font = weight + ' ' + size + 'px system-ui, sans-serif';
+    c.font = weight + ' ' + size + 'px "Jua", system-ui, sans-serif';
     c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = fill;
     c.fillText(String(value), x, y);
   }
@@ -365,23 +365,21 @@ export class Renderer {
   }
 
   platformBody(x,y,palette,next,stepped=false) {
-    // Cel-Shaded 3D Isometric Mecha-Block Platform with Bold #0b132b Ink Contour & Glowing Studs!
-    this.ellipse(x+6,y+64,74,16,'#07142b4d');
+    // Pure 2D Hand-Crafted Storybook Cloud-Stone & Starlight Step Cushion (Zero 3D cubes or LEGO studs!)
+    this.ellipse(x, y + 42, 72, 13, '#07142b40');
     if (next || stepped) {
-      this.ctx.save(); this.ctx.globalAlpha = stepped ? 0.42 : 0.32;
-      this.polygon([[x - 92, y + 6], [x, y - 34], [x + 92, y + 6], [x, y + 46]], stepped ? '#ffbe0b' : '#00f5d4');
+      this.ctx.save(); this.ctx.globalAlpha = stepped ? 0.38 : 0.28;
+      this.ellipse(x, y + 8, 88, 28, stepped ? '#fde047' : '#2dd4bf');
       this.ctx.restore();
     }
-    const topCol = stepped ? '#ffe66d' : palette[0];
-    const leftCol = stepped ? '#ffbe0b' : palette[1];
-    const rightCol = stepped ? '#d97706' : palette[2];
-    this.polygon([[x - 80, y + 4], [x, y + 34], [x, y + 72], [x - 80, y + 42]], leftCol, '#0b132b', 3.5);
-    this.polygon([[x, y + 34], [x + 80, y + 4], [x + 80, y + 42], [x, y + 72]], rightCol, '#0b132b', 3.5);
-    this.polygon([[x - 80, y + 4], [x, y - 26], [x + 80, y + 4], [x, y + 34]], topCol, '#0b132b', 3.5);
-    for (const [dx, dy] of [[-30, 4], [0, -7], [30, 4], [0, 15]]) {
-      this.art.stud(x + dx, y + dy, 10, 4, stepped ? 3 : 6, leftCol, topCol);
-    }
-    if (stepped) this.star(x, y + 4, 11, '#ffffff');
+    const topCol = stepped ? '#fef08a' : palette[0];
+    const bodyCol = stepped ? '#f59e0b' : palette[2];
+    const midCol = stepped ? '#fbbf24' : palette[1];
+    this.art.rect(x - 76, y - 10, 152, 48, bodyCol, 22, '#141026', 3.8);
+    this.art.rect(x - 76, y - 18, 152, 34, topCol, 18, '#141026', 3.5);
+    this.art.rect(x - 66, y + 6, 132, 8, midCol, 4);
+    this.art.rect(x - 58, y - 13, 116, 8, '#ffffffbb', 4);
+    this.star(x, y - 1, stepped ? 11 : 7, stepped ? '#ffffff' : '#ffffffaa');
   }
 
   avatar() {
@@ -462,7 +460,7 @@ export class Renderer {
       const elapsed = CONFIG.motion.auraMs - this.aura;
       const pulse = !this.reducedMotion && this.aura > 0 && elapsed < 300 ? 1 + Math.sin(elapsed / 300 * Math.PI) * 0.12 : 1;
       c.scale(pulse, pulse);
-      this.art.label('⚡ 콤보 ×' + state.combo, 0, 0, 26, '#ffbe0b', '#0b132b');
+      this.art.label('★ 콤보 ×' + state.combo, 0, 0, 26, '#ffbe0b', '#0b132b');
       c.restore();
     }
   }
@@ -527,14 +525,14 @@ export class Renderer {
     const s = this.game.state, c = this.ctx, a = this.art;
     if (s.mode === MODE.AUTO_CLIMB) {
       a.rect(135,300,450,114,'#0b132bf2',28,'#ffbe0b');
-      a.label('🚀 스타 부스터 점프!',360,340,36,'#ffbe0b','#0b132b'); a.label('5단 초고속 상승 · +' + CONFIG.brake.coins,360,384,24,'#00f5d4','#0b132b');
+      a.label('★ 스타 부스터 점프!',360,340,36,'#ffbe0b','#0b132b'); a.label('5단 초고속 상승 · +' + CONFIG.brake.coins,360,384,24,'#00f5d4','#0b132b');
       return;
     }
     if (![MODE.BRAKE_WARNING, MODE.BRAKE_HOLD].includes(s.mode)) return;
     const warning = s.mode === MODE.BRAKE_WARNING, color = warning ? '#ffe583' : '#ff657d';
     c.strokeStyle=color;c.lineWidth=12;c.beginPath();c.roundRect(8,8,704,1264,26);c.stroke();
-    a.rect(210,294,300,165,'#172a51eb',34,color);
-    a.text(warning?'⚡ 돌풍 예고!':'🛑 멈춰! 부스터 충전',360,327,25,color);
+    a.rect(200,294,320,165,'#172a51eb',34,color);
+    a.label(warning?'★ 돌풍 예고!':'! 멈춰! 부스터 충전',360,327,25,color,'#0b132b');
     a.rect(338,370,44,48,color,14);
     for(let i=0;i<4;i++) a.rect(338+i*11,348-(i===1||i===2?8:0),9,43,color,5);
     a.rect(323,382,18,29,color,8);

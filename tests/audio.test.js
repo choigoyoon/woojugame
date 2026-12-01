@@ -92,3 +92,26 @@ test('fifteen active minutes soften music once; lobby time and mode switches do 
   audio.setMode('plaza');assert.equal(audio.activeMs,900000);assert.equal(audio.sequencer.calm,true);
   audio.pause();audio.update(5000,true);assert.equal(audio.activeMs,900000);
 });
+
+test('story mode plays dedicated story score and empty/undefined speech payloads never utter "undefined"',()=>{
+  const spoken=[];
+  const origSynth=globalThis.speechSynthesis,origUtter=globalThis.SpeechSynthesisUtterance;
+  globalThis.SpeechSynthesisUtterance=class{constructor(t){this.text=String(t);}};
+  globalThis.speechSynthesis={cancel(){},getVoices(){return[{lang:'ko-KR',localService:true}];},speak(u){spoken.push(u.text);}};
+  try{
+    const audio=new Audio();
+    audio.setMode('story');
+    assert.equal(audio.sequencer.mode,'story');
+    audio.play({type:'word'});
+    audio.play({type:'sentence'});
+    audio.play({type:'merge-pop',tier:3});
+    audio.play({type:'brick-break',combo:2});
+    audio.play({type:'wave-clear',final:true});
+    assert.deepEqual(spoken,[],'never speaks undefined on word/sentence events without text');
+    audio.play({type:'word',word:'별빛'});
+    assert.deepEqual(spoken,['별빛']);
+  }finally{
+    if(origSynth===undefined)delete globalThis.speechSynthesis;else globalThis.speechSynthesis=origSynth;
+    if(origUtter===undefined)delete globalThis.SpeechSynthesisUtterance;else globalThis.SpeechSynthesisUtterance=origUtter;
+  }
+});

@@ -52,17 +52,32 @@ test('All 8 games progress through 4-stage live guardian & hero dialogue arcs', 
   const ctx = { save(){}, restore(){}, beginPath(){}, roundRect(){}, fill(){}, stroke(){}, ellipse(){}, arc(){}, clip(){}, translate(){}, scale(){}, fillText(){}, strokeText(){}, measureText: () => ({ width: 50 }), createLinearGradient: () => ({ addColorStop(){} }), fillRect(){} };
   const dir = new StoryDirector(ctx, app, p);
 
-  // Sector 3: GalaxyShooter 4-stage arc with Captain Xenon
+  // Sector 3: GalaxyShooter strict causal 4-stage arc with Captain Xenon (never 4/4 before boss defeat!)
   app.enter('shooter');
   dir.onEnterMode('shooter');
   assert.equal(dir.bubble.speaker, '특공대 우주');
+  app.shooter.state.score = 260;
   dir.update(1500);
+  assert.doesNotMatch(dir.bubble.zone, /4\/4/, '4/4 must not fire before Boss Xenon is defeated');
   app.shooter.spawnBoss();
   dir.update(50);
   assert.equal(dir.bubble.speaker, '외계 함장 제논');
   app.shooter.state.wave = 2;
   dir.update(1500);
   assert.equal(dir.bubble.speaker, '외계 함장 제논');
+  assert.match(dir.bubble.zone, /4\/4/);
+
+  // Sector 4: StarSurvivor strict causal 4-stage arc with Golem Moss (never 4/4 on early slime score alone!)
+  app.clock += 1000;
+  assert.equal(app.home(false), true);
+  assert.equal(app.enter('survivor'), true);
+  dir.onEnterMode('survivor');
+  app.survivor.state.score = 225;
+  app.survivor.state.kills = 9;
+  dir.update(1500);
+  assert.doesNotMatch(dir.bubble.zone, /4\/4/, '4/4 must not fire before Golem Moss is purified or Lv.4');
+  app.survivor.state.eliteKills = 1;
+  dir.update(1500);
   assert.match(dir.bubble.zone, /4\/4/);
 
   // Track 8-Sector Galaxy Restoration Status

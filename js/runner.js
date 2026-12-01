@@ -62,7 +62,7 @@ export class Runner extends Adventure {
       }else if(s.vy<0&&s.y>=32&&s.y<=98&&Math.abs(item.x-c.playerX)<(c.playerWidth/2+34)*CONFIG.engine.collectScale){
         // Real platformer stomp-and-bounce: landing on top of an enemy mech crushes it and bounces the player high!
         item.dead=true;s.vy=c.jumpVelocity*.88;s.coyoteMs=0;s.squashMs=180;
-        this.reward(2);s.message='🚀 메카 밟기 점프! +2';s.messageMs=700;
+        this.reward(2);s.message='★ 메카 밟기 점프! +2';s.messageMs=700;
         this.emit({type:'smash',stomp:true,x:item.x,y:item.y});
       }else if(Math.abs(item.x-c.playerX)<(c.playerWidth/2+28)*CONFIG.engine.hurtScale&&s.y<55*CONFIG.engine.hurtScale){
         if(s.goldMs){item.dead=true;this.reward(3);this.emit({type:'smash',x:item.x,y:item.y});}

@@ -10,7 +10,6 @@ export const SCORES=Object.freeze({
   breaker:{title:'네온 핀볼 피버',bpm:138,root:58,scale:[0,2,4,5,7,9,11],chords:[0,4,5,3],lead:'pluck',melody:[0,2,4,7,5,4,2,0,2,4,6,7,5,-1,4,2],bass:[0,12,7,12,0,12,5,7],swing:0},
   shooter:{title:'은하 제트 출격',bpm:148,root:52,scale:[0,2,3,5,7,8,10],chords:[0,6,5,4],lead:'brass',melody:[0,0,4,3,5,4,2,0,0,3,5,7,6,5,3,2],bass:[0,12,0,12,7,12,5,7],swing:0},
   survivor:{title:'스타 서바이벌 비트',bpm:144,root:55,scale:[0,2,3,5,7,10],chords:[0,3,4,2],lead:'brass',melody:[0,2,3,5,4,3,2,0,2,3,5,7,5,-1,3,2],bass:[0,0,12,7,0,0,10,7],swing:0},
-  story:{title:'별빛특급 오르골',bpm:96,root:60,scale:[0,2,4,7,9],chords:[0,3,4,2],lead:'bell',melody:[0,-1,2,4,5,-1,4,2,3,-1,2,1,0,-1,-1,-1],bass:[0,-1,-1,-1,7,-1,-1,-1],swing:.08},
 });
 export const midi=note=>440*2**((note-69)/12);
 export function scoreFor(mode){return SCORES[mode]??SCORES.lobby;}
@@ -35,7 +34,7 @@ export class Sequencer {
       const note=scoreNote(s,mel)+(bar%8>=6?12:0);
       tone('melody',note,d*(this.calm?3.4:1.7),s.lead==='brass'?.095:.14,this.calm?'sine':s.lead==='brass'?'sawtooth':'sine',{fm:this.calm?1.5:s.lead==='bell'?2.75:s.lead==='marimba'?3.5:1.4,depth:this.calm?.3:s.lead==='bell'?1.4:.65,cutoff:s.lead==='brass'?1800:5000});
     }
-    if(!this.stems.has('drums'))return;
+    if(!this.stems.has('drums')||this.mode==='story')return;
     if(step===0||step===8||this.mode==='battle'&&step===11){this.counts.drums++;a.synth({from:135,to:38,seconds:.18,start:time,level:this.calm?.12:.36,type:'sine',bus:'music'});}
     if(step===4||step===12){this.counts.drums++;a.percussion(.13,this.calm?.025:.11,time,'music',1800);a.synth({from:180,to:110,seconds:.09,start:time,level:.07,type:'triangle',bus:'music'});}
     if(step%2===0||!this.calm&&bar%4===3&&step>=12){this.counts.drums++;a.percussion(this.calm?.025:.04,this.calm?.012:.038,time,'music',6500);}

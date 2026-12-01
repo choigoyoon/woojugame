@@ -42,10 +42,10 @@ export class PuzzleRenderer {
     }else if(id==='listen'||id==='comic'){
       if(id==='listen'){
         // Following the blueprint to snap bridge modules together
-        a.rect(28,-118,86,56,'#1e3a8a',8,'#0b132b');
-        a.rect(44,-96,54,18,'#00f5d4',6,'#0b132b');
-        a.star(72,-106,12,'#ffbe0b');
-        this.person(-10,104,.92);
+        a.rect(-43,-126,86,52,'#1e3a8a',8,'#0b132b');
+        a.rect(-27,-106,54,18,'#00f5d4',6,'#0b132b');
+        a.star(0,-115,10,'#ffbe0b');
+        this.person(0,104,.92);
         a.rect(-91,51,182,18,'#1e3a8a',8,'#0b132b');
         a.rect(-42,26,84,22,'#00f5d4',7,'#0b132b');
       }else{
@@ -105,8 +105,10 @@ export class PuzzleRenderer {
     const scenario=SCENARIOS.find(s=>s.id===p.id)??SCENARIOS[0];
     c.fillStyle=a.gradient(0,0,0,1280,['#261b50','#6b3461','#dc624f']);c.fillRect(0,0,720,1280);
     for(let i=0;i<18;i++){const x=(i*137+12)%720,y=574+(i*97+this.time*.025)%680;a.ellipse(x,y,33+i%4*12,8,'#ffcf7533');}
-    a.home(canHome);a.label('구름 등대 스타 브릿지',380,64,29,'#ffebaf','#0b132b');a.coin(561,127,.55);a.counter(this.profile.coins,630,128,130,25,'#ffe9ac');
-    a.text(scenario.speech,360,148,18.5,'#ffe6b5');
+    a.home(canHome);a.label('구름 등대 스타 브릿지',320,56,27,'#ffebaf','#0b132b');
+    a.rect(532,26,164,58,'#0b132b',29);a.rect(535,29,158,52,'#1e293b',26,'#ffbe0b');
+    a.coin(566,55,.58);a.counter(this.profile.coins,634,56,92,26,'#ffe9ac');
+    a.counter(scenario.speech,360,136,640,19,'#ffe6b5');
     a.rect(46,185,628,351,'#251d4280',32);a.rect(46,173,628,351,a.gradient(0,173,0,524,['#eef5e7','#b9dce0']),32,'#fff4cf');
     this.picture(p.id,360,353,1.07);
     a.rect(584,196,59,58,'#55699835',18);a.poly([[598,220],[607,220],[617,210],[617,241],[607,232],[598,232]],'#4a6387');a.line([[625,215],[631,225],[625,235]],'#4a6387',3);

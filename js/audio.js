@@ -28,7 +28,7 @@ export class Audio {
   unlock(){try{if(!this.context){const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;this.attach(new Context());}this.resume();}catch{/* Optional audio must never block play. */}}
   ramp(param,value,seconds=.025){if(!param||!this.context)return;const now=this.context.currentTime;param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);param.linearRampToValueAtTime(value,now+seconds);}
   applySettings(){const enabled=this.profile?.data.settings.sound!==false;this.ramp(this.master?.gain,enabled&&!this.paused?CONFIG.audio.volume:0);if(!enabled){this.stopEffects();this.stopMusic();}}
-  setMode(mode){const next=['stairs','battle','runner','plaza','merge','breaker','shooter','survivor'].includes(mode)?mode:'lobby';if(next===this.sequencer.mode)return;this.stopMusic(true);this.sequencer.reset(next);}
+  setMode(mode){const next=['stairs','battle','runner','plaza','merge','breaker','shooter','survivor','story'].includes(mode)?mode:'lobby';if(next===this.sequencer.mode)return;this.stopMusic(true);this.sequencer.reset(next);}
   update(ms,playing=false){if(this.paused)return;if(playing)this.activeMs+=ms;const calm=this.activeMs>=CONFIG.audio.calmAfterMs;if(calm!==this.sequencer.calm){this.sequencer.calm=calm;this.ramp(this.musicFilter?.frequency,calm?1600:6500,2);this.ramp(this.musicBus?.gain,calm?.46:.65,2);}this.sequencer.tick();}
   resume(){this.paused=false;this.applySettings();if(this.context?.state==='suspended')this.context.resume().catch(()=>{});if(this.context&&this.sequencer.next<this.context.currentTime)this.sequencer.next=this.context.currentTime+.04;}
   pause(){this.paused=true;this.stopEffects();this.stopMusic();for(const v of [...this.tails])this.dispose(v);if(this.master){this.master.gain.cancelScheduledValues(this.context.currentTime);this.master.gain.value=0;}if(this.context?.state==='running')this.context.suspend().catch(()=>{});}
@@ -120,9 +120,18 @@ export class Audio {
       if (event.boss) this.play({ type: 'reward' });
     }
     if (['select','wave'].includes(event.type)){this.tone(523,784,.12,'triangle',0,.4);this.tone(1046,1175,.09,'sine',.025,.17);this.noise(.018,.08);}
-    if(event.type==='word'){this.zzfx('boosterUp',.34);this.fm(880,1320,.2,0,.4);this.tone(1320,1760,.18,'sine',.04,.25);this.speak(event.word,'friend');}
-    if(event.type==='sentence'){this.play({type:'round-clear',final:true});this.speak(event.speech,'friend');}
-    if(event.type==='mission')this.speak(event.speech,'teacher');
+    if(event.type==='merge-pop'){
+      const base=noteFrequency(event.tier??0);
+      this.zzfx('coreLock',.28);this.fm(base,base*1.5,.19,0,.36);this.tone(base*1.5,base*2,.16,'sine',.03,.24);
+    }
+    if(event.type==='brick-break'){
+      const hz=noteFrequency(Math.min(7,event.combo??0));
+      this.fm(hz*1.5,hz*2.25,.15,0,.32);this.noise(.03,.14);
+    }
+    if(event.type==='wave-clear'){this.play({type:'round-clear',final:Boolean(event.final)});}
+    if(event.type==='word'){this.zzfx('boosterUp',.34);this.fm(880,1320,.2,0,.4);this.tone(1320,1760,.18,'sine',.04,.25);if(event.word)this.speak(event.word,'friend');}
+    if(event.type==='sentence'){this.play({type:'round-clear',final:true});if(event.speech)this.speak(event.speech,'friend');}
+    if(event.type==='mission'&&event.speech)this.speak(event.speech,'teacher');
     if(event.type==='mission-win'){this.play({type:'round-clear',final:true});this.noise(.22,.25);}
     if(event.type==='pickup'){this.zzfx('coreLock',.3);this.fm(1046,1568,.22,0,.33);this.fm(2093,2349,.19,.035,.16);}
     if(event.type==='smash'){this.zzfx(event.stomp?'stompBounce':'armorBreak',.42);this.tone(150,45,.2,'sine',0,.5);}
@@ -167,6 +176,7 @@ export class Audio {
   }
 
   speak(text, cue = 'teacher') {
+    if (typeof text !== 'string' || !text.trim()) return false;
     this.cancelSpeech();if(this.profile?.data.settings.sound===false)return false;
     // Every scene has a local synthesized cue, even without a Korean voice or network.
     const notes = cue === 'bell' ? [1047, 784, 1047] : cue === 'rain' ? [1700, 1300, 1900, 1100] : cue === 'friend' ? [392, 523, 659] : [880, 1175];

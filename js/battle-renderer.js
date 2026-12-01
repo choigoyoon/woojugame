@@ -645,7 +645,19 @@ export class BattleRenderer {
         const intact=locksBroken<=idx;
         a.ellipse(lx,73,14,14,'#0b132b');
         a.ellipse(lx,73,11,11,intact?'#ff9f1c':'#00f5d4');
-        a.text(intact?'🔩':'✓',lx,73,12,'#0b132b');
+        a.label(intact?'×':'✓',lx,73,13,'#ffffff','#0b132b');
+      }
+    }
+    if(this.game.harbor){
+      const hm=this.game.harbor.state;
+      const needBoltHint=boss&&(hm.locksBroken??0)<2&&boss.hp<=Math.max(30,boss.maxHp*.35);
+      const sigText=needBoltHint?'★ 양쪽 주황색 연결 볼트를 먼저 사격하세요!':(hm.signalMs>0?hm.signal:'');
+      if(sigText){
+        c.save();
+        c.globalAlpha=needBoltHint?1:Math.min(1,hm.signalMs/260);
+        a.rect(116,162,488,38,'#0b132be8',19,needBoltHint?'#ff9f1c':'#00f5d4',2.8);
+        a.counter(sigText,360,181,456,16.5,needBoltHint?'#fde047':'#ffffff');
+        c.restore();
       }
     }
     if(s.bannerMs>0){
@@ -663,7 +675,7 @@ export class BattleRenderer {
     // Single Compact Weapon Fever Pill at the bottom edge (leaves the bridge 100% open!)
     const powered=s.powerMs>0,charge=powered?s.powerMs/CONFIG.battle.powerMs:s.charge/CONFIG.battle.chargeKills;
     a.rect(220,1206,280,48,'#0b132be6',24,powered?'#00f5d4':'#ffbe0b');
-    a.label(powered?'⚡ 스타 피버 발동!':(CONFIG.campaign.weapons[s.weapon]?.name??'스타포')+' · 피버 '+s.charge+'/'+CONFIG.battle.chargeKills,360,1223,16,powered?'#00f5d4':'#ffffff','#0b132b');
+    a.label(powered?'★ 스타 피버 발동!':(CONFIG.campaign.weapons[s.weapon]?.name??'스타포')+' · 피버 '+s.charge+'/'+CONFIG.battle.chargeKills,360,1223,16,powered?'#00f5d4':'#ffffff','#0b132b');
     a.rect(254,1239,212,6,'#1e293b',3);a.rect(254,1239,212*charge,6,powered?'#00f5d4':'#ffbe0b',3);
   }
   weaponIcon(id,x,y,rank=1) {
@@ -684,7 +696,7 @@ export class BattleRenderer {
     const a=this.art,c=a.c,s=this.game.state,complete=s.phase==='complete';
     c.fillStyle=a.gradient(0,0,720,1280,['#112c51','#352e6e','#142744']);c.fillRect(0,0,720,1280);
     for(let i=0;i<25;i++)a.star((i*173+30)%720,(i*227+this.time*.015)%1280,3+i%4,'#d6d4ff44');
-    a.home(canHome);a.label('하늘 항구',390,65,33,'#fff1be','#0b132b');
+    a.home(canHome);a.label('하늘 항구',390,52,31,'#fff1be','#0b132b');
     a.line([[155,189],[565,189]],'#0b132b',11);
     a.line([[155,189],[565,189]],'#4cc9f0',6);
     for(let i=0;i<3;i++){

@@ -65,6 +65,7 @@ button('parents','parents','보호자 센터',538,1146,146,60);
 button('runner-jump','jump','점프, 길게 누르면 높이',66,1043,588,180);
 button('plaza-field','move','광장 이동 조이스틱',0,310,720,970);
 button('fun-field','fun-act','게임 조작 영역',0,112,720,1168);
+button('fun-home','home','오락실 목록으로 돌아가기',132,742,456,66).style.zIndex=3;
 button('plaza-start','plaza-start','출동 또는 다음 심부름',127,1046,466,130);
 button('mission-speech','mission-speech','목표 다시 듣기',604,164,62,52);
 for(const [i,slot]of ['head','body','back'].entries())button('tab-'+slot,'tab-'+slot,['머리','몸통','등'][i],40+i*224,450,208,62);
@@ -217,13 +218,15 @@ const input=new Input(element,{
 function syncUI(){
   const puzzle=arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE;
   const phase=arcade.battle.state.phase;
-  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
+  const funOver=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&Boolean(arcade[arcade.mode].state.over);
+  const rescued=profile.data.progress.battle.harbor?.rescued??0;
+  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+story.chapter+':'+story.page+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
   if(key!==uiKey){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
       node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open'].includes(id))
-        ||arcade.mode==='lobby'&&id==='harbor-train'&&!!(profile.data.progress.battle.harbor?.rescued&1)
+        ||arcade.mode==='lobby'&&id==='harbor-train'&&!!(rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
         ||arcade.mode==='story'&&(id.startsWith('story-ch-')||['story-prev','story-next'].includes(id))
         ||arcade.mode==='battle'&&phase==='combat'&&id==='battle-field'
@@ -233,8 +236,12 @@ function syncUI(){
         ||puzzle&&['choice-0','choice-1','speech'].includes(id)
         ||arcade.mode==='runner'&&id==='runner-jump'
         ||arcade.mode==='plaza'&&(id==='mission-speech'||arcade.plaza.state.phase==='active'&&id==='plaza-field'||['briefing','success'].includes(arcade.plaza.state.phase)&&id==='plaza-start')
-        ||['merge','breaker','shooter','survivor'].includes(arcade.mode)&&id==='fun-field'
+        ||['merge','breaker','shooter','survivor'].includes(arcade.mode)&&(id==='fun-field'||(funOver&&id==='fun-home'))
         ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&['sound','haptics','change-pin'].includes(id)));
+    }
+    if(arcade.mode==='story'){
+      const canPrev=story.page>0||CHAPTER_TABS.findIndex(t=>t.id===story.chapter)>0;
+      controls.get('story-prev')?.setAttribute('aria-disabled',String(!canPrev));
     }
     if(arcade.mode==='profile'&&center.stage==='shop')center.parts.forEach((p,i)=>controls.get('part-'+i).setAttribute('aria-label',p.name+(p.legendary?' 전설':'')+' '+p.price+' 코인'));
     if(puzzle){const p=arcade.stairs.state.puzzle,s=SCENARIOS.find(s=>s.id===p.id);p.choices.forEach((choice,i)=>controls.get('choice-'+i).setAttribute('aria-label',s.labels[s.choices.indexOf(choice)]));}

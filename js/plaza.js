@@ -9,7 +9,7 @@ const positions=[[-2.8,-2.5],[.1,-3],[2.9,-2],[-3,.3],[2.9,.5],[-1.9,1.6],[1.5,1
 export class Plaza extends Adventure {
   constructor(profile){
     super('plaza',profile);this.items=new Pool(CONFIG.plaza.itemLimit);this.hazards=new Pool(CONFIG.plaza.hazardLimit);
-    this.state={paused:true,elapsedMs:0,coins:0,round:this.progress.cleared,phase:'briefing',x:1,z:3.1,vx:0,vz:0,collectedA:0,collectedB:0,stunMs:0,flashMs:0,resultMs:0,remindMs:0,steps:0};
+    this.state={paused:true,elapsedMs:0,coins:0,round:this.progress.cleared,phase:'briefing',x:2.15,z:3.45,vx:0,vz:0,collectedA:0,collectedB:0,stunMs:0,flashMs:0,resultMs:0,remindMs:0,steps:0};
     this.populate();
     this.restore({items:{pool:this.items,validate:i=>i&&Object.hasOwn(GOODS,i.kind)&&Number.isFinite(i.x)&&Math.abs(i.x)<4&&Number.isFinite(i.z)&&Math.abs(i.z)<4&&typeof i.collected==='boolean'},hazards:{pool:this.hazards,validate:h=>h&&['x','z','baseX','baseZ','phase'].every(k=>Number.isFinite(h[k])&&Math.abs(h[k])<20)}});
   }
@@ -30,7 +30,7 @@ export class Plaza extends Adventure {
     for(let i=0;i<Math.min(CONFIG.plaza.hazardLimit,1+Math.floor(this.state.round/3));i++)this.hazards.acquire({x:-1+i,z:-.2+i*.6,baseX:-1+i,baseZ:-.2+i*.6,phase:i*2});
   }
   start(){if(this.state.paused||!['briefing','success'].includes(this.state.phase))return false;
-    if(this.state.phase==='success'){this.state.round++;this.state.x=1;this.state.z=3.1;this.state.collectedA=0;this.state.collectedB=0;this.state.phase='briefing';this.populate();this.emit({type:'mission',speech:this.speech});}
+    if(this.state.phase==='success'){this.state.round++;this.state.x=2.15;this.state.z=3.45;this.state.collectedA=0;this.state.collectedB=0;this.state.phase='briefing';this.populate();this.emit({type:'mission',speech:this.speech});}
     else this.state.phase='active';this.state.resultMs=0;this.save();return true;
   }
   remind(){if(this.state.paused)return;this.state.remindMs=4000;this.emit({type:'mission',speech:this.speech});}
@@ -46,7 +46,7 @@ export class Plaza extends Adventure {
   tick(ms){
     const s=this.state,c=CONFIG.plaza,dt=ms/1000;
     s.flashMs=Math.max(0,s.flashMs-ms);s.stunMs=Math.max(0,s.stunMs-ms);s.remindMs=Math.max(0,s.remindMs-ms);
-    if(s.phase==='retry'){s.resultMs-=ms;if(s.resultMs<=0){s.collectedA=0;s.collectedB=0;s.x=1;s.z=3.1;s.phase='briefing';this.populate();this.emit({type:'mission',speech:this.speech});this.dirty=true;}return;}
+    if(s.phase==='retry'){s.resultMs-=ms;if(s.resultMs<=0){s.collectedA=0;s.collectedB=0;s.x=2.15;s.z=3.45;s.phase='briefing';this.populate();this.emit({type:'mission',speech:this.speech});this.dirty=true;}return;}
     if(s.phase==='success'){s.resultMs+=ms;return;}
     if(s.phase!=='active')return;
     for(const h of this.hazards.active){h.x=h.baseX+Math.sin(s.elapsedMs/900+h.phase)*1.25;h.z=h.baseZ+Math.cos(s.elapsedMs/1400+h.phase)*.4;}

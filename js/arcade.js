@@ -34,12 +34,12 @@ export class Arcade {
   interact() { this.lastInputAt = this.clock; }
   canHome(held = false) { return !held && this.clock - this.lastInputAt >= CONFIG.arcade.homeIdleMs; }
   enter(mode) {
-    if (this.mode !== 'lobby' || ![...PLAY_MODES,'profile','parents'].includes(mode)) return false;
+    if (this.mode !== 'lobby' || ![...PLAY_MODES,'profile','parents','story'].includes(mode)) return false;
     this.mode = mode; this.interact();
     this.syncPaused(); return true;
   }
   home(held = false) {
-    if (this.mode === 'lobby' || (!['profile','parents'].includes(this.mode) && !this.canHome(held))) return false;
+    if (this.mode === 'lobby' || (!['profile','parents','story'].includes(this.mode) && !this.canHome(held))) return false;
     this.mode = 'lobby'; this.syncPaused(); this.profile.save(); return true;
   }
   setPaused(paused) { this.paused = Boolean(paused); this.syncPaused(); }

@@ -1,23 +1,24 @@
 import { Art } from './art.js';
 import { trainParts } from './harbor-art.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
+import { restorationStatus } from './story.js';
 
 export const CARTRIDGES = Object.freeze([
-  // Top 2 Rows: Pure-Fun Addictive 2D Arcade Hits ("재미를 먼저!")
-  { id:'merge', title:'행성 팡팡 머지', sub:'같은 행성 합체 대폭발!', tag:'물리 합체 퍼즐', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
-  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'×3 멀티볼 핀볼 액션!', tag:'핀볼 브레이커', x:374, y:244, w:312, h:208, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
-  { id:'shooter', title:'은하 제트 슈팅', sub:'5단 레이저 & 모선 격파', tag:'1945 탄막 슈팅', x:34, y:468, w:312, h:208, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 신작', badgeCol:'#ef4444' },
-  { id:'survivor', title:'스타 서바이벌', sub:'회전 톱날 & 번개 몰이사냥', tag:'360° 서바이벌', x:374, y:468, w:312, h:208, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
-  // Rows 3–4: Starlight Express Sky-Harbor Rescue
-  { id:'battle', title:'다리 배틀 런', sub:'대왕오징어 크라켄 보스전', tag:'부대 슈팅 배틀', x:34, y:692, w:312, h:208, stripe:'#f97316', subCol:'#ea580c' },
-  { id:'stairs', title:'블록 계단 점프', sub:'스피드 리듬 클라이밍', tag:'무한 계단 액션', x:374, y:692, w:312, h:208, stripe:'#0ea5e9', subCol:'#0284c7' },
-  { id:'runner', title:'슈퍼 블록 런', sub:'3단 부스터 황금 질주', tag:'하버 터보 러너', x:34, y:916, w:312, h:208, stripe:'#22c55e', subCol:'#16a34a' },
-  { id:'plaza', title:'우주 광장 도킹', sub:'스타 코어 수송 작전', tag:'광장 도킹 액션', x:374, y:916, w:312, h:208, stripe:'#a855f7', subCol:'#7e22ce' },
+  // Top 2 Rows: Galaxy Restoration Squad — Sectors 1–4
+  { id:'merge', title:'행성 팡팡 머지', sub:'부서진 별조각 합체 복원!', tag:'1구역 · 중력로', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
+  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'×3 멀티볼로 운석 방벽 파쇄!', tag:'2구역 · 운석방벽', x:374, y:244, w:312, h:208, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
+  { id:'shooter', title:'은하 제트 슈팅', sub:'폭주 외계 모선 진압 작전!', tag:'3구역 · 성운항로', x:34, y:468, w:312, h:208, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 신작', badgeCol:'#ef4444' },
+  { id:'survivor', title:'스타 서바이벌', sub:'슬라임·수호골렘 초원 정화!', tag:'4구역 · 별꽃초원', x:374, y:468, w:312, h:208, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
+  // Rows 3–4: Galaxy Restoration Squad — Sectors 5–8 (Sky Harbor & Starlight Express)
+  { id:'battle', title:'다리 배틀 런', sub:'심해 수호자 크라켄 진정 작전', tag:'5구역 · 하늘대교', x:34, y:692, w:312, h:208, stripe:'#f97316', subCol:'#ea580c' },
+  { id:'stairs', title:'블록 계단 점프', sub:'꺼진 구름 등대 첨탑 점등!', tag:'6구역 · 구름등대', x:374, y:692, w:312, h:208, stripe:'#0ea5e9', subCol:'#0284c7' },
+  { id:'runner', title:'슈퍼 블록 런', sub:'표류 객차 부스터 도킹 질주!', tag:'7구역 · 외곽선로', x:34, y:916, w:312, h:208, stripe:'#22c55e', subCol:'#16a34a' },
+  { id:'plaza', title:'우주 광장 도킹', sub:'하늘 항구 심장 코어 재점화!', tag:'8구역 · 심장광장', x:374, y:916, w:312, h:208, stripe:'#a855f7', subCol:'#7e22ce' },
 ]);
 
 export class Lobby {
-  constructor(ctx,profile) {
-    this.art=new Art(ctx);this.profile=profile;this.time=0;this.pressed='';this.pressMs=0;
+  constructor(ctx,profile,arcade=null) {
+    this.art=new Art(ctx);this.profile=profile;this.arcade=arcade;this.time=0;this.pressed='';this.pressMs=0;
     this.motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
     ensureSprites();
   }
@@ -148,24 +149,26 @@ export class Lobby {
     this.background();
     const a=this.art,c=a.c,t=this.motion?.matches?0:this.time;
     const parts=trainParts(this.profile.data);
+    const storyStatus=restorationStatus(this.arcade??{},this.profile);
     const bob=Math.sin(t/360)*3;
 
-    // 1. Expressive Game Logo & Illustrated Coin Pill
+    // 1. Expressive Game Logo, Interactive Story Theater Button & Coin Pill
     a.label('우주 스타',34,42,36,'#ffffff','#141026','left');
     a.label('특급 오락실',34,82,40,'#fde047','#141026','left');
-    a.rect(254,54,180,34,'#f43f5e',17,'#141026',3.2);
-    a.label('8종 아케이드',344,71,15.5,'#ffffff','#141026');
+    const pulse=Math.sin(t/260)*1.5;
+    a.rect(250,48-pulse*0.5,192,42,'#f43f5e',21,'#fde047',3.2);
+    a.label(storyStatus.complete?'✨ 엔딩 극장':'📖 스토리 극장',346,69-pulse*0.5,16.5,'#ffffff','#141026');
 
     a.rect(459,30,224,58,'#141026e6',29,'#fbbf24',3.2);
     a.coin(496,59,.85);
     a.counter(this.profile.coins,534,60,130,28,'#fde047','left');
 
-    // 2. Hero & Starlight Express Showcase Card
+    // 2. Hero & Galaxy Restoration Squad Showcase Card
     a.rect(40,118,646,111,'#14102644',26);
     a.rect(37,113,646,111,'#fffdf9',26,'#141026',3.5);
     a.toy(98,213,.56,{time:t,palette:this.profile.palette});
-    a.text('별빛 특공대 우주',164,142,20,'#141026','left',900);
-    a.counter(`별빛특급 ${parts.doneCount}/4 · 전 게임 코인 공유`,164,169,212,14,'#0284c7','left');
+    a.text('은하계 재건 수호대 · 우주',164,142,19.5,'#141026','left',900);
+    a.counter(`은하 재건 ${storyStatus.count}/8 · 별빛특급 ${parts.doneCount}/4`,164,169,212,14,'#0284c7','left');
     parts.ops.forEach((op,i)=>{
       const ox=180+i*44;
       a.rect(ox-18,187,36,24,op.done?'#fde047':'#f1f5f9',8,'#141026',2.5);
@@ -194,9 +197,12 @@ export class Lobby {
       a.rect(x+14,y+13+dy,114,24,'#141026d9',12);
       a.text(card.tag,x+71,y+25+dy,12,'#fde047','center',850);
 
-      if(card.badge){
-        a.rect(x+w-84,y+12+dy,70,25,card.badgeCol,12.5,'#141026',2.5);
-        a.label(card.badge,x+w-49,y+24.5+dy,13,'#ffffff','#141026');
+      const sectorRestored=storyStatus.done[card.id];
+      const badgeTxt=sectorRestored?'★ 복구됨':card.badge;
+      const badgeCol=sectorRestored?'#10b981':card.badgeCol;
+      if(badgeTxt){
+        a.rect(x+w-88,y+12+dy,74,25,badgeCol,12.5,'#141026',2.5);
+        a.label(badgeTxt,x+w-51,y+24.5+dy,13,'#ffffff','#141026');
       }
 
       a.text(card.title,x+18,y+164+dy,21.5,'#141026','left',900);

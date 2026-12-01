@@ -6,6 +6,8 @@ const state = {
   bgLobby: null,
   bgSpace: null,
   bgMeadow: null,
+  storyPrologue: null,
+  storyEpilogue: null,
   fontLoaded: false,
   started: false,
 };
@@ -23,6 +25,8 @@ export function ensureSprites() {
   load('bgLobby', './assets/bg-lobby.webp');
   load('bgSpace', './assets/bg-space.webp');
   load('bgMeadow', './assets/bg-meadow.webp');
+  load('storyPrologue', './assets/story-prologue.webp');
+  load('storyEpilogue', './assets/story-epilogue.webp');
   if (typeof FontFace === 'function' && typeof document !== 'undefined' && document.fonts) {
     const ff = new FontFace('Jua', 'url(./assets/jua-game.ttf)');
     ff.load().then(loaded => { document.fonts.add(loaded); state.fontLoaded = true; }).catch(() => {});
@@ -60,7 +64,31 @@ export function drawBg(ctx, key, x = 0, y = 0, w = 720, h = 1280) {
   return true;
 }
 
+export function drawStoryPanel(ctx, sheetKey, panelIdx, x, y, w, h) {
+  const s = ensureSprites();
+  const img = s[sheetKey];
+  if (!img) return false;
+  const col = panelIdx % 2, row = Math.floor(panelIdx / 2);
+  const hw = img.width * 0.5, hh = img.height * 0.5;
+  // Trim 1% margin so zero WebP seam bleeds across 512px quadrant boundary
+  const insetX = hw * 0.01, insetY = hh * 0.01;
+  ctx.drawImage(
+    img,
+    col * hw + insetX,
+    row * hh + insetY,
+    hw - insetX * 2,
+    hh - insetY * 2,
+    x, y, w, h
+  );
+  return true;
+}
+
 export function spritesReady() {
   const s = ensureSprites();
   return Boolean(s.atlas && s.bgLobby && s.bgSpace && s.bgMeadow && s.fontLoaded);
+}
+
+export function storySheetsReady() {
+  const s = ensureSprites();
+  return Boolean(s.storyPrologue && s.storyEpilogue);
 }

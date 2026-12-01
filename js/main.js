@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 import { SCENARIOS } from './scenarios.js';
 import { AdventureRenderer } from './adventure-renderer.js';
 import { FunRenderer } from './fun-renderer.js';
+import { StoryDirector, restorationStatus } from './story.js';
 import { ensureSprites } from './sprites.js';
 import { Center } from './center.js';
 import { Haptics } from './engine.js';
@@ -25,8 +26,8 @@ const profile=new Profile();
 if(profile.writeProtected)throw new FutureSaveError();
 const arcade=new Arcade(profile),audio=new Audio(profile),haptics=new Haptics(profile);
 const renderer=new Renderer(canvas,arcade.stairs),ctx=renderer.ctx;
-const battleView=new BattleRenderer(ctx,arcade.battle,profile),puzzleView=new PuzzleRenderer(ctx,arcade.stairs,profile),lobby=new Lobby(ctx,profile);
-const adventureView=new AdventureRenderer(ctx,arcade.runner,arcade.plaza,profile),funView=new FunRenderer(ctx,arcade,profile),center=new Center(ctx,profile);
+const battleView=new BattleRenderer(ctx,arcade.battle,profile),puzzleView=new PuzzleRenderer(ctx,arcade.stairs,profile),lobby=new Lobby(ctx,profile,arcade);
+const adventureView=new AdventureRenderer(ctx,arcade.runner,arcade.plaza,profile),funView=new FunRenderer(ctx,arcade,profile),story=new StoryDirector(ctx,arcade,profile),center=new Center(ctx,profile);
 const juice=new Juice(canvas,profile);
 const transition=new ScreenTransition(canvas);
 const controls=new Map();
@@ -48,6 +49,11 @@ Object.keys(CONFIG.campaign.weapons).forEach((id,i)=>button('loadout-'+id,'loado
 CONFIG.harbor.routes.forEach((name,i)=>button('route-'+i,'route-'+i,name+' 선택',60+i*310,943,290,74));
 for(const card of CARTRIDGES){const b=button('mode-'+card.id,card.id,card.title+(card.locked?' · 준비 중':''),card.x,card.y,card.w??312,card.h??212);if(card.locked)b.setAttribute('aria-disabled','true');}
 button('avatar','profile','내 아바타와 파츠 상점',37,113,646,112);
+button('story-open','story','은하계 재건 수호대 스토리 극장 열기',250,48,192,42);
+button('story-tab-prologue','story-tab-prologue','오프닝 별빛의 약속 보기',36,102,316,52);
+button('story-tab-epilogue','story-tab-epilogue','엔딩 은하수의 새벽 보기',368,102,316,52);
+button('story-prev','story-prev','이전 스토리 장면',36,1084,204,92);
+button('story-next','story-next','다음 스토리 장면',258,1084,426,92);
 button('harbor-train','train','구한 별빛특급 경적',388,124,148,90).style.zIndex=2;
 button('coins','profile','코인 보관함',459,31,224,62);
 button('turn','turn','방향 전환',0,1280*.78,360,1280*.22);
@@ -95,7 +101,7 @@ function events(){
   if(['runner','plaza','merge','breaker','shooter','survivor'].includes(arcade.mode))for(const e of arcade[arcade.mode].takeEvents())event(e);
 }
 function speakPuzzle(){const p=arcade.stairs.state.puzzle;if(p&&!p.solved){const s=SCENARIOS.find(s=>s.id===p.id);audio.speak(s.speech,s.id);}}
-function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
+function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='story')story.open(restorationStatus(arcade,profile).complete?'epilogue':'prologue');story.onEnterMode(arcade.mode);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
 function advance(now){
   const delta=timer.tick(now);if(profile.writeProtected){arcade.setPaused(true);audio.pause();return;}if(arcade.paused)return;
   if(arcade.mode==='battle')arcade.battle.setAxis(input.axis());
@@ -104,7 +110,7 @@ function advance(now){
   if(arcade.mode==='merge'&&input.axis())arcade.merge.aim(arcade.merge.state.aimX+input.axis()*delta*.45);
   if(arcade.mode==='survivor'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.survivor.move(x,y);}
   if(arcade.mode==='plaza'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.plaza.move(x+y,y-x);}
-  transition.update(delta);juice.update(delta);arcade.advance(delta);events();
+  transition.update(delta);juice.update(delta);arcade.advance(delta);story.update(delta);events();
   const funPlaying=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&!arcade[arcade.mode].state.over;
   const playing=arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;audio.update(delta,playing);
   if(arcade.mode==='stairs'){
@@ -132,6 +138,13 @@ const input=new Input(element,{
     }
     if(['profile','parents'].includes(arcade.mode)){
       const mapped=action==='up'&&center.keypad?'confirm':action;center.action(mapped??'').then(e=>{if(e)event(e);audio.applySettings();uiKey='';syncUI();render();});return;
+    }
+    if(arcade.mode==='story'){
+      const mapped=action==='left'||action==='turn'?'story-prev':['right','up','climb','jump'].includes(action)?'story-next':action;
+      const res=story.act(mapped??'');
+      if(res?.type==='close-story'){if(arcade.home(false))changed();}
+      else if(res){event(res);syncUI();render();}
+      return;
     }
     if(['merge','breaker','shooter','survivor'].includes(arcade.mode)){
       record.gameplay=true;arcade.interact();
@@ -202,9 +215,10 @@ function syncUI(){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
-      node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||['avatar','coins','parents'].includes(id))
+      node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||['avatar','coins','parents','story-open'].includes(id))
         ||arcade.mode==='lobby'&&id==='harbor-train'&&!!(profile.data.progress.battle.harbor?.rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
+        ||arcade.mode==='story'&&id.startsWith('story-')&&id!=='story-open'
         ||arcade.mode==='battle'&&phase==='combat'&&id==='battle-field'
         ||arcade.mode==='battle'&&phase==='result'&&id.startsWith('weapon-')
         ||arcade.mode==='battle'&&phase==='complete'&&(id==='replay'||id.startsWith('loadout-')||id.startsWith('route-'))
@@ -220,7 +234,7 @@ function syncUI(){
     if(arcade.mode==='battle'&&phase==='result')arcade.battle.offers.forEach((o,i)=>controls.get('weapon-'+i).setAttribute('aria-label',CONFIG.campaign.weapons[o.id].name+(o.rank===2?' 강화':'')+' 선택, 다음 라운드'));
     canvas.setAttribute('aria-label',arcade.mode==='battle'?'지원품을 고르고 별빛특급을 구하는 다리 전투':puzzle?'상황 그림과 용암 다리':arcade.mode==='stairs'?'하늘 위 블록 계단과 캐릭터':arcade.mode==='runner'?'자동 달리기와 세 낱말 슬롯':arcade.mode==='plaza'?'쿼터뷰 광장과 목표 물건':arcade.mode==='parents'?'보호자 확인과 누적 지표':arcade.mode==='profile'?'아바타 파츠 상점':'네 개의 입체 게임 카트리지');
   }
-  const enabled=['profile','parents'].includes(arcade.mode)||arcade.canHome(input.hasGameplayInput());
+  const enabled=['profile','parents','story'].includes(arcade.mode)||arcade.canHome(input.hasGameplayInput());
   const home=controls.get('home');if(home.getAttribute('aria-disabled')!==String(!enabled))home.setAttribute('aria-disabled',String(!enabled));
   for(const id of ['weapon-0','weapon-1','replay']){const node=controls.get(id),disabled=String(arcade.battle.state.resultMs<CONFIG.campaign.resultGuardMs);if(node.getAttribute('aria-disabled')!==disabled)node.setAttribute('aria-disabled',disabled);}
   if(arcade.mode==='battle'&&phase==='complete'){
@@ -242,8 +256,10 @@ function render(force=false){
   else if(arcade.mode==='breaker')funView.renderBreaker(canHome);
   else if(arcade.mode==='shooter')funView.renderShooter(canHome);
   else if(arcade.mode==='survivor')funView.renderSurvivor(canHome);
+  else if(arcade.mode==='story')story.renderTheater();
   else if(['profile','parents'].includes(arcade.mode))center.render();else lobby.render();
   juice.render();
+  story.renderBubble();
   transition.render(ctx);
   if(profile.writeProtected){lobby.art.rect(0,0,720,1280,'#10203df5');lobby.art.text('새 버전으로 다시 열어 주세요',360,574,32,'#fff0ba');lobby.art.text('저장된 기록은 안전하게 그대로 두었습니다',360,637,23,'#c0ddec');return;}
   if(arcade.paused){lobby.art.rect(0,0,720,1280,'#11234790');lobby.art.rect(300,570,120,120,'#14284ce6',28);lobby.art.rect(333,602,17,53,'#fff3cf',3);lobby.art.rect(372,602,17,53,'#fff3cf',3);}

@@ -204,8 +204,9 @@ export class Lobby {
       a.text(epTag,x+75,y+24+dy,12,'#fde047','center',900);
 
       const sectorRestored=storyStatus.done[card.id];
-      const badgeTxt=sectorRestored?'★ 복구됨':card.badge;
-      const badgeCol=sectorRestored?'#10b981':card.badgeCol;
+      const isResumable=this.profile.data.activeRun?.mode===card.id;
+      const badgeTxt=isResumable?'★ 진행 중':sectorRestored?'★ 복구됨':card.badge;
+      const badgeCol=isResumable?'#0284c7':sectorRestored?'#10b981':card.badgeCol;
       if(badgeTxt){
         a.rect(x+w-88,y+12+dy,74,25,badgeCol,12.5,'#141026',2.5);
         a.label(badgeTxt,x+w-51,y+24.5+dy,13,'#ffffff','#141026');
@@ -218,13 +219,37 @@ export class Lobby {
       a.poly([[x+w-45,y+163+dy],[x+w-29,y+173+dy],[x+w-45,y+183+dy]],'#141026');
     }
 
-    // 4. Footer
-    const footerTxt = storyStatus.complete
-      ? '★ 8구역 전원 복구 완료! 상단 [★ 엔딩 극장]에서 대단원을 감상하세요!'
-      : '원하는 게임을 골라 신나게 놀고 코인으로 캐릭터를 진화시켜요!';
-    a.counter(footerTxt,34,1178,486,16,'#fde047','left');
+    // 4. Footer (with Active Run Resume Banner when an interrupted run exists!)
+    const activeRun=this.profile.data.activeRun;
+    if(activeRun){
+      a.rect(34,1146,430,60,'#fde047',18,'#141026',3.5);
+      a.text('★ 중단한 작전 이어하기',52,1164,12.5,'#b45309','left',900);
+      a.counter(this.describeActiveRun(activeRun),52,1188,364,16,'#141026','left');
+      a.ellipse(436,1176,16,16,'#141026');
+      a.poly([[432,1169],[443,1176],[432,1183]],'#fde047');
+      a.rect(472,1146,52,60,'#334155',16,'#141026',3.2);
+      a.label('×',498,1176,26,'#ffffff','#141026');
+    }else{
+      const footerTxt = storyStatus.complete
+        ? '★ 8구역 전원 복구 완료! 상단 [★ 엔딩 극장]에서 대단원을 감상하세요!'
+        : '원하는 게임을 골라 신나게 놀고 코인으로 캐릭터를 진화시켜요!';
+      a.counter(footerTxt,34,1178,486,16,'#fde047','left');
+    }
     a.rect(538,1146,146,60,'#38bdf8',18,'#141026',3.5);
     a.label('보호자',611,1176,21,'#ffffff','#141026');
+  }
+
+  describeActiveRun(run){
+    const s=run?.state??{};
+    if(run.mode==='stairs')return `블록 계단 점프 · ${s.count??1}층 등반 중`;
+    if(run.mode==='battle')return `다리 배틀 런 · ${(s.roundIndex??0)+1}라운드 (분대 ${s.squadSize??5}명)`;
+    if(run.mode==='runner')return `슈퍼 블록 런 · 부스터 ${s.slot??0}/3단 추격 중`;
+    if(run.mode==='plaza')return `우주 광장 도킹 · 부품 ${(s.collectedA??0)+(s.collectedB??0)}/${(s.totalA??2)+(s.totalB??1)}개 수거`;
+    if(run.mode==='merge')return `행성 팡팡 머지 · ${s.score??0}점 진행 중`;
+    if(run.mode==='breaker')return `멀티볼 벽돌깨기 · W${s.wave??1} · ${s.score??0}점`;
+    if(run.mode==='shooter')return `은하 제트 슈팅 · W${s.wave??1} · ${s.score??0}점`;
+    if(run.mode==='survivor')return `스타 서바이벌 · Lv.${s.level??1} · ${s.score??0}점`;
+    return '이어하기';
   }
 
   profileView(){

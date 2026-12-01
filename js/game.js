@@ -1,4 +1,4 @@
-import { ACTION, CONFIG, MODE } from './config.js';
+import { ACTION, CONFIG, MODE, ageRules } from './config.js';
 import { SCENARIOS } from './scenarios.js';
 import { InputBuffer } from './engine.js';
 import { readFunRecords, writeFunRecord } from './fun-games.js';
@@ -23,6 +23,7 @@ export class Game {
     while (this.steps.length <= CONFIG.stairs.ahead) this.appendStep();
     this.scheduleBrake();
   }
+  get age() { return ageRules(this.wallet); }
   appendStep(recycled = {}) {
     const last = this.steps.at(-1); const nextId = last.id + 1;
     const { minColumn, maxColumn, turnChance, openingStraightSteps, stepX, stepY, originX } = CONFIG.stairs;
@@ -82,7 +83,7 @@ export class Game {
         const used = Math.min(left, s.brakeRemainingMs); left -= used; s.brakeRemainingMs -= used;if(s.brakeRemainingMs<1e-7)s.brakeRemainingMs=0;
         if (s.brakeRemainingMs > 0) break;
         if (s.mode === MODE.BRAKE_WARNING) {
-          s.mode = MODE.BRAKE_HOLD; s.brakeRemainingMs = CONFIG.brake.holdMs;
+          s.mode = MODE.BRAKE_HOLD; s.brakeRemainingMs = this.age.brakeHoldMs;
           this.events.push({ type: 'brake-hold' });
         } else if (s.mode === MODE.BRAKE_HOLD) {
           this.wallet?.addStats({brakes:1,brakeWins:1},false);this.reward(CONFIG.brake.coins); s.mode = MODE.AUTO_CLIMB;
@@ -121,7 +122,7 @@ export class Game {
     this.state.paused = Boolean(paused);
     if (paused) { this.buffer.clear();this.state.lastClimbAt = null; this.state.rhythm = 0; }
     if (wasPaused && !paused && [MODE.BRAKE_HOLD, MODE.BRAKE_WARNING].includes(this.state.mode)) {
-      this.state.mode = MODE.BRAKE_WARNING; this.state.brakeRemainingMs = CONFIG.brake.warningMs;
+      this.state.mode = MODE.BRAKE_WARNING; this.state.brakeRemainingMs = this.age.brakeWarningMs;
       this.events.push({ type: 'brake-warning' });
     }
   }
@@ -142,8 +143,9 @@ export class Game {
     }
     let bonus = 0; let intervalMs = null;
     if (!auto) {
+      const chainWindow = CONFIG.rhythm.chainWindowMs * (this.age.id === '7-8' ? 1.25 : 1);
       s.combo += 1; intervalMs = s.lastClimbAt === null ? null : s.elapsedMs - s.lastClimbAt;
-      s.rhythm = intervalMs !== null && intervalMs <= CONFIG.rhythm.chainWindowMs ? Math.min(s.rhythm + 1, CONFIG.rhythm.maxNote + 1) : 1;
+      s.rhythm = intervalMs !== null && intervalMs <= chainWindow ? Math.min(s.rhythm + 1, CONFIG.rhythm.maxNote + 1) : 1;
       s.lastClimbAt = s.elapsedMs;
       bonus = s.combo % CONFIG.rules.comboEvery === 0 ? CONFIG.rules.comboCoins : 0;
       this.reward(CONFIG.rules.stepCoins + bonus);
@@ -171,11 +173,52 @@ export class Game {
     if (this.eventsEnabled) {
       if (s.step >= s.nextPuzzle) this.openPuzzle();
       else if (s.mode === MODE.PLAYING && s.nextBrake !== null && s.step >= s.nextBrake && s.nextPuzzle - s.step > CONFIG.puzzle.brakeExclusionSteps) {
-        s.mode = MODE.BRAKE_WARNING; s.brakeRemainingMs = CONFIG.brake.warningMs;
+        s.mode = MODE.BRAKE_WARNING; s.brakeRemainingMs = this.age.brakeWarningMs;
         this.events.push({ type: 'brake-warning' });
       }
     }
     return event;
+  }
+  exportCheckpoint() {
+    const s = this.state;
+    return {
+      count: s.step,
+      score: s.coins,
+      combo: s.combo,
+      facing: s.facing,
+      pathDirection: this.pathDirection,
+      nextBrake: s.nextBrake,
+      nextPuzzle: s.nextPuzzle,
+      steps: this.steps.map(st => ({ id: st.id, column: st.column })),
+    };
+  }
+  restoreCheckpoint(cp) {
+    if (!cp || !Number.isSafeInteger(cp.count) || cp.count < 1 || cp.count > 100000) return false;
+    if (!Array.isArray(cp.steps) || cp.steps.length < 2 || cp.steps.length > 32) return false;
+    const { minColumn, maxColumn, stepX, stepY, originX } = CONFIG.stairs;
+    const rebuilt = [];
+    for (const st of cp.steps) {
+      if (!st || !Number.isSafeInteger(st.id) || st.id < 0 || !Number.isSafeInteger(st.column) || st.column < minColumn || st.column > maxColumn) return false;
+      rebuilt.push({ id: st.id, column: st.column, x: originX + st.column * stepX, y: -st.id * stepY });
+    }
+    if (!rebuilt.some(st => st.id === cp.count) || !rebuilt.some(st => st.id === cp.count + 1)) return false;
+    this.steps = rebuilt;
+    this.pathDirection = cp.pathDirection === -1 ? -1 : 1;
+    this.state.step = cp.count;
+    this.state.best = Math.max(this.state.best, cp.count);
+    this.state.coins = Number.isSafeInteger(cp.score) && cp.score >= 0 ? cp.score : 0;
+    this.state.combo = Number.isSafeInteger(cp.combo) && cp.combo >= 0 ? cp.combo : 0;
+    this.state.facing = cp.facing === -1 ? -1 : 1;
+    this.state.mode = MODE.PLAYING;
+    this.state.puzzle = null;
+    this.state.pendingPuzzle = false;
+    this.state.brakeRemainingMs = 0;
+    this.state.stumbleRemainingMs = 0;
+    this.state.nextPuzzle = Number.isSafeInteger(cp.nextPuzzle) && cp.nextPuzzle > cp.count ? cp.nextPuzzle : (Math.floor(cp.count / CONFIG.puzzle.everySteps) + 1) * CONFIG.puzzle.everySteps;
+    this.state.nextBrake = Number.isSafeInteger(cp.nextBrake) && cp.nextBrake > cp.count ? cp.nextBrake : null;
+    if (this.state.nextBrake === null) this.scheduleBrake();
+    while (this.steps.at(-1).id < this.state.step + CONFIG.stairs.ahead) this.appendStep();
+    return true;
   }
   snapshot() {
     return { ...this.state, puzzle: this.state.puzzle ? { ...this.state.puzzle, choices: [...this.state.puzzle.choices] } : null,

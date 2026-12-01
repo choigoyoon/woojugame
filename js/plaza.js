@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, ageRules } from './config.js';
 import { Pool, clamp, copy } from './engine.js';
 import { Adventure } from './adventure.js';
 
@@ -24,9 +24,9 @@ export class Plaza extends Adventure {
   get ready(){return this.state.collectedA===this.mission[0].count&&this.state.collectedB===this.mission[1].count;}
   get speech(){return this.mission.map(m=>GOODS[m.kind].name+' '+m.count+'개').join('랑 ')+'를 찾아 기차 도크로 가져와! 고장·과열 부품은 피해 가자!';}
   populate(){
-    this.items.clear();this.hazards.clear();let index=0;const offset=this.state.round%positions.length;
+    this.items.clear();this.hazards.clear();let index=0;const offset=this.state.round%positions.length,age=ageRules(this.profile);
     for(const target of this.mission)for(let n=0;n<target.count;n++){const [x,z]=positions[(index+++offset)%positions.length];this.items.acquire({kind:target.kind,x,z,collected:false});}
-    for(const kind of ['book','console','bomb','book']){const [x,z]=positions[(index+++offset)%positions.length];this.items.acquire({kind,x,z,collected:false});}
+    for(const kind of age.plazaDecoys){const [x,z]=positions[(index+++offset)%positions.length];this.items.acquire({kind,x,z,collected:false});}
     for(let i=0;i<Math.min(CONFIG.plaza.hazardLimit,1+Math.floor(this.state.round/3));i++)this.hazards.acquire({x:-1+i,z:-.2+i*.6,baseX:-1+i,baseZ:-.2+i*.6,phase:i*2});
   }
   start(){if(this.state.paused||!['briefing','success'].includes(this.state.phase))return false;
@@ -44,12 +44,12 @@ export class Plaza extends Adventure {
     item.collected=true;s[field]++;this.emit({type:'pickup',x:item.x,z:item.z});this.dirty=true;
   }
   tick(ms){
-    const s=this.state,c=CONFIG.plaza,dt=ms/1000;
+    const s=this.state,c=CONFIG.plaza,age=ageRules(this.profile),dt=ms/1000;
     s.flashMs=Math.max(0,s.flashMs-ms);s.stunMs=Math.max(0,s.stunMs-ms);s.remindMs=Math.max(0,s.remindMs-ms);
     if(s.phase==='retry'){s.resultMs-=ms;if(s.resultMs<=0){s.collectedA=0;s.collectedB=0;s.x=2.15;s.z=3.45;s.phase='briefing';this.populate();this.emit({type:'mission',speech:this.speech});this.dirty=true;}return;}
     if(s.phase==='success'){s.resultMs+=ms;return;}
     if(s.phase!=='active')return;
-    for(const h of this.hazards.active){h.x=h.baseX+Math.sin(s.elapsedMs/900+h.phase)*1.25;h.z=h.baseZ+Math.cos(s.elapsedMs/1400+h.phase)*.4;}
+    for(const h of this.hazards.active){h.x=h.baseX+Math.sin(s.elapsedMs*age.speedScale/900+h.phase)*1.25;h.z=h.baseZ+Math.cos(s.elapsedMs*age.speedScale/1400+h.phase)*.4;}
     if(!s.stunMs){s.x=clamp(s.x+s.vx*c.speed*dt,-3.6,3.6);s.z=clamp(s.z+s.vz*c.speed*dt,-3.6,3.6);s.steps+=Math.hypot(s.vx,s.vz)*ms;}
     for(const h of this.hazards.active)if(!s.stunMs&&Math.hypot(s.x-h.x,s.z-h.z)<(c.radius+c.hazardRadius)*CONFIG.engine.hurtScale){s.stunMs=650;s.flashMs=450;this.emit({type:'bump'});}
     if(!s.stunMs){

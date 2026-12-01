@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, ageRules } from './config.js';
 
 const H=CONFIG.harbor;
 export function harborProgress(saved={}) {
@@ -41,17 +41,19 @@ export class Harbor {
   }
   after(){
     const g=this.game,m=this.state,boss=g.entities.find(e=>e.kind==='boss'&&!e.dead);
+    const age=ageRules(g.wallet);
     if(boss&&!m.locksSpawned&&g.entities.length<=CONFIG.battle.maxEntities-2){
-      for(const side of [-1,1])g.spawn('lock',side*H.lockX,boss.z-.8,H.lockHp[g.state.round],{radius:H.lockRadius});
+      const lockHp=Math.max(8,Math.round(H.lockHp[g.state.round]*age.bossScale));
+      for(const side of [-1,1])g.spawn('lock',side*H.lockX,boss.z-.8,lockHp,{radius:H.lockRadius});
       m.locksSpawned=true;this.say('빛나는 연결 볼트를 겨눠!');
     }
     m.chain=Math.max(m.chain,g.state.combo);
   }
   encounter(kind){
-    const g=this.game,s=g.state,m=this.state,hp=H.enemyHp[s.round],side=(m.cursor%2?1:-1)*(m.route?-1:1);
+    const g=this.game,s=g.state,m=this.state,age=ageRules(g.wallet),hp=Math.max(10,Math.round(H.enemyHp[s.round]*age.bossScale)),side=(m.cursor%2?1:-1)*(m.route?-1:1);
     if(m.route)kind=({row:'line',line:'row',convoy:'weave',weave:'convoy'})[kind]??kind;
     if(kind==='warning'){
-      s.attack={lane:side<0?0:1,phase:'warning',remainingMs:H.warningMs};g.emit({type:'boss-warning'});return;
+      s.attack={lane:side<0?0:1,phase:'warning',remainingMs:Math.min(1950,Math.round(H.warningMs*age.bossWarningScale))};g.emit({type:'boss-warning'});return;
     }
     if(kind==='armory'||kind==='stock'){
       const pair=m.cursor+1;

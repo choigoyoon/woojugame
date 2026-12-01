@@ -1,5 +1,5 @@
 import { Art } from './art.js';
-import { CONFIG } from './config.js';
+import { CONFIG, ageRules } from './config.js';
 import { SYMBOLS, SENTENCES } from './sentences.js';
 import { GOODS } from './plaza.js';
 import { train, wagon, picoToy, cocoToy, trainParts } from './harbor-art.js';
@@ -451,7 +451,7 @@ export class AdventureRenderer {
           a.label('✓',p.x,p.y-12,18,'#00f5d4','#0b132b');
         }else{
           // Preserve memory challenge: all items share neutral pedestals, but approaching shows a nearby name tag so icons are never ambiguous!
-          const dist=Math.hypot(o.x-s.x,o.z-s.z),near=s.phase==='active'&&dist<1.38;
+          const dist=Math.hypot(o.x-s.x,o.z-s.z),near=s.phase==='active'&&dist<ageRules(this.profile).clueRadius;
           a.ellipse(p.x,p.y+5,22,9,'#0b132b');
           a.ellipse(p.x,p.y+4,18,7,'#3b6990');
           a.ellipse(p.x,p.y+2,12,4.5,'#4cc9f0');

@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, ageRules } from './config.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
@@ -231,16 +231,52 @@ export class PlanetMerge {
       }
     }
     // Danger line check at y = 294 (only for settled orbs older than 950ms)
+    const dangerLimit = ageRules(this.profile).id === '9-10' ? 1600 : ageRules(this.profile).dangerLimitMs;
     const overflowing = this.orbs.some(o => o.ageMs > 950 && o.y - o.r < 294 && Math.abs(o.vy) < 180);
     if (overflowing) {
       s.dangerMs += dt * 1000;
-      if (s.dangerMs >= 1600) {
+      if (s.dangerMs >= dangerLimit) {
         s.over = true;
         this.emit({ type: 'stumble', x: 360, y: 320 });
       }
     } else {
       s.dangerMs = Math.max(0, s.dangerMs - dt * 2000);
     }
+  }
+  exportCheckpoint() {
+    const s = this.state;
+    return {
+      score: s.score,
+      merges: s.merges,
+      maxTier: s.maxTier,
+      currentTier: s.currentTier,
+      nextTier: s.nextTier,
+      aimX: Math.round(s.aimX),
+      orbs: this.orbs.slice(0, 48).map(o => ({
+        tier: o.tier,
+        x: Math.round(o.x * 10) / 10,
+        y: Math.round(o.y * 10) / 10,
+        vx: Math.round(o.vx * 10) / 10,
+        vy: Math.round(o.vy * 10) / 10,
+      })),
+    };
+  }
+  restoreCheckpoint(cp) {
+    if (!cp || !Number.isSafeInteger(cp.score) || cp.score < 0 || !Array.isArray(cp.orbs) || cp.orbs.length > 72) return false;
+    this.reset();
+    this.state.score = cp.score;
+    this.state.best = Math.max(this.best, cp.score);
+    this.state.merges = Number.isSafeInteger(cp.merges) && cp.merges >= 0 ? cp.merges : 0;
+    this.state.maxTier = Number.isSafeInteger(cp.maxTier) && cp.maxTier >= 0 && cp.maxTier <= 7 ? cp.maxTier : 0;
+    this.state.currentTier = Number.isSafeInteger(cp.currentTier) && cp.currentTier >= 0 && cp.currentTier <= 4 ? cp.currentTier : 0;
+    this.state.nextTier = Number.isSafeInteger(cp.nextTier) && cp.nextTier >= 0 && cp.nextTier <= 4 ? cp.nextTier : 1;
+    if (Number.isFinite(cp.aimX)) this.aim(cp.aimX);
+    for (const o of cp.orbs) {
+      if (!o || !Number.isSafeInteger(o.tier) || o.tier < 0 || o.tier >= PLANET_TIERS.length || !Number.isFinite(o.x) || !Number.isFinite(o.y)) continue;
+      const info = PLANET_TIERS[o.tier];
+      this.orbs.push({ id: this.nextId++, tier: o.tier, x: clamp(o.x, 66 + info.r, 654 - info.r), y: clamp(o.y, 240, 1140), vx: clamp(o.vx || 0, -600, 600), vy: clamp(o.vy || 0, -600, 600), r: info.r, ageMs: 1000, angle: 0, merged: false });
+    }
+    return true;
   }
   advance(ms) {
     const s = this.state;
@@ -313,7 +349,7 @@ export class NeonBreaker {
   setAxis(a) { this.state.axis = Number.isFinite(a) ? clamp(a, -1, 1) : 0; }
   takeEvents() { return this.events.splice(0); }
   emit(e) { if (this.events.length < 64) this.events.push(e); }
-  get paddleWidth() { return this.state.wideMs > 0 ? 252 : 178; }
+  get paddleWidth() { return Math.round((this.state.wideMs > 0 ? 252 : 178) * ageRules(this.profile).paddleScale); }
   steer(x) {
     if (this.state.paused || this.state.over) return;
     if (Number.isFinite(x)) {
@@ -341,7 +377,8 @@ export class NeonBreaker {
   }
   spawnBall(x, y, vx, vy) {
     if (this.balls.length >= 18) return;
-    this.balls.push({ x, y, vx, vy, r: 12 });
+    const scale = ageRules(this.profile).speedScale;
+    this.balls.push({ x, y, vx: vx * scale, vy: vy * scale, r: 12 });
   }
   damageBrick(brick, bx, by) {
     if (brick.hp <= 0) return;
@@ -494,6 +531,30 @@ export class NeonBreaker {
     }
   }
   snapshot() { return { ...this.state, balls: this.balls.length, leadBallX: this.balls[0]?.x ?? null, bricksLeft: this.bricks.filter(b => b.hp > 0).length }; }
+  exportCheckpoint() {
+    const s = this.state;
+    return { wave: s.wave, lives: s.lives, score: s.score, paddleX: Math.round(s.paddleX), bricksHp: this.bricks.map(b => b.hp) };
+  }
+  restoreCheckpoint(cp) {
+    if (!cp || !Number.isSafeInteger(cp.wave) || cp.wave < 1 || cp.wave > 999 || !Number.isSafeInteger(cp.lives) || cp.lives < 1 || cp.lives > 5 || !Number.isSafeInteger(cp.score) || cp.score < 0) return false;
+    this.reset();
+    this.state.wave = cp.wave;
+    this.state.lives = cp.lives;
+    this.state.score = cp.score;
+    this.state.best = Math.max(this.best, cp.score);
+    this.state.elapsedMs = 600;
+    this.buildWave(cp.wave);
+    if (Array.isArray(cp.bricksHp) && cp.bricksHp.length === this.bricks.length && cp.bricksHp.some(hp => hp > 0)) {
+      cp.bricksHp.forEach((hp, idx) => { if (Number.isSafeInteger(hp) && hp >= 0 && hp <= 50) this.bricks[idx].hp = hp; });
+    }
+    if (Number.isFinite(cp.paddleX)) {
+      const hw = this.paddleWidth * 0.5;
+      this.state.paddleX = this.state.targetX = clamp(cp.paddleX, 42 + hw, 678 - hw);
+    }
+    this.balls.length = 0;
+    this.spawnBall(this.state.paddleX, 1045, 200, -560);
+    return true;
+  }
 }
 
 // ============================================================================
@@ -579,13 +640,13 @@ export class GalaxyShooter {
     this.emit({ type: 'shot', powered: p >= 3, x: s.x, y: s.y - 40 });
   }
   spawnSquadron() {
-    const s = this.state, roll = this.random();
+    const s = this.state, roll = this.random(), spdScale = ageRules(this.profile).speedScale;
     if (roll < 0.45) {
       const baseX = 140 + this.random() * 440;
       for (let i = -1; i <= 1; i++) {
         this.enemies.push({
           kind: 'fighter', x: clamp(baseX + i * 95, 75, 645), y: -40 - Math.abs(i) * 45,
-          vx: 0, vy: 195 + s.wave * 15, hp: 22 + s.wave * 6, maxHp: 22 + s.wave * 6,
+          vx: 0, vy: (195 + s.wave * 15) * spdScale, hp: 22 + s.wave * 6, maxHp: 22 + s.wave * 6,
           r: 32, shootMs: 900 + Math.abs(i) * 280, hitMs: 0, phase: this.random() * 6.28,
         });
       }
@@ -593,22 +654,23 @@ export class GalaxyShooter {
       for (let i = 0; i < 2; i++) {
         this.enemies.push({
           kind: 'meteor', x: 120 + this.random() * 480, y: -50 - i * 70,
-          vx: (this.random() - 0.5) * 90, vy: 230 + s.wave * 14, hp: 36 + s.wave * 8, maxHp: 36 + s.wave * 8,
+          vx: (this.random() - 0.5) * 90, vy: (230 + s.wave * 14) * spdScale, hp: 36 + s.wave * 8, maxHp: 36 + s.wave * 8,
           r: 38, shootMs: 99999, hitMs: 0, phase: this.random() * 6.28,
         });
       }
     } else {
       this.enemies.push({
         kind: 'cruiser', x: 140 + this.random() * 440, y: -60,
-        vx: 95 * (this.random() < 0.5 ? 1 : -1), vy: 125, hp: 85 + s.wave * 18, maxHp: 85 + s.wave * 18,
+        vx: 95 * (this.random() < 0.5 ? 1 : -1), vy: 125 * spdScale, hp: 85 + s.wave * 18, maxHp: 85 + s.wave * 18,
         r: 48, shootMs: 750, hitMs: 0, phase: 0,
       });
     }
   }
   spawnBoss() {
-    const hp = 480 + this.state.wave * 160;
+    const age = ageRules(this.profile);
+    const hp = Math.round((480 + this.state.wave * 160) * age.bossScale);
     this.enemies.push({
-      kind: 'boss', x: 360, y: -90, vx: 115, vy: 90, hp, maxHp: hp,
+      kind: 'boss', x: 360, y: -90, vx: 115 * age.speedScale, vy: 90, hp, maxHp: hp,
       r: 96, shootMs: 850, hitMs: 0, phase: 0,
     });
     this.emit({ type: 'boss', x: 360, y: 220 });
@@ -826,6 +888,26 @@ export class GalaxyShooter {
     }
   }
   snapshot() { return { ...this.state, enemies: this.enemies.length, bullets: this.bullets.length }; }
+  exportCheckpoint() {
+    const s = this.state;
+    return { wave: s.wave, hp: s.hp, shield: s.shield, power: s.power, score: s.score, x: Math.round(s.x), y: Math.round(s.y) };
+  }
+  restoreCheckpoint(cp) {
+    if (!cp || !Number.isSafeInteger(cp.wave) || cp.wave < 1 || cp.wave > 999 || !Number.isSafeInteger(cp.hp) || cp.hp < 1 || cp.hp > 5 || !Number.isSafeInteger(cp.score) || cp.score < 0) return false;
+    this.reset();
+    this.state.wave = cp.wave;
+    this.state.hp = cp.hp;
+    this.state.shield = Number.isSafeInteger(cp.shield) && cp.shield >= 0 && cp.shield <= 3 ? cp.shield : 0;
+    this.state.power = Number.isSafeInteger(cp.power) && cp.power >= 1 && cp.power <= 3 ? cp.power : 1;
+    this.state.score = cp.score;
+    this.state.best = Math.max(this.best, cp.score);
+    this.state.elapsedMs = 600;
+    if (Number.isFinite(cp.x) && Number.isFinite(cp.y)) {
+      this.state.x = this.state.targetX = clamp(cp.x, 64, 656);
+      this.state.y = this.state.targetY = clamp(cp.y, 220, 1140);
+    }
+    return true;
+  }
 }
 
 // ============================================================================
@@ -908,16 +990,18 @@ export class StarSurvivor {
       mx = clamp(s.x + Math.cos(ang) * 430, 36, 684);
       my = clamp(s.y + Math.sin(ang) * 520, 140, 1210);
     }
+    const age = ageRules(this.profile);
     const elite = s.kills >= (this.nextEliteAt ?? 16) && !this.mobs.some(m => m.elite);
     if (elite) this.nextEliteAt = s.kills + 18;
     const speeder = !elite && this.random() < 0.28;
-    const hp = elite ? 95 + s.level * 28 : speeder ? 14 + s.level * 4 : 22 + s.level * 6;
+    const baseHp = elite ? 95 + s.level * 28 : speeder ? 14 + s.level * 4 : 22 + s.level * 6;
+    const hp = elite ? Math.round(baseHp * age.bossScale) : baseHp;
     this.mobs.push({
       x: mx,
       y: my,
       hp, maxHp: hp,
       r: elite ? 42 : speeder ? 22 : 27,
-      speed: elite ? 92 : speeder ? 168 : 118 + Math.min(60, s.level * 5),
+      speed: (elite ? 92 : speeder ? 168 : 118 + Math.min(60, s.level * 5)) * age.speedScale,
       elite, speeder, hitMs: 0, knockX: 0, knockY: 0,
     });
   }
@@ -1120,4 +1204,27 @@ export class StarSurvivor {
     }
   }
   snapshot() { return { ...this.state, mobs: this.mobs.length, gems: this.gems.length }; }
+  exportCheckpoint() {
+    const s = this.state;
+    return { level: s.level, xp: s.xp, xpNeeded: s.xpNeeded, hp: s.hp, kills: s.kills, eliteKills: s.eliteKills, score: s.score, x: Math.round(s.x), y: Math.round(s.y) };
+  }
+  restoreCheckpoint(cp) {
+    if (!cp || !Number.isSafeInteger(cp.level) || cp.level < 1 || cp.level > 999 || !Number.isSafeInteger(cp.hp) || cp.hp < 1 || cp.hp > 5 || !Number.isSafeInteger(cp.score) || cp.score < 0) return false;
+    this.reset();
+    this.state.level = cp.level;
+    this.state.xp = Number.isSafeInteger(cp.xp) && cp.xp >= 0 ? cp.xp : 0;
+    this.state.xpNeeded = Number.isSafeInteger(cp.xpNeeded) && cp.xpNeeded >= 4 ? cp.xpNeeded : Math.min(28, 6 + cp.level * 3);
+    this.state.hp = cp.hp;
+    this.state.kills = Number.isSafeInteger(cp.kills) && cp.kills >= 0 ? cp.kills : 0;
+    this.state.eliteKills = Number.isSafeInteger(cp.eliteKills) && cp.eliteKills >= 0 ? cp.eliteKills : 0;
+    this.nextEliteAt = this.state.kills + 10;
+    this.state.score = cp.score;
+    this.state.best = Math.max(this.best, cp.score);
+    this.state.elapsedMs = 600;
+    if (Number.isFinite(cp.x) && Number.isFinite(cp.y)) {
+      this.state.x = clamp(cp.x, 58, 662);
+      this.state.y = clamp(cp.y, 168, 1175);
+    }
+    return true;
+  }
 }

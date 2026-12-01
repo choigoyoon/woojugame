@@ -124,3 +124,76 @@ export const CONFIG = freeze({
     pwa: { iconSizes: [192, 512], orientation: 'portrait', display: 'fullscreen' },
   },
 });
+
+export const AGE_BANDS = Object.freeze(['7-8', '9-10', '11']);
+
+export const AGE_PRESETS = freeze({
+  '7-8': {
+    id: '7-8',
+    label: '7~8세',
+    badge: '꼬마 대장',
+    summary: '템포 0.85x · 브레이크 여유 150% · 직관 덧셈 · 보스 0.85x',
+    speedScale: 0.85,
+    brakeWarningMs: 750,
+    brakeHoldMs: 1700,
+    coyoteScale: 1.3,
+    paddleScale: 1.2,
+    dangerLimitMs: 2400,
+    clueStyle: 'icon',
+    clueRadius: 1.85,
+    plazaDecoys: ['book', 'console'],
+    additionOnly: true,
+    maxOperands: [8, 12, 15],
+    minGaps: [3, 3, 2],
+    gateSpeed: 0.75,
+    bossScale: 0.85,
+    bossWarningScale: 1.25,
+  },
+  '9-10': {
+    id: '9-10',
+    label: '9~10세',
+    badge: '숙련 대장',
+    summary: '표준 아케이드 템포 1.0x · 균형 게이트 · 표준 보스',
+    speedScale: 1.0,
+    brakeWarningMs: 500,
+    brakeHoldMs: 2000,
+    coyoteScale: 1.0,
+    paddleScale: 1.0,
+    dangerLimitMs: 1800,
+    clueStyle: 'standard',
+    clueRadius: 1.38,
+    plazaDecoys: ['book', 'console', 'bomb', 'book'],
+    additionOnly: false,
+    maxOperands: [10, 20, 20],
+    minGaps: [3, 3, 1],
+    gateSpeed: 1,
+    bossScale: 1.0,
+    bossWarningScale: 1.0,
+  },
+  '11': {
+    id: '11',
+    label: '11세+',
+    badge: '에이스 대장',
+    summary: '고속 템포 1.15x · 정밀 타이밍 · 심화 연산 · 보스 1.2x',
+    speedScale: 1.15,
+    brakeWarningMs: 420,
+    brakeHoldMs: 2150,
+    coyoteScale: 0.85,
+    paddleScale: 0.9,
+    dangerLimitMs: 1450,
+    clueStyle: 'ace',
+    clueRadius: 1.12,
+    plazaDecoys: ['book', 'console', 'bomb', 'book', 'console'],
+    additionOnly: false,
+    maxOperands: [14, 20, 20],
+    minGaps: [2, 2, 1],
+    gateSpeed: 1,
+    bossScale: 1.2,
+    bossWarningScale: 0.85,
+  },
+});
+
+export function ageRules(source = null) {
+  const band = typeof source === 'string' ? source : source?.ageBand ?? source?.data?.settings?.ageBand;
+  return AGE_PRESETS[AGE_BANDS.includes(band) ? band : '9-10'];
+}

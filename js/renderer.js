@@ -70,6 +70,12 @@ export class Renderer {
     }));
   }
 
+  syncPose() {
+    this.cameraY = this.game.current.y;
+    this.pose = { x: this.game.current.x, y: this.game.current.y, lift: 0 };
+    this.jump = null;
+  }
+
   resize(width, height, dpr = window.devicePixelRatio || 1) {
     const pixelRatio = Math.min(dpr, CONFIG.view.maxDpr);
     const w=Math.max(1,Math.round(width*pixelRatio)),h=Math.max(1,Math.round(height*pixelRatio));

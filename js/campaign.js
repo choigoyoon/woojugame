@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, AGE_PRESETS, ageRules } from './config.js';
 import { Battle } from './battle.js';
 import { Harbor, harborProgress, validMission } from './harbor.js';
 
@@ -28,15 +28,16 @@ export function nextDifficulty(level,samples) {
   return wins>=CONFIG.campaign.math.promoteWins?Math.min(maxLevel,level+1):wins<=CONFIG.campaign.math.demoteWins?Math.max(0,level-1):level;
 }
 
-export function campaignGate(random,level=0,assisted=false) {
-  const max=CONFIG.campaign.math.maxOperands[level],gap=CONFIG.campaign.math.minGaps[level];
+export function campaignGate(random,level=0,assisted=false,age=AGE_PRESETS['9-10']) {
+  const max=(age?.maxOperands??CONFIG.campaign.math.maxOperands)[level]??CONFIG.campaign.math.maxOperands[level];
+  const gap=(age?.minGaps??CONFIG.campaign.math.minGaps)[level]??CONFIG.campaign.math.minGaps[level];
   const low=1+Math.floor(random()*(max-gap)),high=low+gap+Math.floor(random()*(max-low-gap+1));
   const expression=result=>{
-    if(random()<.5){const a=Math.floor(random()*(result+1));return{a,b:result-a,op:'+',result,text:a+' + '+(result-a)};}
+    if(age?.additionOnly||random()<.5){const a=Math.floor(random()*(result+1));return{a,b:result-a,op:'+',result,text:a+' + '+(result-a)};}
     const b=Math.floor(random()*(max-result+1));return{a:result+b,b,op:'−',result,text:(result+b)+' − '+b};
   };
   const options=[expression(low),expression(high)];if(random()<.5)options.reverse();
-  return{options,correct:options[0].result>options[1].result?0:1,blueSide:random()<.5?0:1,speedMultiplier:assisted?CONFIG.campaign.assistedGateSpeed:1};
+  return{options,correct:options[0].result>options[1].result?0:1,blueSide:random()<.5?0:1,speedMultiplier:(assisted||(age?.gateSpeed??1)<1)?CONFIG.campaign.assistedGateSpeed:1};
 }
 
 // A checkpoint is untrusted local data. Validate the complete simulation boundary
@@ -110,12 +111,21 @@ export class CampaignBattle extends Battle {
     if(!checkpoint&&this.progress.cleared===3){this.progress.round=2;this.resetRound();this.state.phase='complete';this.state.resultMs=CONFIG.campaign.resultGuardMs;}
     this.events=[];this.saveRun();
   }
+  get age(){return ageRules(this.wallet);}
   get round(){return CONFIG.campaign.rounds[this.progress?.round??0];}
   get rules(){return this.roundRules??CONFIG.battle;}
+  syncAgeRules(){
+    const r=this.round,age=this.age;
+    if(!this.roundRules)return;
+    this.roundRules.speed=CONFIG.battle.speed*age.speedScale;
+    this.roundRules.bossHp=Math.round(r.bossHp*age.bossScale);
+    const baseWarn=this.legacyRun?r.warningMs:CONFIG.harbor.warningMs;
+    this.roundRules.bossWarningMs=Math.min(1950,Math.round(baseWarn*age.bossWarningScale));
+  }
   resetRound() {
-    const r=this.round,gateTimes=[];for(let t=CONFIG.campaign.gateFirstMs;t<=r.durationMs-CONFIG.campaign.gateReserveMs;t+=CONFIG.campaign.gateEveryMs)gateTimes.push(t);
-    this.roundRules={...CONFIG.battle,gateTimes,enemyEveryMs:r.enemyEveryMs,bossAtMs:r.durationMs,patterns:r.patterns,bossHp:r.bossHp,bossHpPerWave:0,bossCombatSeconds:r.bossSeconds,bossWarningMs:r.warningMs};
-    if(!this.legacyRun)Object.assign(this.roundRules,{gateTimes:CONFIG.harbor.gateTimes,enemyEveryMs:CONFIG.harbor.disabledAtMs,bossAtMs:CONFIG.harbor.bossTimes[this.progress.round],bossWarningMs:CONFIG.harbor.warningMs});
+    const r=this.round,age=this.age,gateTimes=[];for(let t=CONFIG.campaign.gateFirstMs;t<=r.durationMs-CONFIG.campaign.gateReserveMs;t+=CONFIG.campaign.gateEveryMs)gateTimes.push(t);
+    this.roundRules={...CONFIG.battle,speed:CONFIG.battle.speed*age.speedScale,gateTimes,enemyEveryMs:r.enemyEveryMs,bossAtMs:r.durationMs,patterns:r.patterns,bossHp:Math.round(r.bossHp*age.bossScale),bossHpPerWave:0,bossCombatSeconds:r.bossSeconds,bossWarningMs:Math.min(1950,Math.round(r.warningMs*age.bossWarningScale))};
+    if(!this.legacyRun)Object.assign(this.roundRules,{gateTimes:CONFIG.harbor.gateTimes,enemyEveryMs:CONFIG.harbor.disabledAtMs,bossAtMs:CONFIG.harbor.bossTimes[this.progress.round],bossWarningMs:Math.min(1950,Math.round(CONFIG.harbor.warningMs*age.bossWarningScale))});
     const paused=this.state.paused;
     Object.assign(this.state,{paused,phase:'combat',round:this.progress.round,weapon:this.progress.weapon,rank:this.progress.rank,
       mathLevel:this.progress.skill.level,resultMs:0,roundMs:0,roundCoins:0,roundGates:0,roundCorrect:0,roundMaxSquad:r.squad,
@@ -136,12 +146,18 @@ export class CampaignBattle extends Battle {
   collectSupply(entity){this.harbor?.collect(entity);}
   gateChoice(gate){return this.harbor?(Math.abs(this.state.x)>.08?(this.state.x<0?0:1):this.harbor.state.lane):super.gateChoice(gate);}
   createGate(){
+    const age=this.age;
     if(this.harbor&&this.progress.round===0){
-      const pairs=[[[2,1,'+'],[2,3,'+']],[[9,2,'−'],[4,5,'+']]],options=pairs[Math.min(1,this.gateIndex)].map(([a,b,op])=>({a,b,op,result:op==='+'?a+b:a-b,text:a+' '+op+' '+b}));
+      const pairs=age.id==='7-8'
+        ?[[[2,1,'+'],[2,3,'+']],[[3,2,'+'],[4,4,'+']]]
+        :age.id==='11'
+          ?[[[8,5,'+'],[9,7,'+']],[[18,4,'−'],[9,8,'+']]]
+          :[[[2,1,'+'],[2,3,'+']],[[9,2,'−'],[4,5,'+']]];
+      const options=pairs[Math.min(1,this.gateIndex)].map(([a,b,op])=>({a,b,op,result:op==='+'?a+b:a-b,text:a+' '+op+' '+b}));
       if(this.harbor.state.route)options.reverse();
-      return{options,correct:options[0].result>options[1].result?0:1,blueSide:this.gateIndex%2,speedMultiplier:1,spawnedAt:this.state.elapsedMs};
+      return{options,correct:options[0].result>options[1].result?0:1,blueSide:this.gateIndex%2,speedMultiplier:age.gateSpeed<1?CONFIG.campaign.assistedGateSpeed:1,spawnedAt:this.state.elapsedMs};
     }
-    return{...campaignGate(this.random,this.state.mathLevel,this.state.missStreak>=2),spawnedAt:this.state.elapsedMs};}
+    return{...campaignGate(this.random,this.state.mathLevel,this.state.missStreak>=2,age),spawnedAt:this.state.elapsedMs};}
   passGate(gate) {
     if(gate.passed)return;
     const lane=this.state.x<0?0:1;if(lane!==this.state.lane){this.state.lane=lane;this.state.laneSince=this.state.elapsedMs;}

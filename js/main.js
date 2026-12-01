@@ -1,4 +1,4 @@
-import { ACTION, CONFIG, MODE } from './config.js';
+import { ACTION, CONFIG, MODE, AGE_BANDS, AGE_PRESETS } from './config.js';
 import { Profile, FutureSaveError } from './profile.js';
 import { Arcade, FrameClock } from './arcade.js';
 import { Input, actionAt } from './input.js';
@@ -73,8 +73,11 @@ for(let i=0;i<4;i++)button('part-'+i,'part-'+i,'파츠 '+(i+1),36+i%2*342,540+Ma
 button('buy','buy','선택한 파츠 구매 또는 장착',80,1114,560,94);
 for(let i=0;i<12;i++){const id=i<9?'digit-'+(i+1):['erase','digit-0','confirm'][i-9];button(id,id,i<9?String(i+1):['지우기','0','확인'][i-9],99+i%3*180,648+Math.floor(i/3)*116,162,99);}
 button('cancel','cancel','입력 취소',180,1150,360,75);
-button('sound','sound','소리 켜기 또는 끄기',36,807,306,107);button('haptics','haptics','진동 켜기 또는 끄기',378,807,306,107);
-button('change-pin','change-pin','보호자 PIN 변경',80,969,560,112);
+button('sound','sound','소리 켜기 또는 끄기',36,804,306,96);button('haptics','haptics','진동 켜기 또는 끄기',378,804,306,96);
+button('change-pin','change-pin','보호자 PIN 변경',80,924,560,100);
+AGE_BANDS.forEach((band,i)=>button('age-'+band,'age-'+band,AGE_PRESETS[band].label+' '+AGE_PRESETS[band].badge+' 맞춤 밸런스',52+i*210,618,196,108));
+button('resume-run','resume-run','중단한 작전 이어하기',34,1146,430,60);
+button('resume-dismiss','resume-dismiss','이어하기 배너 닫기',472,1146,52,60);
 
 
 document.documentElement.style.setProperty('--safe-min',CONFIG.view.safeMinPx+'px');
@@ -101,7 +104,7 @@ function events(){
   if(['runner','plaza','merge','breaker','shooter','survivor'].includes(arcade.mode))for(const e of arcade[arcade.mode].takeEvents())event(e);
 }
 function speakPuzzle(){const p=arcade.stairs.state.puzzle;if(p&&!p.solved){const s=SCENARIOS.find(s=>s.id===p.id);audio.speak(s.speech,s.id);}}
-function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
+function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
 function advance(now){
   const delta=timer.tick(now);if(profile.writeProtected){arcade.setPaused(true);audio.pause();return;}if(arcade.paused)return;
   if(arcade.mode==='battle')arcade.battle.setAxis(input.axis());
@@ -134,13 +137,15 @@ const input=new Input(element,{
     if(arcade.mode==='lobby'){
       lobby.tap(action);
       if(action==='train'){audio.play({type:'train'});return;}
+      if(action==='resume-run'){if(arcade.resumeRun())changed();return;}
+      if(action==='resume-dismiss'){arcade.dismissActiveRun();audio.play({type:'select'});uiKey='';syncUI();render();return;}
       if(action?.startsWith('story-open-')){pendingChapter=action.slice(11);if(arcade.enter('story'))changed();return;}
       render(true);
       if(arcade.enter(action))changed();else audio.play({type:'locked'});
       return;
     }
     if(['profile','parents'].includes(arcade.mode)){
-      const mapped=action==='up'&&center.keypad?'confirm':action;center.action(mapped??'').then(e=>{if(e)event(e);audio.applySettings();uiKey='';syncUI();render();});return;
+      const mapped=action==='up'&&center.keypad?'confirm':action;center.action(mapped??'').then(e=>{if(e?.ageChanged)arcade.applyAgeBand();if(e)event(e);audio.applySettings();uiKey='';syncUI();render();});return;
     }
     if(arcade.mode==='story'){
       const mapped=action==='left'||action==='turn'?'story-prev':['right','up','climb','jump'].includes(action)?'story-next':action;
@@ -220,12 +225,14 @@ function syncUI(){
   const phase=arcade.battle.state.phase;
   const funOver=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&Boolean(arcade[arcade.mode].state.over);
   const rescued=profile.data.progress.battle.harbor?.rescued??0;
-  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+story.chapter+':'+story.page+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
+  const hasResume=Boolean(profile.data.activeRun);
+  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
   if(key!==uiKey){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
       node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open'].includes(id))
+        ||arcade.mode==='lobby'&&hasResume&&(id==='resume-run'||id==='resume-dismiss')
         ||arcade.mode==='lobby'&&id==='harbor-train'&&!!(rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
         ||arcade.mode==='story'&&(id.startsWith('story-ch-')||['story-prev','story-next'].includes(id))
@@ -237,7 +244,13 @@ function syncUI(){
         ||arcade.mode==='runner'&&id==='runner-jump'
         ||arcade.mode==='plaza'&&(id==='mission-speech'||arcade.plaza.state.phase==='active'&&id==='plaza-field'||['briefing','success'].includes(arcade.plaza.state.phase)&&id==='plaza-start')
         ||['merge','breaker','shooter','survivor'].includes(arcade.mode)&&(id==='fun-field'||(funOver&&id==='fun-home'))
-        ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&['sound','haptics','change-pin'].includes(id)));
+        ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['sound','haptics','change-pin'].includes(id)||id.startsWith('age-'))));
+    }
+    if(arcade.mode==='parents'&&center.stage==='dashboard'){
+      for(const band of AGE_BANDS)controls.get('age-'+band)?.setAttribute('aria-pressed',String(profile.ageBand===band));
+    }
+    if(arcade.mode==='lobby'&&hasResume){
+      controls.get('resume-run')?.setAttribute('aria-label','중단한 작전 이어하기: '+lobby.describeActiveRun(profile.data.activeRun));
     }
     if(arcade.mode==='story'){
       const canPrev=story.page>0||CHAPTER_TABS.findIndex(t=>t.id===story.chapter)>0;

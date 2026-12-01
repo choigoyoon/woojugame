@@ -1,5 +1,5 @@
 import { Art } from './art.js';
-import { CONFIG } from './config.js';
+import { CONFIG, AGE_BANDS, AGE_PRESETS, ageRules } from './config.js';
 import { PARTS, paletteFor } from './catalog.js';
 import { drawBg } from './sprites.js';
 
@@ -63,6 +63,14 @@ export class Center {
       if(Date.now()>this.sessionUntil){this.stage='gate';this.challenge();return null;}
       if(action==='change-pin'){this.stage='pin-new';this.digits='';this.message='';}
       if(action==='haptics'||action==='sound'){this.profile.setting(action);return{type:'select'};}
+      if(action.startsWith('age-')){
+        const band=action.slice(4);
+        if(this.profile.setAgeBand(band)){
+          const p=AGE_PRESETS[band];
+          this.message=`${p.label} (${p.badge}) 맞춤 밸런스가 적용됐어요`;
+          return{type:'select',ageChanged:true};
+        }
+      }
     }
     return null;
   }
@@ -122,12 +130,21 @@ export class Center {
   }
   dashboard(){
     this.background('보호자 센터');const a=this.art,s=this.profile.data.stats;
-    a.text('누적 플레이 '+Math.floor(s.playMs/60000)+'분',360,172,27,'#c2ddd9');
+    a.text('누적 플레이 '+Math.floor(s.playMs/60000)+'분 · 게임 선택 결과 기록',360,136,22,'#c2ddd9');
     const cards=[['브레이크 성공',s.brakeWins,s.brakes,'#8ce5d0'],['연산 정답률',s.gateWins,s.gates,'#a9c5ff'],['완성한 문장',s.sentences,null,'#ffd997'],['심부름 성공',s.missionWins,s.missions,'#d5b7fb']];
-    cards.forEach(([label,win,total,color],i)=>{const x=36+i%2*342,y=235+Math.floor(i/2)*238;a.rect(x,y,306,211,'#213958',25,color+'88');a.text(label,x+153,y+42,23,'#dce9f4');a.counter(total===null?win:total?Math.round(win/total*100)+'%':'—',x+153,y+103,260,48,color);a.text(total===null?'개':'성공 '+win+' / 시도 '+total,x+153,y+166,18,'#adc7d9');});
-    a.text('게임 선택 결과의 누적 기록입니다',360,757,20,'#a7c4d8');
-    for(const [i,key]of ['sound','haptics'].entries()){const x=36+i*342;a.rect(x,807,306,107,'#334e70',25,'#a1d2da66');a.text((key==='sound'?'소리':'진동')+'  '+(this.profile.data.settings[key]?'켜짐':'꺼짐'),x+153,860,29,'#d1f7ed');}
-    a.rect(80,969,560,112,'#b8c8f3',30);a.text('보호자 암호 변경',360,1024,30,'#243756');
-    a.text(this.message||(this.profile.data.parent.hash?'이 기기에만 저장 · 결제 기능 없음':'초기 암호 0808 · 변경해서 사용해 주세요'),360,1155,21,'#b6cbe5');
+    cards.forEach(([label,win,total,color],i)=>{const x=36+i%2*342,y=172+Math.floor(i/2)*194;a.rect(x,y,306,176,'#213958',24,color+'88');a.text(label,x+153,y+34,21,'#dce9f4');a.counter(total===null?win:total?Math.round(win/total*100)+'%':'—',x+153,y+90,260,44,color);a.text(total===null?'개':'성공 '+win+' / 시도 '+total,x+153,y+144,17,'#adc7d9');});
+    a.rect(36,564,648,218,'#1a2e4b',24,'#fbbf2488',2.5);
+    a.text('맞춤 난이도 프리셋 (6축 밸런스 자동 적용)',360,594,20,'#fde047');
+    AGE_BANDS.forEach((band,i)=>{
+      const preset=AGE_PRESETS[band],active=this.profile.ageBand===band,x=52+i*210,y=618;
+      a.rect(x,y,196,108,active?'#fef9c3':'#2b4568',20,active?'#fbbf24':'#94a3b855',active?4:2);
+      a.text(preset.label,x+98,y+34,24,active?'#141026':'#f1f5f9','center',900);
+      a.text(preset.badge,x+98,y+65,17,active?'#b45309':'#bae6fd','center',900);
+      a.text(active?'★ 적용 중':'탭하여 선택',x+98,y+91,13.5,active?'#db2777':'#94a3b8','center',900);
+    });
+    a.counter(ageRules(this.profile).summary,360,754,612,16,'#c1fff0');
+    for(const [i,key]of ['sound','haptics'].entries()){const x=36+i*342;a.rect(x,804,306,96,'#334e70',24,'#a1d2da66');a.text((key==='sound'?'소리':'진동')+'  '+(this.profile.data.settings[key]?'켜짐':'꺼짐'),x+153,852,27,'#d1f7ed');}
+    a.rect(80,924,560,100,'#b8c8f3',28);a.text('보호자 암호 변경',360,974,28,'#243756');
+    a.text(this.message||(this.profile.data.parent.hash?'이 기기에만 저장 · 결제 기능 없음':'초기 암호 0808 · 변경해서 사용해 주세요'),360,1086,20,'#b6cbe5');
   }
 }

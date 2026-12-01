@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, ageRules } from './config.js';
 import { Pool, InputBuffer, copy } from './engine.js';
 import { Adventure } from './adventure.js';
 import { SENTENCES } from './sentences.js';
@@ -28,9 +28,9 @@ export class Runner extends Adventure {
     else{s.message=`★ ${s.slot}단 부스터 합체!`;s.messageMs=750;}
   }
   tick(ms){
-    const s=this.state,c=CONFIG.runner,dt=ms/1000;
+    const s=this.state,c=CONFIG.runner,age=ageRules(this.profile),dt=ms/1000;
     s.squashMs=Math.max(0,s.squashMs-ms);s.shakeMs=Math.max(0,s.shakeMs-ms);s.invulnerableMs=Math.max(0,s.invulnerableMs-ms);s.messageMs=Math.max(0,s.messageMs-ms);
-    if(s.y<=0)s.coyoteMs=c.coyoteMs;else s.coyoteMs=Math.max(0,s.coyoteMs-ms);
+    if(s.y<=0)s.coyoteMs=c.coyoteMs*age.coyoteScale;else s.coyoteMs=Math.max(0,s.coyoteMs-ms);
     if(s.coyoteMs>0&&this.buffer.take(s.elapsedMs)){
       s.vy=c.jumpVelocity;s.coyoteMs=0;s.y=Math.max(.01,s.y);s.holdMs=0;this.emit({type:'jump',noteIndex:s.slot});
       if(!s.held)s.vy=Math.max(c.cutVelocity,540);
@@ -38,7 +38,7 @@ export class Runner extends Adventure {
     const oldY=s.y;
     if(s.y>0){s.holdMs+=ms;const g=s.held&&s.vy>0&&s.holdMs<c.holdMs?c.heldGravity:c.gravity;s.y+=s.vy*dt-.5*g*dt*dt;s.vy-=g*dt;
       if(s.y<=0){s.y=0;s.vy=0;s.squashMs=200;this.emit({type:'land'});}}
-    const speed=Math.min(c.maxSpeed,c.speed+s.round*3)*(s.goldMs>0?1.3:1);s.distance+=speed*dt;
+    const speed=Math.min(c.maxSpeed,c.speed+s.round*3)*age.speedScale*(s.goldMs>0?1.3:1);s.distance+=speed*dt;
     s.spawnMs-=ms;s.obstacleMs-=ms;
     if(s.spawnMs<=0){
       if(s.goldMs){for(let i=0;i<3;i++)this.spawn('coin',{x:820+i*64,y:750-Math.sin(i/2*Math.PI)*85});s.spawnMs=950;}
@@ -54,7 +54,7 @@ export class Runner extends Adventure {
     for(const item of this.items.active){
       item.x-=speed*dt;item.bounce=Math.max(0,item.bounce-ms);
       if(item.kind==='word'){
-        const half=(c.playerWidth/2+80)*CONFIG.engine.collectScale;
+        const half=(c.playerWidth/2+80)*CONFIG.engine.collectScale*(age.id==='7-8'?1.12:1);
         const before=c.groundY-oldY-c.playerHeight,head=c.groundY-s.y-c.playerHeight,bottom=item.y+58;
         if(s.vy>0&&Math.abs(item.x-c.playerX)<half&&before>=bottom&&head<=bottom)this.hitWord(item);
       }else if(item.kind==='coin'){

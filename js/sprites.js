@@ -8,6 +8,10 @@ const state = {
   bgMeadow: null,
   storyPrologue: null,
   storyEpilogue: null,
+  storyEp12: null,
+  storyEp34: null,
+  storyEp56: null,
+  storyEp78: null,
   fontLoaded: false,
   started: false,
 };
@@ -27,6 +31,10 @@ export function ensureSprites() {
   load('bgMeadow', './assets/bg-meadow.webp');
   load('storyPrologue', './assets/story-prologue.webp');
   load('storyEpilogue', './assets/story-epilogue.webp');
+  load('storyEp12', './assets/story-ep-12.webp');
+  load('storyEp34', './assets/story-ep-34.webp');
+  load('storyEp56', './assets/story-ep-56.webp');
+  load('storyEp78', './assets/story-ep-78.webp');
   if (typeof FontFace === 'function' && typeof document !== 'undefined' && document.fonts) {
     const ff = new FontFace('Jua', 'url(./assets/jua-game.ttf)');
     ff.load().then(loaded => { document.fonts.add(loaded); state.fontLoaded = true; }).catch(() => {});
@@ -90,5 +98,5 @@ export function spritesReady() {
 
 export function storySheetsReady() {
   const s = ensureSprites();
-  return Boolean(s.storyPrologue && s.storyEpilogue);
+  return Boolean(s.storyPrologue && s.storyEpilogue && s.storyEp12 && s.storyEp34 && s.storyEp56 && s.storyEp78);
 }

@@ -10,7 +10,7 @@ import { Audio } from './audio.js';
 import { SCENARIOS } from './scenarios.js';
 import { AdventureRenderer } from './adventure-renderer.js';
 import { FunRenderer } from './fun-renderer.js';
-import { StoryDirector, restorationStatus } from './story.js';
+import { StoryDirector, restorationStatus, CHAPTER_TABS } from './story.js';
 import { ensureSprites } from './sprites.js';
 import { Center } from './center.js';
 import { Haptics } from './engine.js';
@@ -33,7 +33,7 @@ const transition=new ScreenTransition(canvas);
 const controls=new Map();
 const timer=new FrameClock(performance.now()),frameBudget=new FrameBudget(),framePacer=new FramePacer();
 let viewWidth=0,viewHeight=0,viewDpr=0,qualityPending=false;
-let frames=0,frameId=null,pageAway=false,dragId=null,uiKey='';
+let frames=0,frameId=null,pageAway=false,dragId=null,uiKey='',pendingChapter=null;
 const readyMs=performance.now();
 
 function button(id,action,label,x,y,w,h){
@@ -47,13 +47,12 @@ button('weapon-1','weapon-1','오른쪽 무기로 다음 라운드',378,824,306,
 button('replay','replay','하늘 항구 다시 출동',105,1047,510,112);
 Object.keys(CONFIG.campaign.weapons).forEach((id,i)=>button('loadout-'+id,'loadout-'+id,CONFIG.campaign.weapons[id].name+' 다시 장착',36+i*166,800,150,75));
 CONFIG.harbor.routes.forEach((name,i)=>button('route-'+i,'route-'+i,name+' 선택',60+i*310,943,290,74));
-for(const card of CARTRIDGES){const b=button('mode-'+card.id,card.id,card.title+(card.locked?' · 준비 중':''),card.x,card.y,card.w??312,card.h??212);if(card.locked)b.setAttribute('aria-disabled','true');}
+for(const card of CARTRIDGES){const b=button('mode-'+card.id,card.id,card.title+(card.locked?' · 준비 중':''),card.x,card.y,card.w??312,card.h??212);if(card.locked)b.setAttribute('aria-disabled','true');button('story-open-'+card.id,'story-open-'+card.id,card.title+' 전용 스토리 보기',card.x+10,card.y+9,130,30).style.zIndex=2;}
 button('avatar','profile','내 아바타와 파츠 상점',37,113,646,112);
-button('story-open','story','은하계 재건 수호대 스토리 극장 열기',250,48,192,42);
-button('story-tab-prologue','story-tab-prologue','오프닝 별빛의 약속 보기',36,102,316,52);
-button('story-tab-epilogue','story-tab-epilogue','엔딩 은하수의 새벽 보기',368,102,316,52);
-button('story-prev','story-prev','이전 스토리 장면',36,1084,204,92);
-button('story-next','story-next','다음 스토리 장면',258,1084,426,92);
+button('story-open','story','은하계 재건 동화 극장 열기',250,48,192,42);
+CHAPTER_TABS.forEach((tab,i)=>button('story-ch-'+tab.id,'story-ch-'+tab.id,tab.name+' 보기',28+(i%5)*134.5,88+Math.floor(i/5)*48,126,42));
+button('story-prev','story-prev','이전 스토리 장면',36,1084,196,92);
+button('story-next','story-next','다음 스토리 장면 또는 출동',248,1084,436,92);
 button('harbor-train','train','구한 별빛특급 경적',388,124,148,90).style.zIndex=2;
 button('coins','profile','코인 보관함',459,31,224,62);
 button('turn','turn','방향 전환',0,1280*.78,360,1280*.22);
@@ -101,7 +100,7 @@ function events(){
   if(['runner','plaza','merge','breaker','shooter','survivor'].includes(arcade.mode))for(const e of arcade[arcade.mode].takeEvents())event(e);
 }
 function speakPuzzle(){const p=arcade.stairs.state.puzzle;if(p&&!p.solved){const s=SCENARIOS.find(s=>s.id===p.id);audio.speak(s.speech,s.id);}}
-function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='story')story.open(restorationStatus(arcade,profile).complete?'epilogue':'prologue');story.onEnterMode(arcade.mode);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
+function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
 function advance(now){
   const delta=timer.tick(now);if(profile.writeProtected){arcade.setPaused(true);audio.pause();return;}if(arcade.paused)return;
   if(arcade.mode==='battle')arcade.battle.setAxis(input.axis());
@@ -132,6 +131,7 @@ const input=new Input(element,{
     if(arcade.mode==='lobby'){
       lobby.tap(action);
       if(action==='train'){audio.play({type:'train'});return;}
+      if(action?.startsWith('story-open-')){pendingChapter=action.slice(11);if(arcade.enter('story'))changed();return;}
       lobby.render();
       if(arcade.enter(action))changed();else audio.play({type:'locked'});
       return;
@@ -142,7 +142,8 @@ const input=new Input(element,{
     if(arcade.mode==='story'){
       const mapped=action==='left'||action==='turn'?'story-prev':['right','up','climb','jump'].includes(action)?'story-next':action;
       const res=story.act(mapped??'');
-      if(res?.type==='close-story'){if(arcade.home(false))changed();}
+      if(res?.type==='launch-mode'){if(arcade.home(false)&&arcade.enter(res.mode))changed();}
+      else if(res?.type==='close-story'){if(arcade.home(false))changed();}
       else if(res){event(res);syncUI();render();}
       return;
     }
@@ -215,10 +216,10 @@ function syncUI(){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
-      node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||['avatar','coins','parents','story-open'].includes(id))
+      node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open'].includes(id))
         ||arcade.mode==='lobby'&&id==='harbor-train'&&!!(profile.data.progress.battle.harbor?.rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
-        ||arcade.mode==='story'&&id.startsWith('story-')&&id!=='story-open'
+        ||arcade.mode==='story'&&(id.startsWith('story-ch-')||['story-prev','story-next'].includes(id))
         ||arcade.mode==='battle'&&phase==='combat'&&id==='battle-field'
         ||arcade.mode==='battle'&&phase==='result'&&id.startsWith('weapon-')
         ||arcade.mode==='battle'&&phase==='complete'&&(id==='replay'||id.startsWith('loadout-')||id.startsWith('route-'))

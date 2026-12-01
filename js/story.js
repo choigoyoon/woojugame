@@ -4,133 +4,466 @@ import { trainParts } from './harbor-art.js';
 
 export const PROLOGUE_PANELS = Object.freeze([
   {
+    sheet: 'storyPrologue',
     idx: 0,
     speaker: '역장 코코',
     portrait: 'buddy_coco',
     badgeCol: '#10b981',
-    title: '제1장 · 별빛이 흐르던 하늘 항구',
+    title: '서장 1 · 별빛이 흐르던 하늘 항구',
     line1: '구름 위 하늘 항구에는 밤마다 은하수 철도를 달리는',
     line2: '별빛특급의 따뜻한 기적 소리가 울려 퍼졌어요.',
     sub: '수습 파일럿 우주와 코코가 가장 사랑하던 반짝이는 고향이었죠.',
   },
   {
+    sheet: 'storyPrologue',
     idx: 1,
     speaker: '별요정 피코',
     portrait: 'buddy_pico',
     badgeCol: '#0ea5e9',
-    title: '제2장 · 폭주한 유성과 꺼져버린 등불',
-    line1: '어느 날 어둠의 유성 폭풍이 쏟아지며 슬라임이 폭주하고,',
-    line2: '놀란 심해의 크라켄마저 하늘대교를 감싸 버렸어요!',
-    sub: '충격으로 8개 정거장의 별불이 꺼지고 별빛특급도 멈춰 섰답니다.',
+    title: '서장 2 · 유성 폭풍과 멈춰버린 8구역',
+    line1: '어느 날 어둠의 유성 폭풍이 쏟아지며 여덟 정거장의 별불이 꺼지고,',
+    line2: '항구를 지키던 다정한 수호자들마저 겁에 질려 고립되고 말았어요!',
+    sub: '아기 태양 솔라부터 크라켄, UFO 함장님까지 모두 도움을 기다리고 있어요.',
   },
   {
+    sheet: 'storyPrologue',
     idx: 2,
     speaker: '특공대 우주',
     portrait: 'hero',
     badgeCol: '#f43f5e',
-    title: '제3장 · 손바닥 위의 마지막 별씨앗',
+    title: '서장 3 · 손바닥 위의 마지막 별씨앗',
     line1: '어둠 속에 주저앉은 피코의 희미한 별빛을 두 손으로 감싸며,',
     line2: '우주는 떨리는 목소리로 따뜻하게 약속했어요.',
-    sub: '“울지 마, 피코. 작은 불씨라도 우리가 모으면 다시 아침이 올 거야!”',
+    sub: '“울지 마, 피코. 여덟 구역의 이웃들을 우리가 하나씩 꼭 도와주자!”',
   },
   {
+    sheet: 'storyPrologue',
     idx: 3,
     speaker: '특공대 우주',
     portrait: 'pilot_jump',
     badgeCol: '#f59e0b',
-    title: '제4장 · 출동! 은하계 재건 수호대',
-    line1: '멈춰버린 하늘 항구와 8개 우주 정거장에 다시 빛을 켜기 위해!',
-    line2: '우주와 피코, 코코의 설레는 재건 모험이 시작됩니다!',
-    sub: '원하는 구역부터 자유롭게 출동해 은하의 별불을 하나씩 밝혀 주세요!',
+    title: '서장 4 · 출동! 은하계 재건 수호대',
+    line1: '사연 있는 여덟 구역의 이웃들에게 다시 따뜻한 아침을 선물하기 위해!',
+    line2: '우주와 피코, 코코의 8편의 옴니버스 재건 동화가 시작됩니다!',
+    sub: '상단 탭에서 1화~8화 이야기를 골라 보거나 원하는 구역으로 출동하세요!',
   },
 ]);
 
 export const EPILOGUE_PANELS = Object.freeze([
   {
+    sheet: 'storyEpilogue',
     idx: 0,
     speaker: '특공대 우주',
     portrait: 'hero',
     badgeCol: '#0284c7',
     title: '종장 1 · 여덟 번째 별불이 켜지던 순간',
-    line1: '마지막 스타 코어가 중앙 시계탑에 맞물리자,',
+    line1: '시계탑 요정 기어와 함께 마지막 스타 코어를 중앙 원자로에 맞추자,',
     line2: '시린 어둠을 녹이는 황금빛 오로라가 온 항구로 퍼져 나갔어요.',
     sub: '멈춰 있던 하늘 항구의 시계바늘이 다시 힘차게 뛰기 시작했답니다.',
   },
   {
+    sheet: 'storyEpilogue',
     idx: 1,
     speaker: '역장 코코',
     portrait: 'buddy_coco',
     badgeCol: '#10b981',
     title: '종장 2 · 다시 미소 짓는 은하의 이웃들',
-    line1: '유성에 겁먹었던 대왕 크라켄도 잔잔한 바다에서 눈인사를 건네고,',
-    line2: '수리된 UFO의 외계 함장님과 아기 슬라임도 손을 흔들었어요.',
-    sub: '모두가 나쁜 마음이 아니라, 따뜻한 별빛을 기다리고 있었던 거예요.',
+    line1: '겁먹었던 크라켄도, 고장 났던 제논 함장님도, 꽃밭 골렘과 슬라임도,',
+    line2: '모두 원래의 다정한 미소를 되찾고 손을 흔들어 인사했어요.',
+    sub: '누구 하나 나쁜 악당이 아니라, 따뜻한 손길을 기다리던 이웃이었던 거예요.',
   },
   {
+    sheet: 'storyEpilogue',
     idx: 2,
     speaker: '별요정 피코',
     portrait: 'buddy_pico',
     badgeCol: '#8b5cf6',
-    title: '종장 3 · 밤하늘을 수놓은 수천 개의 등불',
+    title: '종장 3 · 밤하늘을 수놓은 여덟 개의 등불',
     line1: '뿌우우—! 힘찬 기적과 함께 별빛특급이 은하수 철길로 날아오르자,',
-    line2: '복구된 8개 정거장이 반딧불이처럼 일제히 반짝이며 화답했어요.',
-    sub: '작은 손으로 켠 불빛 하나하나가 모여 은하 전체의 새벽이 되었습니다.',
+    line2: '솔라·프리즘·루나·블루가 밝힌 여덟 정거장이 반딧불이처럼 화답했어요.',
+    sub: '우주가 맺은 여덟 번의 우정이 모여 은하 전체의 새벽이 되었습니다.',
   },
   {
+    sheet: 'storyEpilogue',
     idx: 3,
     speaker: '태양 기사 우주',
     portrait: 'pilot_gold',
     badgeCol: '#f59e0b',
     title: '종장 4 · 언제나 네 곁에서 반짝일게',
     line1: '별똥별이 내리는 새벽 열차 위에서 우주는 친구들을 꼭 안았어요.',
-    line2: '“함께해 줘서 고마워! 네가 밝혀 준 이 은하는 영원히 따뜻할 거야!”',
-    sub: '★ 은하계 재건 수호대 대단원 클리어 · 모든 정거장에 평화가 찾아왔습니다 ★',
+    line2: '“함께해 줘서 고마워! 네가 이어 준 이 은하는 영원히 따뜻할 거야!”',
+    sub: '★ 은하계 재건 수호대 전 구역 대단원 완결 · 모든 이웃에게 평화가 찾아왔습니다 ★',
   },
+]);
+
+export const SECTOR_EPISODES = Object.freeze({
+  merge: [
+    {
+      sheet: 'storyEp12', idx: 0, focus: [0, 0, 1.0],
+      speaker: '역장 코코', portrait: 'buddy_coco', badgeCol: '#ec4899',
+      title: '제1화 1막 · 차갑게 식은 중력로',
+      line1: '1구역 인공태양 중력로에 도착한 우주와 코코는 깜짝 놀랐어요.',
+      line2: '정거장을 데워 주던 아기 태양령 ‘솔라’가 찬 운석 틈에 웅크리고 있었거든요.',
+      sub: '제1구역 주인공 · 추위를 타는 아기 태양령 ‘솔라’와의 만남',
+    },
+    {
+      sheet: 'storyEp12', idx: 0, focus: [-28, 12, 1.12],
+      speaker: '아기 태양 솔라', portrait: 'planet_6', badgeCol: '#f59e0b',
+      title: '제1화 2막 · 훌쩍이는 작은 불씨',
+      line1: '“콜록콜록… 유성 폭풍의 찬바람에 내 행성 친구들이 다 흩어졌어…”',
+      line2: '“혼자 남으니까 불꽃이 자꾸 작아져서 모두를 따뜻하게 해 줄 수가 없어.”',
+      sub: '부서진 아기 별조각들이 차갑게 식어 중력로 바닥을 떠돌고 있었어요.',
+    },
+    {
+      sheet: 'storyEp12', idx: 1, focus: [18, 10, 1.1],
+      speaker: '특공대 우주', portrait: 'hero', badgeCol: '#f43f5e',
+      title: '제1화 3막 · 별조각 합체 온기 충전!',
+      line1: '우주는 장갑 낀 두 손으로 작은 별사탕과 초승달 조각들을 모았어요.',
+      line2: '같은 별끼리 팡팡 합쳐지자 푸른 지구와 고리토성의 포근한 중력이 깨어났죠!',
+      sub: '행성들이 커질수록 중력로 전체에 황금빛 온기가 차오르기 시작했어요.',
+    },
+    {
+      sheet: 'storyEp12', idx: 1, focus: [0, 0, 1.0],
+      speaker: '아기 태양 솔라', portrait: 'planet_6', badgeCol: '#f59e0b',
+      title: '제1화 4막 · 활짝 피어난 황금 태양',
+      line1: '“와아, 간지럽고 따뜻해! 내 주변에 다시 행성 친구들이 모여들었어!”',
+      line2: '환하게 웃음을 되찾은 솔라 덕분에 1구역 중력로에 봄날 같은 빛이 돌아왔답니다.',
+      sub: '★ 제1구역 목표: 행성 합체 4회 또는 150점 달성 시 솔라의 태양로 완전 복구!',
+    },
+  ],
+  breaker: [
+    {
+      sheet: 'storyEp12', idx: 2, focus: [0, 0, 1.0],
+      speaker: '별요정 피코', portrait: 'buddy_pico', badgeCol: '#0ea5e9',
+      title: '제2화 1막 · 꽁꽁 얼어붙은 철길 터널',
+      line1: '2구역 운석 방벽에 가 보니, 은하수 철길이 보랏빛 얼음 결정에 막혀 있었어요.',
+      line2: '투명한 수정 벽 너머에서 누군가 작은 손으로 유리를 콩콩 두드리고 있었죠!',
+      sub: '제2구역 주인공 · 얼음벽 너머에 갇힌 꼬마 수정 요정 ‘프리즘’',
+    },
+    {
+      sheet: 'storyEp12', idx: 2, focus: [-36, 4, 1.13],
+      speaker: '수정 요정 프리즘', portrait: 'xp_gem', badgeCol: '#3b82f6',
+      title: '제2화 2막 · 무지개 터널지기의 눈물',
+      line1: '“흑흑… 저는 철길 터널의 프리즘 등불을 닦던 요정 프리즘이에요.”',
+      line2: '“갑자기 떨어진 운석 냉기에 입구가 얼어붙어 밖으로 나갈 수가 없어요!”',
+      sub: '단단한 운석 결정 벽은 일반 장비로는 꿈쩍도 하지 않았어요.',
+    },
+    {
+      sheet: 'storyEp12', idx: 3, focus: [12, 8, 1.1],
+      speaker: '특공대 우주', portrait: 'pilot_jump', badgeCol: '#f43f5e',
+      title: '제2화 3막 · ×3 멀티 스타볼 대반격!',
+      line1: '“조금만 비켜 서 있어, 프리즘! 별빛 반사 패들로 길을 열어 줄게!”',
+      line2: '우주가 튕겨 낸 스타 오브가 셋으로 불어나며 얼음 결정들을 연쇄 파쇄했어요!',
+      sub: '폭탄 결정이 터질 때마다 차가운 방벽이 영롱한 무지갯빛 가루로 변했답니다.',
+    },
+    {
+      sheet: 'storyEp12', idx: 3, focus: [0, 0, 1.0],
+      speaker: '수정 요정 프리즘', portrait: 'xp_gem', badgeCol: '#0284c7',
+      title: '제2화 4막 · 무지개 철길 개통 완료!',
+      line1: '쨍그랑—! 마지막 얼음벽이 무지개 별빛으로 흩어지며 터널이 활짝 열렸어요!',
+      line2: '품으로 뛰어든 프리즘은 고마움의 표시로 철길 전체에 오색 등불을 켜 주었답니다.',
+      sub: '★ 제2구역 목표: 2웨이브 진입 또는 150점 달성 시 무지개 터널 완전 복구!',
+    },
+  ],
+  shooter: [
+    {
+      sheet: 'storyEp34', idx: 0, focus: [0, 0, 1.0],
+      speaker: '특공대 우주', portrait: 'jet', badgeCol: '#8b5cf6',
+      title: '제3화 1막 · 성운 항로의 수상한 비행접시',
+      line1: '제트기를 몰고 3구역 보랏빛 성운 항로에 진입한 우주와 피코!',
+      line2: '전방에서 검은 연기를 내뿜는 붉은 UFO 모선이 지그재그로 돌진해 왔어요.',
+      sub: '제3구역 주인공 · 왕관 쓴 덜렁이 외계 여행자 ‘제논 함장’',
+    },
+    {
+      sheet: 'storyEp34', idx: 0, focus: [-24, -22, 1.13],
+      speaker: '외계 함장 제논', portrait: 'ufo_boss', badgeCol: '#ef4444',
+      title: '제3화 2막 · 침략자가 아니라 조난자?!',
+      line1: '“치지직— 살려 달라! 하늘 항구 구경 오다가 유성에 왼쪽 날개를 맞았다!”',
+      line2: '“조종간이 꽉 끼어서 자동 방어포까지 마구 발사된다! 다 비켜라아!!”',
+      sub: '무서운 적군인 줄 알았던 모선 함장님은 사실 겁에 질린 여행자였어요!',
+    },
+    {
+      sheet: 'storyEp34', idx: 1, focus: [-18, 12, 1.1],
+      speaker: '별요정 피코', portrait: 'buddy_pico', badgeCol: '#0ea5e9',
+      title: '제3화 3막 · 과열 코어 정밀 진압 작전',
+      line1: '“우주야, 본체는 다치지 않게 과열된 폭주 장갑만 정밀 사격해서 식혀 주자!”',
+      line2: '우주는 날렵한 곡예비행으로 탄막을 가르며 모선의 폭주 엔진을 진정시켰어요!',
+      sub: '제트기 날개 위에서 우주가 건넨 만능 스패너로 찌그러진 날개까지 뚝딱 수리했죠.',
+    },
+    {
+      sheet: 'storyEp34', idx: 1, focus: [0, 0, 1.0],
+      speaker: '외계 함장 제논', portrait: 'ufo_boss', badgeCol: '#10b981',
+      title: '제3화 4막 · 든든한 성운 순찰대 친구',
+      line1: '“크하하! 고맙다 지구인 파일럿! 이 은혜는 제논 함장님이 잊지 않으마!”',
+      line2: '수리된 UFO로 성운 등불을 밝혀 준 제논 함장님은 최고의 우주 친구가 되었답니다.',
+      sub: '★ 제3구역 목표: 폭주 모선 진압 또는 150점 달성 시 성운 항로 완전 복구!',
+    },
+  ],
+  survivor: [
+    {
+      sheet: 'storyEp34', idx: 2, focus: [0, 0, 1.0],
+      speaker: '별요정 피코', portrait: 'buddy_pico', badgeCol: '#10b981',
+      title: '제4화 1막 · 소란스러워진 별꽃 생태 초원',
+      line1: '향기로운 꽃들이 피어나던 4구역 별꽃 초원이 온통 아수라장이 되어 있었어요.',
+      line2: '보랏빛 아기 슬라임들이 울상이 되어 사방으로 통통 튀어 도망치고 있었죠.',
+      sub: '제4구역 주인공 · 꽃을 사랑하는 상냥한 바위 정원사 ‘수호골렘 모스’',
+    },
+    {
+      sheet: 'storyEp34', idx: 2, focus: [-28, -12, 1.13],
+      speaker: '수호골렘 모스', portrait: 'golem', badgeCol: '#d97706',
+      title: '제4화 2막 · 이마에 박힌 어둠 운석 파편',
+      line1: '“우우웅… 아기 슬라임들아 도망쳐… 내 몸이 내 마음대로 멈추질 않아…!”',
+      line2: '초원을 돌보던 골렘 모스의 이마에 보랏빛 어둠 운석 조각이 박혀 있었던 거예요!',
+      sub: '꽃 한 송이 밟을까 봐 조심하던 착한 골렘이 운석 파편 때문에 괴로워하고 있었어요.',
+    },
+    {
+      sheet: 'storyEp34', idx: 3, focus: [20, 14, 1.1],
+      speaker: '태양 기사 우주', portrait: 'pilot_gold', badgeCol: '#f59e0b',
+      title: '제4화 3막 · 회전 차크람 정화의 빛!',
+      line1: '“내가 아픈 파편만 떼어 줄게, 모스! 별꽃 정원은 우리가 지킨다!”',
+      line2: '우주 주변을 맴도는 황금 별빛 차크람과 번개가 어둠의 기운만 깨끗이 씻어 냈어요!',
+      sub: '따뜻한 정화의 빛이 퍼지자 흥분했던 아기 슬라임들도 하나둘 걸음을 멈추었답니다.',
+    },
+    {
+      sheet: 'storyEp34', idx: 3, focus: [0, 0, 1.0],
+      speaker: '수호골렘 모스', portrait: 'golem', badgeCol: '#059669',
+      title: '제4화 4막 · 들꽃 화관과 평화로운 낮잠',
+      line1: '어둠 파편이 사라지자 모스는 커다란 손으로 아기 슬라임들을 포근히 안아 올렸어요.',
+      line2: '우주가 엮어 준 노란 들꽃 화관을 쓴 모스의 얼굴에 인자한 미소가 번졌답니다.',
+      sub: '★ 제4구역 목표: 레벨 3 달성 또는 200점 기록 시 별꽃 초원 완전 복구!',
+    },
+  ],
+  battle: [
+    {
+      sheet: 'storyEp56', idx: 0, focus: [0, 0, 1.0],
+      speaker: '역장 코코', portrait: 'buddy_coco', badgeCol: '#f97316',
+      title: '제5화 1막 · 하늘대교를 감싼 거대한 그림자',
+      line1: '파도가 거세게 치는 5구역 하늘대교 한가운데, 별빛특급 기관차가 멈춰 있었어요.',
+      line2: '그리고 그 위를 대왕 오징어 ‘크라켄’이 열 개의 다리로 꽁꽁 감싸고 있었죠!',
+      sub: '제5구역 주인공 · 사실은 천둥과 불덩이가 무서운 ‘겁쟁이 수호자 크라켄’',
+    },
+    {
+      sheet: 'storyEp56', idx: 0, focus: [-24, -18, 1.13],
+      speaker: '수호자 크라켄', portrait: 'kraken', badgeCol: '#e11d48',
+      title: '제5화 2막 · 눈물 글썽이는 바다의 파수꾼',
+      line1: '가까이 다가간 우주는 크라켄의 커다란 눈에 눈물이 맺힌 걸 발견했어요.',
+      line2: '“훌쩍… 하늘에서 불덩이가 떨어져서… 소중한 기차가 다칠까 봐 안고 있었단 말이야!”',
+      sub: '기차를 빼앗으려던 게 아니라, 겁을 먹은 채로도 기차를 지켜주려 했던 거예요!',
+    },
+    {
+      sheet: 'storyEp56', idx: 1, focus: [14, 14, 1.1],
+      speaker: '특공대 우주', portrait: 'hero', badgeCol: '#0284c7',
+      title: '제5화 3막 · 특공대 출동! 위험물 제거 작전',
+      line1: '“기차를 지켜 줘서 정말 고마워 크라켄! 이제 위험한 통들은 우리 부대가 치울게!”',
+      line2: '우주 특공대는 다리 위 폭탄 통을 부수고 다리에 엉킨 잠금쇠를 부드럽게 풀어 주었어요.',
+      sub: '동료 대원들이 합류할수록 든든한 보호막이 하늘대교를 안전하게 지켰답니다.',
+    },
+    {
+      sheet: 'storyEp56', idx: 1, focus: [0, 0, 1.0],
+      speaker: '수호자 크라켄', portrait: 'kraken', badgeCol: '#10b981',
+      title: '제5화 4막 · 햇살 바다 위의 기적 소리',
+      line1: '아침 햇살이 비추자 안심한 크라켄은 반달눈으로 활짝 웃으며,',
+      line2: '별빛특급 기관차를 철길 위로 조심조심 올려 주고 힘찬 물보라 인사를 건넸답니다!',
+      sub: '★ 제5구역 목표: 다리 배틀 라운드 클리어 시 별빛특급 기관차 구출 완료!',
+    },
+  ],
+  stairs: [
+    {
+      sheet: 'storyEp56', idx: 2, focus: [0, 0, 1.0],
+      speaker: '특공대 우주', portrait: 'pilot_jump', badgeCol: '#0ea5e9',
+      title: '제6화 1막 · 암흑에 잠긴 구름 등대 첨탑',
+      line1: '짙은 밤안개가 내려앉은 6구역 구름 등대 아래, 하얀 부엉이 한 마리가 서성였어요.',
+      line2: '항구의 밤길을 비추던 높은 등대 꼭대기의 등불이 완전히 꺼져 있었거든요.',
+      sub: '제6구역 주인공 · 날개를 삐끗한 책임감 강한 ‘등대지기 부엉이 루나’',
+    },
+    {
+      sheet: 'storyEp56', idx: 2, focus: [-36, 22, 1.13],
+      speaker: '등대지기 루나', portrait: 'buddy_pico', badgeCol: '#6366f1',
+      title: '제6화 2막 · 끊어진 승강기와 공중 징검다리',
+      line1: '“부엉… 유성 바람을 막다가 날개를 삐었는데 등대 승강기마저 멈춰 버렸어요.”',
+      line2: '“지금 구름 바다 너머에서 별배들이 등불을 찾지 못해 헤매고 있을 텐데…!”',
+      sub: '첨탑 꼭대기까지 가는 길은 공중에 둥실 떠 있는 아찔한 블록 계단뿐이었어요.',
+    },
+    {
+      sheet: 'storyEp56', idx: 3, focus: [18, 6, 1.1],
+      speaker: '특공대 우주', portrait: 'pilot_jump', badgeCol: '#f59e0b',
+      title: '제6화 3막 · 리듬을 타며 구름 끝까지 폴짝!',
+      line1: '“제 두 다리에 맡겨 주세요, 루나 님! 불씨 횃불은 제가 꼭대기까지 올릴게요!”',
+      line2: '우주가 방향을 바꾸며 한 계단씩 딛고 오를 때마다 구름 블록들이 황금빛으로 깨어났어요!',
+      sub: '위험한 정지 신호도 침착하게 멈춰 넘기며 구름 위 성층권까지 단숨에 도약했죠.',
+    },
+    {
+      sheet: 'storyEp56', idx: 3, focus: [0, 0, 1.0],
+      speaker: '등대지기 루나', portrait: 'buddy_pico', badgeCol: '#0284c7',
+      title: '제6화 4막 · 안개를 가르는 황금 등대불',
+      line1: '화르륵—! 정상에 오른 우주가 불씨를 옮기자 거대한 황금 등불이 밤하늘을 밝혔어요!',
+      line2: '안개가 걷힌 바다 위로 무사히 길을 찾은 별배들이 고마움의 돛을 흔들었답니다.',
+      sub: '★ 제6구역 목표: 25계단 등반 또는 50계단 퍼즐 해결 시 구름 등대 완전 점등!',
+    },
+  ],
+  runner: [
+    {
+      sheet: 'storyEp78', idx: 0, focus: [0, 0, 1.0],
+      speaker: '역장 코코', portrait: 'buddy_coco', badgeCol: '#22c55e',
+      title: '제7화 1막 · 외곽 선로의 외로운 기적 소리',
+      line1: '“큰일이야 우주야! 유성 충격파에 연결고리가 풀린 파란 꼬마 객차 ‘블루’가—”',
+      line2: '“은하수 외곽 선로를 따라 어두운 우주 끝으로 혼자 미끄러져 가고 있어!”',
+      sub: '제7구역 주인공 · 어둠을 무서워하는 막내 열차 칸 ‘꼬마 객차 블루’',
+    },
+    {
+      sheet: 'storyEp78', idx: 0, focus: [-28, -18, 1.13],
+      speaker: '꼬마 객차 블루', portrait: 'train', badgeCol: '#0284c7',
+      title: '제7화 2막 · 멈추지 않는 내리막 철길',
+      line1: '“뿌우우… 코코 역장님, 기관차 형아! 앞이 너무 깜깜하고 무서워요!”',
+      line2: '혼자 남겨진 꼬마 객차 블루는 브레이크도 듣지 않아 점점 더 빠르게 멀어졌어요.',
+      sub: '선로 곳곳에는 고장 난 경비 메카들까지 길을 가로막고 있었죠.',
+    },
+    {
+      sheet: 'storyEp78', idx: 1, focus: [18, -12, 1.1],
+      speaker: '태양 기사 우주', portrait: 'pilot_gold', badgeCol: '#f59e0b',
+      title: '제7화 3막 · 3단 부스터 합체! 황금 날개 질주',
+      line1: '우주는 초록 블록을 박차고 점프하며 하늘에 뜬 세 개의 에너지 브릭을 모았어요!',
+      line2: '순간 눈부신 태양 기사의 날개가 펼쳐지며 빛의 속도로 블루의 옆을 따라잡았죠!',
+      sub: '“잡았다 블루! 겁내지 마, 내가 네 옆에서 끝까지 함께 달려 줄게!”',
+    },
+    {
+      sheet: 'storyEp78', idx: 1, focus: [0, 0, 1.0],
+      speaker: '역장 코코', portrait: 'buddy_coco', badgeCol: '#16a34a',
+      title: '제7화 4막 · 다시 이어진 별빛특급의 손길',
+      line1: '찰칵—! 든든한 도킹 소리와 함께 블루가 노을빛 간이역 플랫폼에 무사히 멈춰 섰어요.',
+      line2: '코코 역장님의 품에 돌아온 블루는 그제야 안도의 하얀 증기를 내뿜으며 웃었답니다!',
+      sub: '★ 제7구역 목표: 3단 에너지 완성(황금 질주 1회) 달성 시 꼬마 객차 도킹 완료!',
+    },
+  ],
+  plaza: [
+    {
+      sheet: 'storyEp78', idx: 2, focus: [0, 0, 1.0],
+      speaker: '시계탑 요정 기어', portrait: 'star_coin', badgeCol: '#a855f7',
+      title: '제8화 1막 · 하얀 서리가 내린 심장 광장',
+      line1: '드디어 마지막 8구역, 하늘 항구의 중심인 시계탑 심장 광장에 도착했어요.',
+      line2: '얼어붙은 분수대 앞에서 작은 황금 태엽 요정 ‘기어’가 애타게 손짓하고 있었죠.',
+      sub: '제8구역 주인공 · 하늘 항구 시계탑을 지키는 ‘황금 태엽 요정 기어’',
+    },
+    {
+      sheet: 'storyEp78', idx: 2, focus: [-30, 20, 1.13],
+      speaker: '시계탑 요정 기어', portrait: 'star_coin', badgeCol: '#eab308',
+      title: '제8화 2막 · 흩어진 스타 코어와 과열 증기',
+      line1: '“째깍째깍… 시계탑 원자로에서 빠져나온 스타 코어들이 광장에 흩어졌어요!”',
+      line2: '“고장 난 계기판과 과열 증기 통을 피해서 정확한 부품만 모아 와야 해요!”',
+      sub: '시계탑 바늘이 멈추면서 온 항구의 가로등도 차갑게 얼어붙어 가고 있었어요.',
+    },
+    {
+      sheet: 'storyEp78', idx: 3, focus: [0, 16, 1.1],
+      speaker: '특공대 우주', portrait: 'hero', badgeCol: '#0284c7',
+      title: '제8화 3막 · 가방 가득 모은 희망의 별빛!',
+      line1: '우주와 피코는 광장을 누비며 푸른 에너지 셀과 시동 키를 하나씩 정확히 주워 담았어요.',
+      line2: '가방이 별빛으로 가득 차오르자 중앙 원자로 도크가 따뜻한 공명을 시작했죠!',
+      sub: '코코와 기어 요정도 두 손을 모으고 원자로 재점화의 순간을 기다렸답니다.',
+    },
+    {
+      sheet: 'storyEp78', idx: 3, focus: [0, 0, 1.0],
+      speaker: '역장 코코', portrait: 'buddy_coco', badgeCol: '#f43f5e',
+      title: '제8화 4막 · 다시 뛰기 시작한 하늘 항구의 심장',
+      line1: '우주가 마지막 황금 스타 코어를 받침대에 올리자 분홍빛 오로라가 하늘로 솟구쳤어요!',
+      line2: '땡— 땡—! 시계탑 종소리와 함께 하늘 항구의 모든 가로등이 일제히 불을 밝혔답니다!',
+      sub: '★ 제8구역 목표: 광장 도킹 심부름 완수 시 하늘 항구 심장 코어 완전 재점화!',
+    },
+  ],
+});
+
+export const CHAPTER_TABS = Object.freeze([
+  { id: 'prologue', short: '📖 서장', name: '오프닝 · 별빛의 약속', color: '#f59e0b' },
+  { id: 'merge', short: '1화 솔라', name: '1화 · 아기 태양 솔라', color: '#ec4899', mode: 'merge' },
+  { id: 'breaker', short: '2화 프리즘', name: '2화 · 수정 요정 프리즘', color: '#0284c7', mode: 'breaker' },
+  { id: 'shooter', short: '3화 제논', name: '3화 · UFO 함장 제논', color: '#8b5cf6', mode: 'shooter' },
+  { id: 'survivor', short: '4화 모스', name: '4화 · 꽃밭 골렘 모스', color: '#10b981', mode: 'survivor' },
+  { id: 'battle', short: '5화 크라켄', name: '5화 · 겁쟁이 크라켄', color: '#f97316', mode: 'battle' },
+  { id: 'stairs', short: '6화 루나', name: '6화 · 등대지기 루나', color: '#0ea5e9', mode: 'stairs' },
+  { id: 'runner', short: '7화 블루', name: '7화 · 꼬마 객차 블루', color: '#22c55e', mode: 'runner' },
+  { id: 'plaza', short: '8화 기어', name: '8화 · 시계탑 요정 기어', color: '#a855f7', mode: 'plaza' },
+  { id: 'epilogue', short: '✨ 종장', name: '엔딩 · 은하수의 새벽', color: '#f43f5e' },
 ]);
 
 export const SECTOR_STORY = Object.freeze({
   merge: {
-    zone: '제1구역 · 인공태양 중력로',
-    intro: ['buddy_coco', '역장 코코', '#10b981', '부서진 아기 별조각들을 합쳐 꺼져가는 인공 태양에 온기를 불어넣어 줘!'],
-    milestone: ['hero', '특공대 우주', '#f43f5e', '우와! 차가웠던 별조각들이 다시 따뜻한 행성으로 깨어나고 있어!'],
+    epLabel: '📖 1화 · 솔라',
+    zone: '1화 · 아기 태양 솔라',
+    beats: [
+      ['buddy_coco', '역장 코코', '#ec4899', '1화 · 제1막 만남 (1/4)', '중력로 한가운데 아기 태양 ‘솔라’가 찬바람에 웅크리고 있어!'],
+      ['planet_6', '아기 태양 솔라', '#f59e0b', '1화 · 제2막 사연 (2/4)', '콜록콜록… 행성 친구들이 흩어져서 내 불꽃이 자꾸 식어가요…'],
+      ['hero', '특공대 우주', '#f43f5e', '1화 · 제3막 활약 (3/4)', '걱정 마 솔라! 별조각들을 합쳐 따뜻한 행성 온기를 모아 줄게!'],
+      ['planet_6', '아기 태양 솔라', '#10b981', '1화 · 제4막 완결 ★ (4/4)', '와아 포근해! 고마워 우주야, 1구역 인공 태양로 다시 가동할게!'],
+    ],
   },
   breaker: {
-    zone: '제2구역 · 얼어붙은 운석 방벽',
-    intro: ['hero', '특공대 우주', '#0284c7', '정거장 항로를 막아버린 운석 결정 장벽이야! 스타 볼로 길을 열자!'],
-    milestone: ['buddy_pico', '별요정 피코', '#0ea5e9', '장벽 너머로 은하수 철길이 다시 보이기 시작했어! 그대로 밀어붙여!'],
+    epLabel: '📖 2화 · 프리즘',
+    zone: '2화 · 수정 요정 프리즘',
+    beats: [
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '2화 · 제1막 만남 (1/4)', '보랏빛 운석 얼음벽 너머에 꼬마 수정 요정 ‘프리즘’이 갇혀 있어!'],
+      ['xp_gem', '수정 요정 프리즘', '#3b82f6', '2화 · 제2막 사연 (2/4)', '흑흑… 차가운 운석 결정이 터널 입구를 막아 나갈 수가 없어요!'],
+      ['pilot_jump', '특공대 우주', '#f43f5e', '2화 · 제3막 활약 (3/4)', '별빛 패들 풀파워! 멀티 스타볼로 얼음벽을 무지개 가루로 깨뜨리자!'],
+      ['xp_gem', '수정 요정 프리즘', '#10b981', '2화 · 제4막 완결 ★ (4/4)', '야호 터널이 열렸어요! 은하수 철길을 무지갯빛으로 비춰 줄게요!'],
+    ],
   },
   shooter: {
-    zone: '제3구역 · 보랏빛 성운 항로',
-    intro: ['hero', '특공대 우주', '#8b5cf6', '운석 안개에 갇힌 성운 항로를 돌파해 통신 등불을 되살리자!'],
-    boss: ['ufo_boss', '폭주 모선 함장', '#ef4444', '크르르… 유성 폭풍에 조종간이 고장 났다! 다 비켜라, 충돌한다!!'],
-    clear: ['buddy_pico', '별요정 피코', '#10b981', '모선의 폭주 코어를 진정시켰어! 함장님이 고맙다고 무전을 보냈어!'],
+    epLabel: '📖 3화 · 제논',
+    zone: '3화 · UFO 함장 제논',
+    beats: [
+      ['jet', '특공대 우주', '#8b5cf6', '3화 · 제1막 만남 (1/4)', '성운 항로 진입! 전방에 연기 나는 붉은 UFO가 지그재그로 날아와!'],
+      ['ufo_boss', '외계 함장 제논', '#ef4444', '3화 · 제2막 위기 (2/4)', '치지직— 유성에 날개를 맞아 조종간이 먹통이다! 다 비켜라, 충돌한다!!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '3화 · 제3막 활약 (3/4)', '침략자가 아니라 조난당한 여행자야! 과열된 폭주 코어만 식혀 주자!'],
+      ['ufo_boss', '외계 함장 제논', '#10b981', '3화 · 제4막 완결 ★ (4/4)', '휴우 살았다 친구들! 답례로 성운 항로의 통신 등불은 내가 다 켜 두마!'],
+    ],
   },
   survivor: {
-    zone: '제4구역 · 별꽃 생태 초원',
-    intro: ['buddy_pico', '별요정 피코', '#10b981', '정거장 꽃밭이 놀란 슬라임 무리에 뒤덮였어! 초원을 정화해 줘!'],
-    boss: ['golem', '정원 수호골렘', '#d97706', '우우웅… 어둠의 운석 파편이… 내 수호 코어를… 폭주시킨다…!'],
-    awaken: ['pilot_gold', '태양 기사 우주', '#f59e0b', '별빛이 내 심장에 모이고 있어! 이 초원의 꽃들을 절대 지지 않게 할게!'],
+    epLabel: '📖 4화 · 모스',
+    zone: '4화 · 꽃밭 골렘 모스',
+    beats: [
+      ['buddy_pico', '별요정 피코', '#10b981', '4화 · 제1막 만남 (1/4)', '별꽃 초원이 소란스러워! 겁먹은 아기 슬라임들이 마구 뛰어다니고 있어!'],
+      ['golem', '수호골렘 모스', '#d97706', '4화 · 제2막 사연 (2/4)', '우우웅… 이마에 박힌 어둠 운석 때문에 몸이 멈추질 않아… 꽃들이 다쳐!'],
+      ['pilot_gold', '태양 기사 우주', '#f59e0b', '4화 · 제3막 각성 (3/4)', '모스는 상냥한 정원사야! 별빛 차크람으로 어둠 파편만 정화해 줄게!'],
+      ['golem', '수호골렘 모스', '#059669', '4화 · 제4막 완결 ★ (4/4)', '머리가 맑아졌어… 고마워! 아기 슬라임들과 별꽃 정원을 평화롭게 지킬게!'],
+    ],
   },
   battle: {
-    zone: '제5구역 · 하늘대교 해협',
-    intro: ['buddy_coco', '역장 코코', '#f97316', '유성 소리에 놀란 바다 수호자 크라켄이 다리를 막고 있어! 진정시키자!'],
-    boss: ['kraken', '심해 수호자 크라켄', '#e11d48', '크오오오…! 하늘에서 불덩이가 떨어진다… 내 바다에 가까이 오지 마라!'],
-    clear: ['hero', '특공대 우주', '#10b981', '괜찮아 크라켄, 이제 유성은 우리가 막을게! 별빛특급 기관차 확보 완료!'],
+    epLabel: '📖 5화 · 크라켄',
+    zone: '5화 · 겁쟁이 크라켄',
+    beats: [
+      ['buddy_coco', '역장 코코', '#f97316', '5화 · 제1막 만남 (1/4)', '하늘대교 한가운데 대왕 크라켄이 별빛특급 기관차를 꽉 감싸고 있어!'],
+      ['kraken', '수호자 크라켄', '#e11d48', '5화 · 제2막 사연 (2/4)', '훌쩍… 하늘에서 무서운 불덩이가 떨어져서… 기차를 숨겨 주려던 거란 말이야!'],
+      ['hero', '특공대 우주', '#0284c7', '5화 · 제3막 활약 (3/4)', '기차를 지켜 줘서 고마워 크라켄! 다리에 엉킨 잠금쇠만 안전히 풀어 줄게!'],
+      ['kraken', '수호자 크라켄', '#10b981', '5화 · 제4막 완결 ★ (4/4)', '불덩이를 막아 줘서 안심했어! 자, 기관차를 철길 위로 올려 줄게!'],
+    ],
   },
   stairs: {
-    zone: '제6구역 · 구름 등대 첨탑',
-    intro: ['hero', '특공대 우주', '#0ea5e9', '등대 불이 꺼져서 별배들이 길을 잃었대! 구름 끝 첨탑까지 뛰어오르자!'],
-    milestone: ['buddy_pico', '별요정 피코', '#f59e0b', '우리 발걸음이 닿을 때마다 하늘 계단에 따뜻한 별불이 켜지고 있어!'],
+    epLabel: '📖 6화 · 루나',
+    zone: '6화 · 등대지기 루나',
+    beats: [
+      ['pilot_jump', '특공대 우주', '#0ea5e9', '6화 · 제1막 만남 (1/4)', '구름 등대 불이 꺼져서 밤하늘 별배들이 짙은 안개 속에 길을 잃었대!'],
+      ['buddy_pico', '등대지기 루나', '#6366f1', '6화 · 제2막 사연 (2/4)', '부엉… 승강기가 멈추고 날개까지 삐어 꼭대기에 불씨를 올릴 수가 없어요!'],
+      ['pilot_jump', '특공대 우주', '#f59e0b', '6화 · 제3막 도약 (3/4)', '제가 대신 뛰어오를게요 루나 님! 발걸음마다 구름 계단에 불이 켜져요!'],
+      ['buddy_pico', '등대지기 루나', '#10b981', '6화 · 제4막 완결 ★ (4/4)', '황금 등불 점등 완료! 안개 너머 별배들이 무사히 뱃고동을 울려요!'],
+    ],
   },
   runner: {
-    zone: '제7구역 · 은하수 외곽 선로',
-    intro: ['buddy_coco', '역장 코코', '#22c55e', '충격파로 떨어져 나간 객차가 홀로 달리고 있어! 부스터로 따라잡자!'],
-    milestone: ['pilot_gold', '태양 기사 우주', '#f59e0b', '손을 뻗어, 별빛특급! 다시는 누구도 어둠 속에 홀로 두지 않아!'],
+    epLabel: '📖 7화 · 블루',
+    zone: '7화 · 꼬마 객차 블루',
+    beats: [
+      ['buddy_coco', '역장 코코', '#22c55e', '7화 · 제1막 만남 (1/4)', '연결고리가 풀린 파란 꼬마 객차 ‘블루’가 외곽 선로로 혼자 굴러가고 있어!'],
+      ['train', '꼬마 객차 블루', '#0284c7', '7화 · 제2막 위기 (2/4)', '뿌우우… 역장님 무서워요! 브레이크가 안 잡혀서 어두운 우주로 멀어져요!'],
+      ['pilot_run', '특공대 우주', '#f43f5e', '7화 · 제3막 추격 (3/4)', '조금만 기다려 블루! 3단 부스터 에너지를 모아 지금 바로 옆으로 날아갈게!'],
+      ['pilot_gold', '태양 기사 우주', '#f59e0b', '7화 · 제4막 완결 ★ (4/4)', '연결기 도킹 성공! 이제 혼자가 아니야 블루, 역장님께 함께 돌아가자!'],
+    ],
   },
   plaza: {
-    zone: '제8구역 · 하늘 항구 심장 광장',
-    intro: ['buddy_pico', '별요정 피코', '#a855f7', '하늘 항구 중앙 광장이야! 흩어진 스타 코어를 모아 엔진에 도킹해 줘!'],
-    clear: ['buddy_coco', '역장 코코', '#f59e0b', '두근두근… 들려?! 멈췄던 하늘 항구의 심장이 다시 뛰기 시작했어!!'],
+    epLabel: '📖 8화 · 기어',
+    zone: '8화 · 시계탑 요정 기어',
+    beats: [
+      ['star_coin', '시계탑 요정 기어', '#a855f7', '8화 · 제1막 만남 (1/4)', '째깍… 심장 광장 시계탑이 얼어붙었어! 흩어진 스타 코어와 셀을 모아 줘!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '8화 · 제2막 수거 (2/4)', '좋았어, 첫 코어 확보! 과열 증기 통에 닿지 않게 조심조심 모으자!'],
+      ['hero', '특공대 우주', '#0284c7', '8화 · 제3막 집결 (3/4)', '필요한 스타 코어를 가방 가득 다 모았어! 중앙 원자로 도크로 달려가자!'],
+      ['buddy_coco', '역장 코코', '#f43f5e', '8화 · 제4막 완결 ★ (4/4)', '두근두근… 들려?! 황금 오로라와 함께 하늘 항구의 심장이 다시 뛰기 시작했어!!'],
+    ],
   },
 });
 
@@ -142,7 +475,7 @@ export function restorationStatus(arcade, profile) {
     shooter: (arcade.shooter?.best ?? 0) >= 150 || (arcade.shooter?.state?.wave ?? 1) >= 2,
     survivor: (arcade.survivor?.best ?? 0) >= 200 || (arcade.survivor?.state?.level ?? 1) >= 3,
     battle: tp.loco,
-    stairs: tp.beacon || (arcade.stairs?.state?.best ?? 0) >= 25,
+    stairs: tp.beacon || (arcade.stairs?.state?.best ?? 0) >= 25 || (arcade.stairs?.state?.step ?? 0) >= 25,
     runner: tp.coach,
     plaza: tp.reactor,
   };
@@ -156,22 +489,26 @@ export class StoryDirector {
     this.arcade = arcade;
     this.profile = profile;
     this.time = 0;
-    this.chapter = 'prologue'; // 'prologue' | 'epilogue'
+    this.chapter = 'prologue';
     this.page = 0;
     this.pageMs = 0;
     this.bubble = null;
+    this.queue = [];
     this.flags = {};
     ensureSprites();
   }
 
   open(chapter = 'prologue') {
-    this.chapter = chapter === 'epilogue' ? 'epilogue' : 'prologue';
+    const valid = CHAPTER_TABS.some(t => t.id === chapter);
+    this.chapter = valid ? chapter : 'prologue';
     this.page = 0;
     this.pageMs = 0;
   }
 
   get panels() {
-    return this.chapter === 'epilogue' ? EPILOGUE_PANELS : PROLOGUE_PANELS;
+    if (this.chapter === 'prologue') return PROLOGUE_PANELS;
+    if (this.chapter === 'epilogue') return EPILOGUE_PANELS;
+    return SECTOR_EPISODES[this.chapter] ?? PROLOGUE_PANELS;
   }
 
   act(action) {
@@ -183,10 +520,21 @@ export class StoryDirector {
       this.open('epilogue');
       return { type: 'select' };
     }
+    if (action?.startsWith('story-ch-')) {
+      const ch = action.slice(9);
+      this.open(ch);
+      return { type: 'select' };
+    }
     if (action === 'story-prev') {
       if (this.page > 0) {
         this.page -= 1;
         this.pageMs = 0;
+        return { type: 'select' };
+      }
+      const idx = CHAPTER_TABS.findIndex(t => t.id === this.chapter);
+      if (idx > 0) {
+        this.open(CHAPTER_TABS[idx - 1].id);
+        this.page = this.panels.length - 1;
         return { type: 'select' };
       }
       return null;
@@ -197,8 +545,8 @@ export class StoryDirector {
         this.pageMs = 0;
         return { type: 'select' };
       }
-      if (this.chapter === 'prologue') {
-        return { type: 'close-story' };
+      if (SECTOR_EPISODES[this.chapter]) {
+        return { type: 'launch-mode', mode: this.chapter };
       }
       return { type: 'close-story' };
     }
@@ -206,18 +554,37 @@ export class StoryDirector {
   }
 
   onEnterMode(mode) {
-    this.flags = {};
+    this.flags = { b0: true };
+    this.queue.length = 0;
     const info = SECTOR_STORY[mode];
-    if (!info?.intro) {
+    if (!info?.beats?.[0]) {
       this.bubble = null;
       return;
     }
-    const [portrait, speaker, color, text] = info.intro;
-    this.say(portrait, speaker, color, info.zone, text, 3700);
+    const [portrait, speaker, color, stageTag, text] = info.beats[0];
+    this.say(portrait, speaker, color, stageTag, text, 3400, true);
   }
 
-  say(portrait, speaker, color, zone, text, duration = 3400) {
-    this.bubble = { portrait, speaker, color, zone, text, life: duration, duration };
+  say(portrait, speaker, color, zone, text, duration = 3400, immediate = false) {
+    const item = { portrait, speaker, color, zone, text, life: duration, duration };
+    if (immediate || !this.bubble || this.bubble.life <= 0) {
+      this.bubble = item;
+    } else if (this.queue.length < 4) {
+      this.queue.push(item);
+    }
+  }
+
+  triggerBeat(mode, index, urgent = false) {
+    const key = 'b' + index;
+    if (this.flags[key]) return;
+    const beat = SECTOR_STORY[mode]?.beats?.[index];
+    if (!beat) return;
+    this.flags[key] = true;
+    const [portrait, speaker, color, stageTag, text] = beat;
+    // Urgent boss/climax/clear cut-ins smoothly fast-forward an older intro bubble after 1.1s
+    const fastSwap = urgent && this.bubble && (this.bubble.duration - this.bubble.life > 1100);
+    if (fastSwap) this.queue.length = 0;
+    this.say(portrait, speaker, color, stageTag, text, index === 3 ? 4000 : 3500, fastSwap);
   }
 
   update(ms) {
@@ -225,68 +592,72 @@ export class StoryDirector {
     this.pageMs += ms;
     if (this.bubble && this.bubble.life > 0) {
       this.bubble.life = Math.max(0, this.bubble.life - ms);
+      if (this.bubble.life <= 0 && this.queue.length > 0) {
+        this.bubble = this.queue.shift();
+      }
+    } else if (this.queue.length > 0) {
+      this.bubble = this.queue.shift();
     }
-    const m = this.arcade.mode;
-    const info = SECTOR_STORY[m];
-    if (!info) return;
 
-    // Contextual Live Boss & Awakening Story Cut-ins!
-    if (m === 'merge' && !this.flags.milestone && this.arcade.merge.orbs.some(o => o.tier >= 4)) {
-      this.flags.milestone = true;
-      const [p, sp, col, txt] = info.milestone;
-      this.say(p, sp, col, info.zone, txt, 3400);
-    } else if (m === 'breaker' && !this.flags.milestone && (this.arcade.breaker.balls.length >= 3 || this.arcade.breaker.state.wave >= 2)) {
-      this.flags.milestone = true;
-      const [p, sp, col, txt] = info.milestone;
-      this.say(p, sp, col, info.zone, txt, 3400);
+    const m = this.arcade.mode;
+    if (!SECTOR_STORY[m]) return;
+
+    // 4-Stage (기·승·전·결) Live Omnibus Narrative Progression per Sector!
+    if (m === 'merge') {
+      const g = this.arcade.merge;
+      const s = g.state;
+      const maxOrb = g.orbs.reduce((mx, o) => Math.max(mx, o.tier), s.maxTier ?? 0);
+      if (s.merges >= 1 || s.score >= 30 || g.orbs.length >= 4) this.triggerBeat('merge', 1);
+      if (maxOrb >= 3 || s.merges >= 3 || s.score >= 90) this.triggerBeat('merge', 2, true);
+      if (maxOrb >= 4 || s.merges >= 4 || s.score >= 150) this.triggerBeat('merge', 3, true);
+    } else if (m === 'breaker') {
+      const g = this.arcade.breaker;
+      const s = g.state;
+      const broken = g.bricks.filter(b => b.hp <= 0).length;
+      if (broken >= 3 || s.score >= 60) this.triggerBeat('breaker', 1);
+      if (g.balls.length >= 2 || s.wideMs > 0 || s.fireMs > 0 || broken >= 9 || s.score >= 120) this.triggerBeat('breaker', 2, true);
+      if (s.wave >= 2 || s.score >= 150) this.triggerBeat('breaker', 3, true);
     } else if (m === 'shooter') {
-      const hasBoss = this.arcade.shooter.enemies.some(e => e.kind === 'boss');
-      if (hasBoss && !this.flags.boss) {
-        this.flags.boss = true;
-        const [p, sp, col, txt] = info.boss;
-        this.say(p, sp, col, '⚠ 폭주 모선 조우!', txt, 3800);
-      } else if (this.flags.boss && !hasBoss && !this.flags.clear && this.arcade.shooter.state.wave >= 2) {
-        this.flags.clear = true;
-        const [p, sp, col, txt] = info.clear;
-        this.say(p, sp, col, '★ 성운 항로 복구!', txt, 3800);
-      }
+      const g = this.arcade.shooter;
+      const s = g.state;
+      const hasBoss = g.enemies.some(e => e.kind === 'boss');
+      if (hasBoss || s.score >= 60 || s.elapsedMs >= 4200) this.triggerBeat('shooter', 1, hasBoss);
+      if ((hasBoss && s.elapsedMs >= 2600) || s.power >= 2 && s.score >= 110) this.triggerBeat('shooter', 2);
+      if (s.wave >= 2 || (this.flags.b1 && !hasBoss && s.score >= 150)) this.triggerBeat('shooter', 3, true);
     } else if (m === 'survivor') {
-      const hasElite = this.arcade.survivor.mobs.some(e => e.elite);
-      if (hasElite && !this.flags.boss) {
-        this.flags.boss = true;
-        const [p, sp, col, txt] = info.boss;
-        this.say(p, sp, col, '⚠ 수호골렘 폭주!', txt, 3600);
-      } else if (!this.flags.awaken && this.arcade.survivor.state.level >= 5) {
-        this.flags.awaken = true;
-        const [p, sp, col, txt] = info.awaken;
-        this.say(p, sp, col, '★ 태양 기사 각성!', txt, 3800);
-      }
+      const g = this.arcade.survivor;
+      const s = g.state;
+      const hasElite = g.mobs.some(e => e.elite);
+      if (hasElite || s.kills >= 5 || s.level >= 2) this.triggerBeat('survivor', 1, hasElite);
+      if (s.level >= 3 || (hasElite && s.kills >= 10)) this.triggerBeat('survivor', 2, true);
+      if (s.level >= 4 || s.score >= 200) this.triggerBeat('survivor', 3, true);
     } else if (m === 'battle') {
-      if (this.arcade.battle.state.boss && !this.flags.boss) {
-        this.flags.boss = true;
-        const [p, sp, col, txt] = info.boss;
-        this.say(p, sp, col, '⚠ 심해 수호자 출현!', txt, 3800);
-      } else if (this.arcade.battle.state.phase === 'result' && !this.flags.clear) {
-        this.flags.clear = true;
-        const [p, sp, col, txt] = info.clear;
-        this.say(p, sp, col, '★ 하늘대교 복구!', txt, 3800);
-      }
-    } else if (m === 'stairs' && !this.flags.milestone && this.arcade.stairs.state.step >= 15) {
-      this.flags.milestone = true;
-      const [p, sp, col, txt] = info.milestone;
-      this.say(p, sp, col, info.zone, txt, 3500);
-    } else if (m === 'runner' && !this.flags.milestone && this.arcade.runner.state.goldMs > 0) {
-      this.flags.milestone = true;
-      const [p, sp, col, txt] = info.milestone;
-      this.say(p, sp, col, '★ 별빛 도킹 질주!', txt, 3600);
-    } else if (m === 'plaza' && !this.flags.clear && this.arcade.plaza.state.phase === 'success') {
-      this.flags.clear = true;
-      const [p, sp, col, txt] = info.clear;
-      this.say(p, sp, col, '★ 심장 코어 재가동!', txt, 4000);
+      const g = this.arcade.battle;
+      const s = g.state;
+      const hasBoss = Boolean(s.boss) || (g.entities?.some?.(e => e.kind === 'boss' || e.kind === 'lock') ?? false);
+      if (s.squad >= 4 || s.elapsedMs >= 4000 || hasBoss) this.triggerBeat('battle', 1, hasBoss);
+      if (hasBoss || s.squad >= 8) this.triggerBeat('battle', 2, hasBoss);
+      if (s.phase === 'result' || s.phase === 'complete') this.triggerBeat('battle', 3, true);
+    } else if (m === 'stairs') {
+      const s = this.arcade.stairs.state;
+      if (s.step >= 7) this.triggerBeat('stairs', 1);
+      if (s.step >= 15 || s.mode === 'auto_climb') this.triggerBeat('stairs', 2, true);
+      if (s.step >= 25 || s.puzzle?.solved) this.triggerBeat('stairs', 3, true);
+    } else if (m === 'runner') {
+      const s = this.arcade.runner.state;
+      if (s.slot >= 1 || s.distance >= 750) this.triggerBeat('runner', 1);
+      if (s.slot >= 2 || s.distance >= 1550) this.triggerBeat('runner', 2, true);
+      if (s.goldMs > 0 || s.completed >= 1) this.triggerBeat('runner', 3, true);
+    } else if (m === 'plaza') {
+      const g = this.arcade.plaza;
+      const s = g.state;
+      if ((s.collectedA + s.collectedB) >= 1) this.triggerBeat('plaza', 1);
+      if (g.ready && s.phase === 'active') this.triggerBeat('plaza', 2, true);
+      if (s.phase === 'success') this.triggerBeat('plaza', 3, true);
     }
   }
 
-  // Render Live Non-Blocking Character/Boss Speech Bubble during Gameplay!
+  // Render Live Non-Blocking Character/Guardian 4-Stage Speech Bubble during Gameplay!
   renderBubble() {
     const b = this.bubble;
     if (!b || b.life <= 0 || !SECTOR_STORY[this.arcade.mode]) return;
@@ -303,110 +674,120 @@ export class StoryDirector {
     const byBase = (this.arcade.mode === 'plaza' && this.arcade.plaza?.state?.phase === 'briefing')
       ? 246
       : (this.arcade.mode === 'survivor' ? 130 : 102);
-    const bx = 28, by = byBase, bw = 664, bh = 84;
+    const bx = 28, by = byBase, bw = 664, bh = 86;
     a.rect(bx + 3, by + 5, bw, bh, '#14102666', 22);
-    a.rect(bx, by, bw, bh, '#fffdf9f2', 22, '#141026', 3.2);
-    a.rect(bx + 6, by + 6, 72, 72, b.color + '26', 17);
-    drawSpriteFit(c, b.portrait, bx + 42, by + 42, 70);
+    a.rect(bx, by, bw, bh, '#fffdf9f4', 22, '#141026', 3.2);
+    a.rect(bx + 6, by + 7, 72, 72, b.color + '26', 17);
+    drawSpriteFit(c, b.portrait, bx + 42, by + 43, 68);
 
-    // Speaker Badge & Zone Tag
-    a.rect(bx + 88, by + 10, 134, 24, b.color, 12, '#141026', 2.2);
-    a.label(b.speaker, bx + 155, by + 22, 13, '#ffffff', '#141026');
-    a.text(b.zone, bx + 234, by + 22, 13, '#64748b', 'left', 850);
+    // Speaker Badge & 4-Act Stage Progress Pill
+    a.rect(bx + 88, by + 10, 148, 25, b.color, 12.5, '#141026', 2.2);
+    a.label(b.speaker, bx + 162, by + 22.5, 13, '#ffffff', '#141026');
+    a.text(b.zone, bx + 246, by + 22.5, 13, '#64748b', 'left', 850);
 
-    // Crisp Story Dialogue Line
-    a.counter(b.text, bx + 90, by + 57, 554, 16.5, '#141026', 'left');
+    // Crisp Omnibus Dialogue Line
+    a.counter(b.text, bx + 90, by + 59, 554, 16.5, '#141026', 'left');
     c.restore();
   }
 
-  // Render Full-Screen 2D Hand-Illustrated Storybook Cutscene Theater!
+  // Render Full-Screen 10-Chapter 2D Hand-Illustrated Omnibus Cutscene Theater!
   renderTheater() {
     const a = this.art, c = a.c;
     const status = restorationStatus(this.arcade, this.profile);
     const panel = this.panels[this.page] ?? this.panels[0];
 
-    // Atmospheric Storybook Night-to-Dawn Backdrop
+    // Atmospheric Storybook Backdrop
     c.fillStyle = a.gradient(0, 0, 0, 1280, this.chapter === 'epilogue'
       ? ['#1e1b4b', '#312e81', '#701a75']
       : ['#0f172a', '#1e1b4b', '#312e81']);
     c.fillRect(0, 0, 720, 1280);
     for (let i = 0; i < 24; i++) {
       const sx = (i * 179 + 31) % 720, sy = (i * 137 + 47) % 1280;
-      c.globalAlpha = 0.25 + Math.sin(this.time / 500 + i) * 0.18;
+      c.globalAlpha = 0.24 + Math.sin(this.time / 500 + i) * 0.16;
       a.star(sx, sy, 3 + (i % 3), '#fde047');
     }
     c.globalAlpha = 1;
 
-    // Top Header & Chapter Switch Tabs
+    // Top Header
     a.home(true);
-    a.label('은하계 재건 수호대 극장', 292, 52, 26, '#fde047', '#141026');
-    a.rect(492, 30, 198, 44, '#141026cc', 22, '#fbbf24', 2.8);
-    a.label(`★ 은하 재건 ${status.count}/8`, 591, 52, 16, '#ffffff', '#141026');
+    a.label('은하계 재건 동화 극장', 292, 50, 25.5, '#fde047', '#141026');
+    a.rect(492, 28, 198, 44, '#141026cc', 22, '#fbbf24', 2.8);
+    a.label(`★ 은하 재건 ${status.count}/8`, 591, 50, 16, '#ffffff', '#141026');
 
-    // Prologue / Epilogue Chapter Tabs (y: 102..154)
-    const isPro = this.chapter === 'prologue';
-    a.rect(36, 102, 316, 52, isPro ? '#fbbf24' : '#1e293b', 20, '#141026', 3.2);
-    a.label('📖 오프닝 · 별빛의 약속', 194, 128, 17.5, '#ffffff', '#141026');
+    // 2-Row × 5-Column Omnibus Episode Selector (10 Chapters: 서장 + 1화~8화 + 종장)
+    CHAPTER_TABS.forEach((tab, i) => {
+      const col = i % 5, row = Math.floor(i / 5);
+      const tx = 28 + col * 134.5, ty = 88 + row * 48, tw = 126, th = 42;
+      const active = this.chapter === tab.id;
+      const cleared = tab.mode ? status.done[tab.mode] : false;
+      const fill = active ? tab.color : (cleared ? '#064e3b' : '#1e293b');
+      const stroke = active ? '#fde047' : '#141026';
+      a.rect(tx, ty, tw, th, fill, 15, stroke, active ? 3.2 : 2.4);
+      const labelTxt = cleared && !active ? `★ ${tab.short}` : tab.short;
+      a.label(labelTxt, tx + tw / 2, ty + 21, 13.5, '#ffffff', '#141026');
+    });
 
-    a.rect(368, 102, 316, 52, !isPro ? '#f43f5e' : '#1e293b', 20, '#141026', 3.2);
-    a.label('✨ 엔딩 · 은하수의 새벽', 526, 128, 17.5, '#ffffff', '#141026');
-
-    // Grand Storybook Comic Panel Frame (x: 36, y: 168, w: 648, h: 596)
-    a.rect(40, 174, 648, 596, '#14102688', 32);
-    a.rect(36, 168, 648, 596, '#fffdf9', 32, '#fbbf24', 4.5);
+    // Grand Storybook Comic Panel Frame (x: 36, y: 192, w: 648, h: 572)
+    a.rect(40, 198, 648, 572, '#14102688', 32);
+    a.rect(36, 192, 648, 572, '#fffdf9', 32, '#fbbf24', 4.5);
 
     c.save();
     c.beginPath();
-    c.roundRect(48, 180, 624, 572, 24);
+    c.roundRect(48, 204, 624, 548, 24);
     c.clip();
-    // Subtle living Ken-Burns gentle zoom on the hand-painted panel!
-    const zoom = 1.0 + Math.min(0.045, (this.pageMs / 5000) * 0.045);
-    const sheetKey = this.chapter === 'epilogue' ? 'storyEpilogue' : 'storyPrologue';
-    c.translate(360, 466);
+    const [fx, fy, baseZoom] = panel.focus ?? [0, 0, 1.0];
+    const zoom = baseZoom + Math.min(0.045, (this.pageMs / 5000) * 0.045);
+    c.translate(360 + fx, 478 + fy);
     c.scale(zoom, zoom);
-    if (!drawStoryPanel(c, sheetKey, panel.idx, -312, -286, 624, 572)) {
-      a.rect(-312, -286, 624, 572, '#312e81');
-      drawSpriteFit(c, panel.portrait, 0, 0, 220);
+    if (!drawStoryPanel(c, panel.sheet, panel.idx, -312, -274, 624, 548)) {
+      a.rect(-312, -274, 624, 548, '#312e81');
+      drawSpriteFit(c, panel.portrait, 0, 0, 210);
     }
     c.restore();
 
-    // Crisp Inner Ink Frame + Chapter Title Ribbon at Top of Panel
-    a.rect(48, 180, 624, 572, '#00000000', 24, '#141026', 3.5);
-    a.rect(130, 194, 460, 40, '#141026d9', 20, '#fbbf24', 2.5);
-    a.label(panel.title, 360, 214, 17.5, '#fde047', '#141026');
+    // Crisp Inner Ink Frame + Act Title Ribbon at Top of Panel
+    a.rect(48, 204, 624, 548, '#00000000', 24, '#141026', 3.5);
+    a.rect(118, 216, 484, 40, '#141026de', 20, '#fbbf24', 2.5);
+    a.label(panel.title, 360, 236, 17, '#fde047', '#141026');
 
-    // Page Indicator Dots at Bottom of Panel
+    // 4-Act Page Indicator Dots at Bottom of Panel
     for (let i = 0; i < 4; i++) {
       const dx = 315 + i * 30, dy = 730;
-      a.ellipse(dx, dy, i === this.page ? 10 : 6, i === this.page ? 10 : 6, i === this.page ? '#fbbf24' : '#ffffffaa', '#141026', 2.5);
+      a.ellipse(dx, dy, i === this.page ? 10 : 6, i === this.page ? 10 : 6, i === this.page ? '#fbbf24' : '#ffffffbb', '#141026', 2.5);
     }
 
-    // Guardian-Tales / Kirby Storybook Dialogue Card (x: 36, y: 782, w: 648, h: 274)
-    a.rect(40, 788, 648, 274, '#14102677', 28);
-    a.rect(36, 782, 648, 274, '#fffdf9', 28, '#141026', 4);
-    a.rect(54, 804, 138, 152, panel.badgeCol + '22', 22, '#141026', 2.5);
-    drawSpriteFit(c, panel.portrait, 123, 880 + Math.sin(this.time / 280) * 3, 134);
+    // Storybook Dialogue Card (x: 36, y: 778, w: 648, h: 282)
+    a.rect(40, 784, 648, 282, '#14102677', 28);
+    a.rect(36, 778, 648, 282, '#fffdf9', 28, '#141026', 4);
+    a.rect(54, 800, 138, 152, panel.badgeCol + '22', 22, '#141026', 2.5);
+    drawSpriteFit(c, panel.portrait, 123, 876 + Math.sin(this.time / 280) * 3, 130);
 
-    // Speaker Name Pill
-    a.rect(208, 802, 168, 34, panel.badgeCol, 17, '#141026', 2.8);
-    a.label(panel.speaker, 292, 819, 16, '#ffffff', '#141026');
+    // Speaker Name Pill + Act Step Tag
+    a.rect(208, 798, 184, 34, panel.badgeCol, 17, '#141026', 2.8);
+    a.label(panel.speaker, 300, 815, 15.5, '#ffffff', '#141026');
+    a.text(`${this.page + 1} / 4 장면`, 648, 815, 14, '#64748b', 'right', 850);
 
     // Warm Storybook Dialogue Lines
-    a.counter(panel.line1, 210, 868, 452, 20, '#141026', 'left');
-    a.counter(panel.line2, 210, 904, 452, 20, '#141026', 'left');
+    a.counter(panel.line1, 210, 864, 452, 19.5, '#141026', 'left');
+    a.counter(panel.line2, 210, 902, 452, 19.5, '#141026', 'left');
 
-    a.rect(54, 972, 612, 64, '#fef3c7', 18, '#f59e0b', 2.5);
-    a.counter(panel.sub, 360, 1004, 580, 16.5, '#92400e', 'center');
+    a.rect(54, 972, 612, 68, '#fef3c7', 18, '#f59e0b', 2.5);
+    a.counter(panel.sub, 360, 1006, 580, 16, '#92400e', 'center');
 
-    // Bottom Navigation Buttons (y: 1082..1178)
-    const canPrev = this.page > 0;
-    a.rect(36, 1084, 204, 92, canPrev ? '#e2e8f0' : '#475569', 26, '#141026', 3.5);
-    a.label('◀ 이전 장면', 138, 1130, 22, '#ffffff', '#141026');
+    // Bottom Navigation Buttons (y: 1084..1176)
+    const canPrev = this.page > 0 || CHAPTER_TABS.findIndex(t => t.id === this.chapter) > 0;
+    a.rect(36, 1084, 196, 92, canPrev ? '#e2e8f0' : '#475569', 26, '#141026', 3.5);
+    a.label('◀ 이전 장면', 134, 1130, 21, '#ffffff', '#141026');
 
     const isLast = this.page >= this.panels.length - 1;
-    const nextLabel = !isLast ? '다음 장면 ▶' : (isPro ? '🚀 재건 작전 출동!' : '★ 오락실로 돌아가기');
-    const nextCol = !isLast ? '#fbbf24' : '#f43f5e';
-    a.rect(258, 1084, 426, 92, nextCol, 26, '#141026', 4);
-    a.label(nextLabel, 471, 1130, 26, '#ffffff', '#141026');
+    const isSector = Boolean(SECTOR_EPISODES[this.chapter]);
+    const nextLabel = !isLast
+      ? '다음 장면 ▶'
+      : isSector
+        ? '🚀 이 구역 지금 출동하기!'
+        : (this.chapter === 'prologue' ? '🚀 재건 작전 출동!' : '★ 오락실로 돌아가기');
+    const nextCol = !isLast ? '#fbbf24' : (isSector ? '#10b981' : '#f43f5e');
+    a.rect(248, 1084, 436, 92, nextCol, 26, '#141026', 4);
+    a.label(nextLabel, 466, 1130, 25, '#ffffff', '#141026');
   }
 }

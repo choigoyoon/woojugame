@@ -1,19 +1,19 @@
 import { Art } from './art.js';
 import { trainParts } from './harbor-art.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
-import { restorationStatus } from './story.js';
+import { restorationStatus, SECTOR_STORY } from './story.js';
 
 export const CARTRIDGES = Object.freeze([
   // Top 2 Rows: Galaxy Restoration Squad — Sectors 1–4
-  { id:'merge', title:'행성 팡팡 머지', sub:'부서진 별조각 합체 복원!', tag:'1구역 · 중력로', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
-  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'×3 멀티볼로 운석 방벽 파쇄!', tag:'2구역 · 운석방벽', x:374, y:244, w:312, h:208, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
-  { id:'shooter', title:'은하 제트 슈팅', sub:'폭주 외계 모선 진압 작전!', tag:'3구역 · 성운항로', x:34, y:468, w:312, h:208, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 신작', badgeCol:'#ef4444' },
-  { id:'survivor', title:'스타 서바이벌', sub:'슬라임·수호골렘 초원 정화!', tag:'4구역 · 별꽃초원', x:374, y:468, w:312, h:208, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
+  { id:'merge', title:'행성 팡팡 머지', sub:'아기 태양 ‘솔라’ 온기 합체!', tag:'📖 1화 · 솔라', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
+  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'수정 요정 ‘프리즘’ 구출 파쇄!', tag:'📖 2화 · 프리즘', x:374, y:244, w:312, h:208, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
+  { id:'shooter', title:'은하 제트 슈팅', sub:'조난된 ‘제논 함장’ UFO 진압!', tag:'📖 3화 · 제논', x:34, y:468, w:312, h:208, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 신작', badgeCol:'#ef4444' },
+  { id:'survivor', title:'스타 서바이벌', sub:'꽃밭 수호골렘 ‘모스’ 정화!', tag:'📖 4화 · 모스', x:374, y:468, w:312, h:208, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
   // Rows 3–4: Galaxy Restoration Squad — Sectors 5–8 (Sky Harbor & Starlight Express)
-  { id:'battle', title:'다리 배틀 런', sub:'심해 수호자 크라켄 진정 작전', tag:'5구역 · 하늘대교', x:34, y:692, w:312, h:208, stripe:'#f97316', subCol:'#ea580c' },
-  { id:'stairs', title:'블록 계단 점프', sub:'꺼진 구름 등대 첨탑 점등!', tag:'6구역 · 구름등대', x:374, y:692, w:312, h:208, stripe:'#0ea5e9', subCol:'#0284c7' },
-  { id:'runner', title:'슈퍼 블록 런', sub:'표류 객차 부스터 도킹 질주!', tag:'7구역 · 외곽선로', x:34, y:916, w:312, h:208, stripe:'#22c55e', subCol:'#16a34a' },
-  { id:'plaza', title:'우주 광장 도킹', sub:'하늘 항구 심장 코어 재점화!', tag:'8구역 · 심장광장', x:374, y:916, w:312, h:208, stripe:'#a855f7', subCol:'#7e22ce' },
+  { id:'battle', title:'다리 배틀 런', sub:'겁쟁이 ‘크라켄’과 기관차 구출', tag:'📖 5화 · 크라켄', x:34, y:692, w:312, h:208, stripe:'#f97316', subCol:'#ea580c' },
+  { id:'stairs', title:'블록 계단 점프', sub:'등대지기 ‘루나’의 구름탑 점등!', tag:'📖 6화 · 루나', x:374, y:692, w:312, h:208, stripe:'#0ea5e9', subCol:'#0284c7' },
+  { id:'runner', title:'슈퍼 블록 런', sub:'표류하는 꼬마 객차 ‘블루’ 도킹!', tag:'📖 7화 · 블루', x:34, y:916, w:312, h:208, stripe:'#22c55e', subCol:'#16a34a' },
+  { id:'plaza', title:'우주 광장 도킹', sub:'태엽 요정 ‘기어’와 심장 코어!', tag:'📖 8화 · 기어', x:374, y:916, w:312, h:208, stripe:'#a855f7', subCol:'#7e22ce' },
 ]);
 
 export class Lobby {
@@ -194,8 +194,10 @@ export class Lobby {
       const dy=pressed?3:0;
       this.cabinet(card,dy);
 
-      a.rect(x+14,y+13+dy,114,24,'#141026d9',12);
-      a.text(card.tag,x+71,y+25+dy,12,'#fde047','center',850);
+      // Interactive Story Episode Pill on top-left of every game card!
+      const epTag = SECTOR_STORY[card.id]?.epLabel ?? card.tag;
+      a.rect(x+12,y+11+dy,126,26,'#141026ee',13,'#fde047',2.2);
+      a.text(epTag,x+75,y+24+dy,12,'#fde047','center',900);
 
       const sectorRestored=storyStatus.done[card.id];
       const badgeTxt=sectorRestored?'★ 복구됨':card.badge;

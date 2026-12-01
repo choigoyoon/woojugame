@@ -302,19 +302,7 @@ export class Renderer {
       this.polygon([[-90, 0], [0, -35], [90, 0], [0, 34]], '#dbfff7');
       c.restore();
     }
-    // Giant Cloud Lighthouse Tower rising in the center-background behind the stairs
-    const towerShift = (-this.cameraY * 0.18) % 240;
-    c.save();
-    c.globalAlpha = 0.22;
-    this.rect(250, 180, 220, 860, '#1b3b63', 12);
-    for (let i = -1; i < 5; i += 1) {
-      const ty = 220 + i * 240 + towerShift;
-      this.rect(236, ty, 248, 28, '#e0675a', 6);
-      this.rect(268, ty + 48, 56, 86, '#ffe89c', 14);
-      this.rect(396, ty + 48, 56, 86, '#ffe89c', 14);
-    }
-    c.restore();
-    // Distant Cel-Shaded Cloud Lighthouse Tower guiding the Starlight Express
+    // Distant Cel-Shaded Cloud Lighthouse Tower guiding the Starlight Express (no translucent center ghost box!)
     const lhY = 660 - clamp(-this.cameraY * 0.035, 0, 260);
     c.save(); c.globalAlpha = 0.78; c.translate(108, lhY);
     const sweep = this.reducedMotion ? 0.2 : Math.sin(this.time / 900) * 0.28;
@@ -407,6 +395,20 @@ export class Renderer {
     const breath = this.reducedMotion || this.jump ? 0 : Math.sin(this.time / CONFIG.motion.idlePeriodMs * TAU) * CONFIG.motion.idleAmplitude;
     const shadowScale = 1 - Math.min(lift / 160, 0.45);
     this.ellipse(x + 3, sy + 6, 48 * shadowScale, 15 * shadowScale, '#0d234248');
+    const eq = this.game.wallet?.equipped ?? {};
+    if (eq.body === 'armor' || eq.body === 'solar') {
+      c.save(); c.strokeStyle = eq.body === 'solar' ? '#ffbe0b' : '#00f5d4'; c.lineWidth = 3.5;
+      c.globalAlpha = 0.78;
+      c.beginPath(); c.ellipse(x, sy - lift + 2, 54 + Math.sin(this.time / 150) * 4, 18, 0, 0, TAU); c.stroke();
+      c.restore();
+    }
+    if ((eq.head === 'cat' || eq.head === 'crown' || eq.back === 'wings') && (this.jump || this.aura > 0)) {
+      const orbCol = eq.head === 'cat' ? '#ff4d8d' : eq.head === 'crown' ? '#ffbe0b' : '#00f5d4';
+      for (let i = 0; i < 3; i += 1) {
+        const ang = this.time / 220 + i * TAU / 3;
+        this.star(x + Math.cos(ang) * 68, sy - lift - 96 + Math.sin(ang) * 26, 8, orbCol);
+      }
+    }
     if (this.aura > 0) {
       c.save(); const strength = Math.min(1, this.aura / 350);
       c.globalAlpha = strength;
@@ -569,11 +571,18 @@ export class Renderer {
       this.star(0, 0, particle.size * 0.54, particle.color);
       c.restore();
     }
+    // Show only the single freshest coin popup right beside the stepped tile so old +1 labels never clutter the lighthouse or coins!
+    let activePopup = null;
     for (const popup of this.popups) {
-      if (popup.life <= 0 || (!popup.bonus && this.popups.some((other) => other.bonus && other.life > 0))) continue;
-      c.save(); c.globalAlpha = Math.min(1, popup.life / 200);
-      const x = clamp(popup.x + (popup.x >= 360 ? 105 : -105), 68, 652); const y = this.screenY(popup.y) - 38;
-      this.art.label('+' + (CONFIG.rules.stepCoins + popup.bonus), x, y, popup.bonus ? 42 : 28, '#ffbe0b', '#0b132b'); c.restore();
+      if (popup.life <= (popup.bonus ? 0 : 420)) continue;
+      if (!activePopup || (popup.bonus && !activePopup.bonus) || popup.life > activePopup.life) activePopup = popup;
+    }
+    if (activePopup) {
+      c.save(); c.globalAlpha = Math.min(1, (activePopup.life - (activePopup.bonus ? 0 : 420)) / 180);
+      const x = clamp(activePopup.x + (activePopup.x >= 360 ? -68 : 68), 165, 555);
+      const y = this.screenY(activePopup.y) - 44;
+      this.art.label('+' + (CONFIG.rules.stepCoins + activePopup.bonus), x, y, activePopup.bonus ? 42 : 28, '#ffbe0b', '#0b132b');
+      c.restore();
     }
     c.restore(); this.hud(); this.controls(); this.brakeOverlay(); this.art.home(canHome);
   }

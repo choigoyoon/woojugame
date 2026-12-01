@@ -15,8 +15,8 @@ const server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     if (!pathname.startsWith(base)) { response.writeHead(404); response.end('Not found'); return; }
     const relative = pathname.slice(base.length) || 'index.html';
-    // Serve only game assets; repository documents and .git stay private.
-    if (!['index.html','manifest.json','sw.js'].includes(relative) && !/^(js\/[\w-]+\.js|css\/[\w-]+\.css|icons\/[\w-]+\.png)$/.test(relative)) {
+    // Serve only game and store verification assets; repository documents and .git stay private.
+    if (!['index.html','privacy.html','manifest.json','sw.js','.well-known/assetlinks.json'].includes(relative) && !/^(js\/[\w-]+\.js|css\/[\w-]+\.css|icons\/[\w-]+\.png)$/.test(relative)) {
       response.writeHead(404); response.end('Not found'); return;
     }
     const path = resolve(root, relative);

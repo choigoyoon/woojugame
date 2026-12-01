@@ -22,7 +22,7 @@ const twaManifest={
   packageId:'io.github.choigoyoon.woojugame',
   host:'choigoyoon.github.io',
   name:'우주 스타 특급 오락실',
-  launcherName:'우주오락실',
+  launcherName:'우주 스타',
   display:'fullscreen',
   orientation:'portrait',
   themeColor:'#121c39',

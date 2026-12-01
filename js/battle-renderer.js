@@ -63,14 +63,16 @@ export class BattleRenderer {
     if(['power-up','supply-pickup','shield-block'].includes(event.type)){this.glow=900;this.powerIntro=1100;this.kick=130;}
     if(event.type==='hit'){
       this.totalImpacts+=1;
-      // Merge a shotgun volley into one readable number per target.
-      let p=this.impacts.find(p=>p.id===event.id&&p.life>230);
+      // Merge rapid volleys per target so numbers stay crisp, and stagger sequence index so boss numbers never pile on one pixel!
+      let p=this.impacts.find(p=>p.id===event.id&&p.life>(event.kind==='boss'?180:230));
       if(p){p.damage+=event.damage;p.x=point.x;p.y=point.y;}
-      else{p=this.impacts[this.impactCursor++%this.impacts.length];Object.assign(p,{id:event.id,x:point.x,y:point.y,damage:event.damage,life:360,boss:event.kind==='boss',chain:event.chain});}
-      // Every hit chips off cel-shaded armor shard debris so targets visibly react!
+      else{const seq=this.impactCursor++;p=this.impacts[seq%this.impacts.length];Object.assign(p,{id:event.id,seq,x:point.x,y:point.y,damage:event.damage,life:360,boss:event.kind==='boss',chain:event.chain});}
+      // Every hit chips off cel-shaded armor shard debris (with Visor / Solar part color perks!)
       if(!this.reduced){
+        const eq=this.profile?.equipped??{};
         const chip=this.debris[this.debrisCursor++%this.debris.length],ang=Math.random()*Math.PI*2;
-        Object.assign(chip,{x:point.x,y:point.y,vx:Math.cos(ang)*145,vy:-120-Math.random()*110,size:11+Math.random()*8,angle:ang,spin:(Math.random()-.5)*11,life:520,color:event.kind==='enemy'?'#ff2a6d':event.kind==='boss'?'#ffbe0b':'#00f5d4'});
+        const perkShard=eq.head==='visor'?'#e879f9':eq.body==='solar'?'#ffbe0b':null;
+        Object.assign(chip,{x:point.x,y:point.y,vx:Math.cos(ang)*145,vy:-120-Math.random()*110,size:11+Math.random()*8,angle:ang,spin:(Math.random()-.5)*11,life:520,color:perkShard??(event.kind==='enemy'?'#ff2a6d':event.kind==='boss'?'#ffbe0b':'#00f5d4')});
       }
     }
     if(['explode','armor-break','boss-slam'].includes(event.type)){
@@ -163,7 +165,8 @@ export class BattleRenderer {
       }
       a.line(cable,'#0b132b',6);a.line(cable,'#ff2a6d',3);
     }
-    const towers=[10-distance%36,46-distance%36,82-distance%36].filter(z=>z>-4&&z<75).sort((x,y)=>y-x);
+    // Keep bridge towers in the mid/far distance (z >= 14) so near crossbeams never cover the top HUD as a giant pink wall!
+    const towers=[10-distance%36,46-distance%36,82-distance%36].filter(z=>z>=14&&z<75).sort((x,y)=>y-x);
     for(const z of towers){
       const l=this.project(-1.29,z),r=this.project(1.29,z),s=l.s,h=950*s,w=25*s;
       for(const p of[l,r]){
@@ -519,10 +522,18 @@ export class BattleRenderer {
       const scale=.53*p.s;
       const phase=this.reduced?0:Math.floor((this.time+i*51)/(Math.PI*2*CONFIG.motion.avatarStrideMs)*CONFIG.battle.spriteFrames)%CONFIG.battle.spriteFrames;
       c.save();c.translate(p.x,p.y);c.rotate(this.reduced?0:this.squadLean);c.translate(-p.x,-p.y);
-      if(i===Math.floor(Math.min(5,count)/2))a.toy(p.x,p.y-bob,scale*1.1,{time:this.time,run:true,back:true,turn:this.squadLean*3,jump:s.recoilMs/65*.28,palette:this.profile.palette});
+      if(i===Math.floor(Math.min(5,count)/2)){
+        const eq=this.profile?.equipped??{};
+        if(eq.body==='armor'||eq.body==='solar'){
+          c.save();c.strokeStyle=eq.body==='solar'?'#ffbe0b':'#00f5d4';c.lineWidth=3*p.s;
+          c.beginPath();c.ellipse(p.x,p.y-4*p.s,36*p.s,13*p.s,0,0,Math.PI*2);c.stroke();c.restore();
+        }
+        a.toy(p.x,p.y-bob,scale*1.1,{time:this.time,run:true,back:true,turn:this.squadLean*3,jump:s.recoilMs/65*.28,palette:this.profile.palette});
+      }
       else c.drawImage(this.troopSprites[phase],p.x-104*scale,p.y-bob-210*scale,208*scale,224*scale);
       if(this.glow>0)a.star(p.x+39*scale,p.y-bob-156*scale,10*scale,'#fff4a5');
-      const powered=s.powerMs>0,weaponId=s.weapon??'pulse',wColor=powered?'#00f5d4':CONFIG.campaign.weapons[weaponId]?.color??'#ffbe0b';
+      const eq=this.profile?.equipped??{};
+      const powered=s.powerMs>0,weaponId=s.weapon??'pulse',wColor=powered?'#00f5d4':eq.head==='visor'?'#e879f9':CONFIG.campaign.weapons[weaponId]?.color??'#ffbe0b';
       if(i<Math.min(5,count)){
         const gx=p.x+16*p.s,gy=p.y-42*p.s+s.recoilMs/65*3;
         a.ellipse(gx,gy,8*p.s,8*p.s,'#0b132b');
@@ -552,11 +563,14 @@ export class BattleRenderer {
       c.restore();
     }
     for(const p of this.impacts){
-      if(p.life<=0)continue;const t=1-p.life/360,size=(p.boss?31:26)*(1+Math.sin(Math.min(1,t*4)*Math.PI)*.35);
+      if(p.life<=0)continue;const t=1-p.life/360,size=(p.boss?30:26)*(1+Math.sin(Math.min(1,t*4)*Math.PI)*.32);
       c.save();c.globalAlpha=Math.min(1,p.life/100);
-      if(t<.45){c.save();c.translate(p.x,p.y);c.rotate(t*2);for(let i=0;i<4;i++){c.rotate(Math.PI/2);a.poly([[5,0],[25+12*t,-6],[18,2],[32+12*t,6]],p.chain?'#00f5d4':'#ffbe0b');}c.restore();}
-      const labelX=p.x+(p.boss?125:48)*(p.id%2?1:-1);
-      a.label('−'+Math.ceil(p.damage),labelX,p.y-31-t*46,size,p.chain?'#00f5d4':'#ffbe0b','#0b132b');c.restore();
+      const eq=this.profile?.equipped??{},sparkCol=p.chain?'#00f5d4':eq.head==='visor'?'#e879f9':'#ffbe0b';
+      if(t<.45){c.save();c.translate(p.x,p.y);c.rotate(t*2);for(let i=0;i<4;i++){c.rotate(Math.PI/2);a.poly([[5,0],[25+12*t,-6],[18,2],[32+12*t,6]],sparkCol);}c.restore();}
+      const seq=p.seq??p.id,side=seq%2?1:-1,tier=Math.floor(seq/2)%2;
+      const labelX=p.x+(p.boss?side*(156+tier*28):side*48);
+      const labelY=p.y-(p.boss?88+tier*42:31)-t*46;
+      a.label('−'+Math.ceil(p.damage),labelX,labelY,size,sparkCol,'#0b132b');c.restore();
     }
     for(const p of this.popups){if(p.life<=0)continue;c.save();c.globalAlpha=Math.min(1,p.life/250);a.label(p.text,p.x,p.y,37,'#ffbe0b','#0b132b');c.restore();}
   }
@@ -570,8 +584,8 @@ export class BattleRenderer {
     for(let z=0;z<7;z+=1.8){const l=this.project(left,z),r=this.project(right,z+.5);a.line([[l.x,l.y],[r.x,r.y]],warning?'#ffe9a776':'#fff1bd',4);}
     const p=this.project(attack.lane===2?0:attack.lane===0?-.55:.55,4,12);
     a.ellipse(p.x,p.y+12,68*p.s,20*p.s,warning?'#ff3b3066':'#fff0ad88');
-    a.rect(p.x-31,p.y-80,62,62,'#78364cd9',15,'#ffd59b');a.text('!',p.x,p.y-48,47,'#ffefae');
     if(warning){
+      a.rect(p.x-31,p.y-80,62,62,'#78364cd9',15,'#ffd59b');a.text('!',p.x,p.y-48,47,'#ffefae');
       for(const direction of attack.lane===2?[-1,1]:[attack.lane===0?1:-1])a.line([[p.x,p.y+4],[p.x+direction*100,p.y+4],[p.x+direction*82,p.y-10]],'#fff3bd',7);
       a.rect(p.x-30,p.y-10,60*(attack.remainingMs/this.game.rules.bossWarningMs),5,'#ffe693',2);
       a.rect(p.x-78,p.y-116,156,28,'#3a1728e6',10,'#ffd59b');

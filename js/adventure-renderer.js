@@ -32,8 +32,7 @@ export class AdventureRenderer {
     if(mode==='plaza'){
       const p=this.iso(e.x??this.plaza.state.x,e.z??this.plaza.state.z);x=p.x;y=p.y-40;
       if(e.type==='pickup'){
-        const dock=this.iso(-2.2,3.4);
-        Object.assign(this.flyingCargo[this.fcCursor++%this.flyingCargo.length],{sx:x,sy:y,tx:dock.x,ty:dock.y-36,life:460,duration:460});
+        Object.assign(this.flyingCargo[this.fcCursor++%this.flyingCargo.length],{sx:x,sy:y,tx:360,ty:196,life:460,duration:460});
       }
     }
     if(mode==='runner'){
@@ -106,20 +105,31 @@ export class AdventureRenderer {
       a.rect(gx,590,14,280,'#2b5468cc',3);a.rect(gx-22,582,58,18,'#498399dd',5);
       a.ellipse(gx+7,591,5,5,s.goldMs||s.slot>=2?'#7effd8':'#ffd573');
     }
-    // High-detail Cel-Shaded Viaduct Track Deck with glowing speed chevrons and deep girder arches
-    a.rect(0,870,720,410,'#164b56');
-    a.rect(0,870,720,38,'#00f5d4',0,'#0b132b');
-    a.rect(0,906,720,24,'#0f3847',0,'#0b132b');
+    // Cel-Shaded Sky-Rail Viaduct over Shimmering Starlight Harbor Ocean (replaces the 410px dark wall!)
+    c.fillStyle=a.gradient(0,922,0,1280,['#0284c7','#1d4ed8','#0f172a']);
+    c.fillRect(0,922,720,358);
+    // Shimmering Harbor Water Reflections & Ripples beneath the viaduct
+    for(let i=0;i<14;i++){
+      const wy=946+(i*23)%310,wx=((i*179-d*(.25+(i%3)*.12))%900+900)%900-120;
+      a.line([[wx,wy],[wx+48+(i%4)*24,wy]],i%3===0?'#ffe89466':'#7effe855',3);
+    }
+    // Arched Cel-Shaded Sea Viaduct Piers & Water Foam Rings
+    for(let i=0;i<5;i++){
+      const px=((i*224-d*.65)%1120+1120)%1120-200;
+      a.ellipse(px+22,1054,42,11,'#bae6fd66');
+      a.rect(px,920,44,136,'#334155',8,'#0b132b');
+      a.rect(px+6,924,14,126,'#64748b',4);
+      a.ellipse(px+22,1054,28,7,'#ffffffaa');
+    }
+    a.rect(0,870,720,34,'#00f5d4',0,'#0b132b');
+    a.rect(0,904,720,20,'#1e3a8a',0,'#0b132b');
     a.line([[0,874],[720,874]],'#e6ffda',3);
     for(let i=0;i<9;i++){
       const x=i*112-(d%112);
-      a.line([[x,928],[x+50,998],[x+50,1280]],'#0b132b',6);
       a.rect(x+16,866,32,12,'#ffbe0b',6,'#0b132b');
-      a.rect(x+12,946,32,12,'#4cc9f0',4,'#0b132b');
-      // Glowing track booster chevrons (`>>>`) scrolling rapidly underfoot
       if(i%2===0){
         const cx=x+68;
-        a.poly([[cx,881],[cx+18,889],[cx,897],[cx+6,889]],s.goldMs?'#fff18a':'#ffffff','#0b132b',2.5);
+        a.poly([[cx,880],[cx+18,887],[cx,894],[cx+6,887]],s.goldMs?'#fff18a':'#ffffff','#0b132b',2.5);
       }
     }
     // High-speed arcade action lines when jumping high or in Gold Rush!
@@ -239,6 +249,14 @@ export class AdventureRenderer {
       glow.addColorStop(0,s.goldMs?'#fff5ae99':s.slot===2?'#c7b3ff77':'#7effe866');
       glow.addColorStop(1,'#ffe18c00');c.fillStyle=glow;c.fillRect(-170,-260,340,340);
       if(s.goldMs)for(let i=0;i<5;i++)a.star(Math.sin(t/260+i)*105,-105+Math.cos(t/260+i)*95,8,'#fff6c0');
+    }
+    const eq=this.profile?.equipped??{};
+    if(eq.body==='armor'||eq.body==='solar'){
+      c.save();c.strokeStyle=eq.body==='solar'?'#ffbe0b':'#00f5d4';c.lineWidth=3.5;
+      c.beginPath();c.ellipse(0,2,46*scale,14*scale,0,0,Math.PI*2);c.stroke();c.restore();
+    }
+    if((eq.head==='cat'||eq.back==='wings')&&s.y>8){
+      for(let i=0;i<3;i++){const ang=t/200+i*2.1;a.star(Math.cos(ang)*58*scale,-84*scale+Math.sin(ang)*24*scale,7,eq.head==='cat'?'#ff4d8d':'#00f5d4');}
     }
     c.globalAlpha=s.invulnerableMs&&Math.floor(t/90)%2?.45:1;
     a.toy(0,0,scale,{time:t,run:s.y<=0,jump:jumpFactor,pitch,squash,gold:s.goldMs>0,glow:s.slot/3,palette:this.profile.palette});
@@ -361,12 +379,24 @@ export class AdventureRenderer {
     c.restore();
   }
   plazaView(canHome){
-    // Brawl Stars Spacious Isometric Arena + Minimalist Floating HUD (Zero giant top/bottom dark-navy boxes!)
+    // Brawl Stars Spacious Isometric Arena + Top Orbital Train Docking Pier (100% unclipped train, zero bomb overlap!)
     const a=this.art,c=a.c,s=this.plaza.state,t=this.reduced?0:this.time;
-    const dock=this.iso(-2.2,3.4),collectedTotal=s.collectedA+s.collectedB;
+    const dock={x:360,y:222},collectedTotal=s.collectedA+s.collectedB;
     a.cached('plaza-ground',[0,0,720,1280],()=>{
-      a.c.fillStyle=a.gradient(0,0,720,1280,['#1e3a8a','#1d4ed8','#0f172a']);a.c.fillRect(0,0,720,1280);
-      for(let i=0;i<18;i++)a.star((i*173+19)%720,120+(i*71)%1040,3+i%3,'#fff0bb44');
+      a.c.fillStyle=a.gradient(0,0,720,1280,['#172554','#1d4ed8','#0f172a']);a.c.fillRect(0,0,720,1280);
+      for(let i=0;i<24;i++)a.star((i*173+19)%720,104+(i*67)%1120,3+i%3,'#fff0bb44');
+      // Subtle Orbital Station Radar Rings framing the top dock & bottom joystick deck so the void never looks empty
+      a.c.save();a.c.strokeStyle='#38bdf826';a.c.lineWidth=2.5;
+      a.c.beginPath();a.c.ellipse(360,224,255,46,0,0,Math.PI*2);a.c.stroke();
+      a.c.beginPath();a.c.ellipse(360,1130,220,54,0,0,Math.PI*2);a.c.stroke();
+      a.c.restore();
+      // Top-Center Orbital Express Docking Pier (x: 136..584, y: 188..252)
+      a.rect(136,204,448,44,'#0b132b',22);
+      a.rect(140,206,440,36,'#1e3a8a',18,'#00f5d4');
+      a.line([[168,224],[552,224]],'#38bdf888',4);
+      // Energy Bridge Conduit linking the Orbital Pier into the North Vertex of the Plaza
+      a.rect(344,242,32,96,'#0b132b',8);
+      a.rect(348,244,24,92,'#1e293b',6,'#38bdf8');
       const corners=[this.iso(-4,-4),this.iso(4,-4),this.iso(4,4),this.iso(-4,4)];
       a.poly([corners[0],[corners[1].x,corners[1].y],[corners[2].x,corners[2].y+42],[corners[3].x,corners[3].y+42]].map(p=>Array.isArray(p)?p:[p.x,p.y+32]),'#1e293b','#0b132b',6);
       for(let x=-4;x<4;x++)for(let z=-4;z<4;z++){
@@ -388,21 +418,21 @@ export class AdventureRenderer {
     const parts=trainParts(this.profile.data),captain=this.iso(0,3.15);
     const totalNeeded=this.plaza.mission.reduce((n,m)=>n+m.count,0);
     const dockPulse=this.dockPulseMs/480,dockDent=this.reduced?0:Math.sin(dockPulse*Math.PI)*.14;
-    // Power conduits connecting the Captain Dock to the Starlight Express as core bricks are gathered
+    // Glowing Power Conduit along the North Bridge lighting up as core bricks are gathered
     for(let i=0;i<3;i++){
       const lit=collectedTotal>i||s.phase==='success';
-      a.line([[captain.x-18,captain.y-6+i*6],[dock.x+35,dock.y-12+i*6]],lit?'#00f5d4':'#32517877',lit?5:2);
+      a.line([[352+i*8,246],[352+i*8,334]],lit?'#00f5d4':'#32517877',lit?4:2);
     }
-    c.save();c.translate(dock.x,dock.y-18);c.scale(1+dockDent,1-dockDent*.7);
-    train(a,0,0,.42,{time:t,cars:parts.harborCars,beacon:parts.beacon,coach:parts.coach,reactor:parts.reactor||s.phase==='success'||collectedTotal>=totalNeeded,complete:parts.complete});
+    c.save();c.translate(dock.x+16,dock.y);c.scale(1+dockDent,1-dockDent*.7);
+    train(a,0,0,.52,{time:t,cars:Math.max(1,parts.harborCars),beacon:parts.beacon,coach:true,reactor:parts.reactor||s.phase==='success'||collectedTotal>=totalNeeded,complete:parts.complete});
     // Progressive Cel-Shaded Engine Core modules visibly snap onto the train side as each item is collected!
     for(let i=0;i<Math.min(3,collectedTotal);i++){
-      const mx=-18+i*18,my=-26;
-      a.rect(mx-8,my-8,16,16,['#ff2a6d','#4cc9f0','#00f5d4'][i],5,'#0b132b');
+      const mx=-22+i*22,my=-30;
+      a.rect(mx-9,my-9,18,18,['#ff2a6d','#4cc9f0','#00f5d4'][i],5,'#0b132b');
     }
-    if(dockPulse>0){c.globalAlpha=dockPulse;a.star(12,-28,28,'#fff6b8');}
+    if(dockPulse>0){c.globalAlpha=dockPulse;a.star(12,-32,30,'#fff6b8');}
     c.restore();
-    cocoToy(a,dock.x+56,dock.y-8-dockPulse*10,.42,t);
+    cocoToy(a,dock.x+118,dock.y-4-dockPulse*10,.46,t);
     a.ellipse(captain.x,captain.y,46,22,this.plaza.ready?'#fff0a4':'#6d95b7');
     if(this.plaza.ready){
       const pulse=(Math.sin(t/150)+1)*6;
@@ -441,6 +471,11 @@ export class AdventureRenderer {
           c.save();c.translate(p.x+Math.cos(ang)*42,p.y-12+Math.sin(ang)*24);c.rotate(ang);
           a.poly([[12,0],[-6,-8],[-3,0],[-6,8]],'#ffbe0b','#0b132b',2.5);
           c.restore();
+        }
+        const eq=this.profile?.equipped??{};
+        if(eq.body==='armor'||eq.body==='solar'){
+          c.save();c.strokeStyle=eq.body==='solar'?'#ffbe0b':'#00f5d4';c.lineWidth=3;
+          c.beginPath();c.ellipse(p.x,p.y,36,16,0,0,Math.PI*2);c.stroke();c.restore();
         }
         c.save();c.globalAlpha=s.flashMs&&Math.floor(t/80)%2?.5:1;a.toy(p.x,p.y,.72,{time:t,run:moving,turn:s.vx-s.vz,pitch:(s.vx+s.vz)*.05,squash:s.stunMs?Math.sin(s.stunMs/120)*.4:0,hurt:s.stunMs>0||s.phase==='retry',palette:this.profile.palette});c.restore();
       }

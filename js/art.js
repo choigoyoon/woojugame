@@ -18,39 +18,38 @@ export class Art {
   }
   poly(points, fill, stroke, width = 2) {
     const c = this.c; c.beginPath(); points.forEach(([x,y],i) => i ? c.lineTo(x,y) : c.moveTo(x,y)); c.closePath();
-    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;for(const p of points){minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);}c.fillStyle=finish(c,fill,minX,minY,maxX-minX,maxY-minY); c.fill(); if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.lineJoin = 'round'; c.stroke(); }
+    c.fillStyle = fill; c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.lineJoin = 'round'; c.stroke(); }
   }
-  rect(x,y,w,h,fill,r = 0,stroke) {
-    const c = this.c; c.beginPath(); c.roundRect(x,y,w,h,r); c.fillStyle = w>=16&&h>=14?finish(c,fill,x,y,w,h):fill; c.fill();
-    if(w>24&&h>28&&/^#[\da-f]{6}$/i.test(fill)){c.save();c.clip();c.strokeStyle='#ffffff33';c.lineWidth=2;c.beginPath();c.roundRect(x+2,y+2,w-4,h-4,Math.max(0,r-2));c.stroke();c.restore();}
-    if(r>=12&&w>70&&h>45){c.save();c.clip();const sheen=c.createLinearGradient(x,y,x,y+h*.65);sheen.addColorStop(0,'#ffffff22');sheen.addColorStop(.15,'#ffffff09');sheen.addColorStop(1,'#ffffff00');c.fillStyle=sheen;c.fillRect(x,y,w,h);c.strokeStyle='#ffffff26';c.lineWidth=2;c.beginPath();c.roundRect(x+2,y+2,w-4,h-5,Math.max(0,r-2));c.stroke();c.restore();}
-    if (stroke) { c.beginPath();c.roundRect(x,y,w,h,r);c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+  rect(x,y,w,h,fill,r = 0,stroke,lineWidth = 3) {
+    const c = this.c; c.beginPath(); c.roundRect(x,y,w,h,r);
+    c.fillStyle = fill; c.fill();
+    if (stroke) { c.beginPath(); c.roundRect(x,y,w,h,r); c.strokeStyle = stroke; c.lineWidth = lineWidth; c.stroke(); }
   }
-  ellipse(x,y,rx,ry,fill) { const c=this.c; c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2); if(/^#[\da-f]{6}$/i.test(fill)&&rx>8){const g=c.createRadialGradient(x-rx*.3,y-ry*.4,0,x,y,Math.max(rx,ry));g.addColorStop(0,shade(fill,.32));g.addColorStop(.55,fill);g.addColorStop(1,shade(fill,-.23));c.fillStyle=g;}else if(/^#[\da-f]{8}$/i.test(fill)&&ry<rx*.55){const g=c.createRadialGradient(x,y,0,x,y,rx);g.addColorStop(0,fill);g.addColorStop(1,fill.slice(0,7)+'00');c.fillStyle=g;}else c.fillStyle=fill;c.fill(); }
+  ellipse(x,y,rx,ry,fill,stroke,lineWidth = 3) {
+    const c = this.c; c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+    c.fillStyle = fill; c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lineWidth; c.stroke(); }
+  }
   line(points,color,width=3) { const c=this.c; c.beginPath(); points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y)); c.strokeStyle=color; c.lineWidth=width; c.lineCap='round'; c.lineJoin='round'; c.stroke(); }
   text(value,x,y,size=28,color='#fff',align='center',weight=850) { const c=this.c; c.fillStyle=color; c.font=weight+' '+size+'px system-ui,sans-serif'; c.textAlign=align; c.textBaseline='middle'; c.fillText(String(value),x,y); }
   counter(value,x,y,width,size=30,color='#ffe8a5',align='center'){const c=this.c;c.save();c.font='850 '+size+'px system-ui,sans-serif';const measured=c.measureText(String(value)).width;this.text(value,x,y,Math.min(size,size*width/Math.max(1,measured)),color,align);c.restore();}
   label(value,x,y,size=28,color='#fff5d5',outline='#173453',align='center'){const c=this.c;c.save();c.font='900 '+size+'px system-ui,sans-serif';c.textAlign=align;c.textBaseline='middle';c.lineJoin='round';c.lineWidth=Math.max(2,size*.12);c.strokeStyle=outline;c.strokeText(String(value),x,y);c.fillStyle=color;c.fillText(String(value),x,y);c.restore();}
   gradient(x,y,x2,y2,colors) { const g=this.c.createLinearGradient(x,y,x2,y2); colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color)); return g; }
   block(x,y,w,h,d,front,top,side) {
-    const sprite=blockSprite(w,h,d,front,top,side);
-    if(sprite){this.c.drawImage(sprite.surface,x+sprite.ox,y+sprite.oy,sprite.width,sprite.height);return;}
-    this.rect(x,y,w,h,front,3,top);
+    // Pure 2D Cel-Shaded Flat Platform Tile (zero 3D extrusion or LEGO studs!)
+    this.rect(x, y, w, h, front, Math.min(8, h * 0.4), '#0b132b', 3);
+    if (h >= 12) this.rect(x + 4, y + 3, Math.max(4, w - 8), Math.max(3, h * 0.28), top || '#ffffff66', 3);
   }
   scaledBlock(x,y,scale,w,h,d,front,top,side){const c=this.c;c.save();c.translate(x,y);c.scale(scale,scale);this.block(0,0,w,h,d,front,top,side);c.restore();}
   stud(x,y,rx=10,ry=4,h=5,body='#e5aa47',top='#fff3b8'){
-    this.ellipse(x,y+1,rx+2.2,ry+2,'#0b132b');
-    this.rect(x-rx-1.8,y-h,rx*2+3.6,h+1,'#0b132b',3);
-    this.ellipse(x,y-h,rx+2.2,ry+2,'#0b132b');
-    this.rect(x-rx,y-h,rx*2,h,body,2);
-    this.ellipse(x,y,rx,ry,body);
-    this.ellipse(x,y-h,rx,ry,top);
-    this.line([[x-rx*.55,y-h-.5],[x+rx*.45,y-h-.5]],'#ffffffcc',1.8);
+    this.ellipse(x,y-h*0.4,rx,ry,top,'#0b132b',2);
   }
-  star(x,y,r,color='#ffe77d') {
-    const c=this.c;c.beginPath();let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-    for(let i=0;i<10;i++){const p=STAR_POINTS[i],px=x+p[0]*r,py=y+p[1]*r;i?c.lineTo(px,py):c.moveTo(px,py);minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py);}
-    c.closePath();c.fillStyle=finish(c,color,minX,minY,maxX-minX,maxY-minY);c.fill();
+  star(x,y,r,color='#ffe77d',stroke,lineWidth=2.5) {
+    const c=this.c;c.beginPath();
+    for(let i=0;i<10;i++){const p=STAR_POINTS[i],px=x+p[0]*r,py=y+p[1]*r;i?c.lineTo(px,py):c.moveTo(px,py);}
+    c.closePath();c.fillStyle=color;c.fill();
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=lineWidth;c.lineJoin='round';c.stroke();}
   }
   coin(x,y,size=1) {
     const c=this.c;c.save();c.translate(x,y);c.scale(size,size);

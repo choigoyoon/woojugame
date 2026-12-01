@@ -291,10 +291,9 @@ function frame(now){
 }
 function resize(){
   transition.stop();
-  const style=getComputedStyle(viewport),width=viewport.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight),height=viewport.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
-  const scale=Math.max(0,Math.min(width/720,height/1280)),w=720*scale,h=1280*scale,dpr=window.devicePixelRatio||1;
-  if(w===viewWidth&&h===viewHeight&&dpr===viewDpr)return;
-  viewWidth=w;viewHeight=h;viewDpr=dpr;element.style.width=w+'px';element.style.height=h+'px';
+  const rect=element.getBoundingClientRect(),w=rect.width,h=rect.height,dpr=window.devicePixelRatio||1;
+  if(Math.abs(w-viewWidth)<.5&&Math.abs(h-viewHeight)<.5&&dpr===viewDpr)return;
+  viewWidth=w;viewHeight=h;viewDpr=dpr;
   backingResize();qualityPending=false;frameBudget.reset(performance.now());input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;arcade.runner.release();arcade.plaza.release();arcade.survivor.release();render(true);
 }
 function syncVisibility(){
@@ -303,7 +302,7 @@ function syncVisibility(){
   if(paused){transition.stop();juice.stop();audio.pause();haptics.stop();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);profile.save();if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;render();}
   else{timer.reset(performance.now());framePacer.reset();frameBudget.reset(performance.now());audio.resume();events();if(arcade.mode==='stairs')speakPuzzle();if(frameId===null)frameId=requestAnimationFrame(frame);}
 }
-new ResizeObserver(resize).observe(viewport);window.visualViewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);
+const ro=new ResizeObserver(resize);ro.observe(viewport);ro.observe(element);window.visualViewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',syncVisibility);window.addEventListener('blur',()=>{windowBlurred=true;syncVisibility();});window.addEventListener('focus',()=>{windowBlurred=false;syncVisibility();});
 window.addEventListener('pagehide',()=>{pageAway=true;syncVisibility();});window.addEventListener('pageshow',()=>{pageAway=false;syncVisibility();});
 syncUI();resize();frameId=requestAnimationFrame(frame);syncVisibility();

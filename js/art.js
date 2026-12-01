@@ -186,7 +186,11 @@ export class Art {
     c.scale(squashX,stretch);
     if(flash>0)c.filter='brightness(1.65)';
     const flipX=turn<-0.15;
+    const needBackGear=!back&&(parts.back==='cape'||parts.back==='jet'||(parts.back==='wings'&&spriteKey!=='pilot_gold'));
+    const needHeadGear=!back&&!hurt&&!helmetOff&&((parts.head==='cat'&&spriteKey!=='pilot_mint')||(parts.head==='visor'&&spriteKey!=='pilot_armor')||(parts.head==='crown'&&spriteKey!=='pilot_gold'));
+    if(needBackGear){c.save();c.translate(0,-10);this.gear(parts,t,'back',.92,gold,{run,jump,stride,back});c.restore();}
     const drawn=drawSpriteFit(c,spriteKey,0,-88,184,0,flipX);
+    if(drawn&&needHeadGear){c.save();if(flipX)c.scale(-1,1);c.translate(0,-10);this.gear(parts,t,'head',.92,gold,{back});c.restore();}
     c.restore();
     if(drawn)return;
 

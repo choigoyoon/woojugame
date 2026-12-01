@@ -41,7 +41,9 @@ body {
 }
 #game {
   position: relative;
-  width: min(100%, calc((100dvh - 96px) * .5625));
+  width: min(100%, calc((100dvh - max(var(--safe-min), env(safe-area-inset-top, 0px)) - max(var(--safe-min), env(safe-area-inset-bottom, 0px))) * .5625));
+  max-width: 100%;
+  max-height: 100%;
   aspect-ratio: 9 / 16;
   overflow: hidden;
   background: #3493da;

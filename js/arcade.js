@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG, ageRules } from './config.js';
 import { Game } from './game.js';
 import { CampaignBattle } from './campaign.js';
 import { Runner } from './runner.js';
@@ -40,6 +40,9 @@ export class Arcade {
   enter(mode) {
     if (this.mode !== 'lobby' || ![...PLAY_MODES,'profile','parents','story'].includes(mode)) return false;
     this.mode = mode; this.interact();
+    if (mode === 'runner' && !this.runner.state.goldMs) {
+      this.runner.briefMs = ageRules(this.profile).id === '7-8' ? 3600 : 2400;
+    }
     this.syncPaused(); return true;
   }
   buildActiveRun(now = Date.now()) {

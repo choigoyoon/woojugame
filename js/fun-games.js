@@ -324,6 +324,8 @@ export class PlanetMerge {
       score: s.score,
       merges: s.merges,
       maxTier: s.maxTier,
+      targetTier: s.targetTier,
+      resonances: s.resonances,
       currentTier: s.currentTier,
       nextTier: s.nextTier,
       aimX: Math.round(s.aimX),
@@ -343,6 +345,8 @@ export class PlanetMerge {
     this.state.best = Math.max(this.best, cp.score);
     this.state.merges = Number.isSafeInteger(cp.merges) && cp.merges >= 0 ? cp.merges : 0;
     this.state.maxTier = Number.isSafeInteger(cp.maxTier) && cp.maxTier >= 0 && cp.maxTier <= 7 ? cp.maxTier : 0;
+    this.state.targetTier = Number.isSafeInteger(cp.targetTier) && cp.targetTier >= 2 && cp.targetTier <= 6 ? cp.targetTier : 2;
+    this.state.resonances = Number.isSafeInteger(cp.resonances) && cp.resonances >= 0 ? cp.resonances : 0;
     this.state.currentTier = Number.isSafeInteger(cp.currentTier) && cp.currentTier >= 0 && cp.currentTier <= 4 ? cp.currentTier : 0;
     this.state.nextTier = Number.isSafeInteger(cp.nextTier) && cp.nextTier >= 0 && cp.nextTier <= 4 ? cp.nextTier : 1;
     if (Number.isFinite(cp.aimX)) this.aim(cp.aimX);
@@ -688,7 +692,7 @@ export class NeonBreaker {
   snapshot() { return { ...this.state, balls: this.balls.length, leadBallX: this.balls[0]?.x ?? null, bricksLeft: this.bricks.filter(b => b.hp > 0).length }; }
   exportCheckpoint() {
     const s = this.state;
-    return { wave: s.wave, lives: s.lives, score: s.score, paddleX: Math.round(s.paddleX), bricksHp: this.bricks.map(b => b.hp) };
+    return { wave: s.wave, lives: s.lives, score: s.score, paddleX: Math.round(s.paddleX), patternState: s.patternState, bricksHp: this.bricks.map(b => b.hp) };
   }
   restoreCheckpoint(cp) {
     if (!cp || !Number.isSafeInteger(cp.wave) || cp.wave < 1 || cp.wave > 999 || !Number.isSafeInteger(cp.lives) || cp.lives < 1 || cp.lives > 5 || !Number.isSafeInteger(cp.score) || cp.score < 0) return false;
@@ -701,6 +705,11 @@ export class NeonBreaker {
     this.buildWave(cp.wave);
     if (Array.isArray(cp.bricksHp) && cp.bricksHp.length === this.bricks.length && cp.bricksHp.some(hp => hp > 0)) {
       cp.bricksHp.forEach((hp, idx) => { if (Number.isSafeInteger(hp) && hp >= 0 && hp <= 50) this.bricks[idx].hp = hp; });
+    }
+    if (['ready', 'solved', 'missed'].includes(cp.patternState)) {
+      this.state.patternState = cp.patternState;
+    } else if (this.bricks.some(b => b.kind === 'rune' && b.rune === this.state.patternAnswer && b.hp === 0)) {
+      this.state.patternState = 'solved';
     }
     if (Number.isFinite(cp.paddleX)) {
       const hw = this.paddleWidth * 0.5;
@@ -1349,12 +1358,11 @@ export class StarSurvivor {
     s.choiceMs = 0;
     if (s.pendingChoices > 0) {
       s.pendingChoices -= 1;
-      s.prevCrest = s.activeCrest;
-      s.activeCrest = COG_RUNES[(COG_RUNES.findIndex(r => r.id === s.activeCrest) + 1) % 3].id;
       s.choices = this.rollChoices();
       s.choiceCrests = this.rollCrests();
       s.choiceCrestsOwner = s.choices;
     } else {
+      s.activeCrest = COG_RUNES[(COG_RUNES.findIndex(r => r.id === s.prevCrest) + 1 + Math.floor(this.random() * 2)) % 3].id;
       s.choices = null;
       s.choiceCrests = null;
       s.choiceCrestsOwner = null;
@@ -1379,7 +1387,6 @@ export class StarSurvivor {
       this.profile?.credit(5);
       if (!s.choices) {
         s.prevCrest = s.activeCrest ?? 'star';
-        s.activeCrest = COG_RUNES[(COG_RUNES.findIndex(r => r.id === s.prevCrest) + 1 + Math.floor(this.random() * 2)) % 3].id;
         s.choices = this.rollChoices();
         s.choiceCrests = this.rollCrests();
         s.choiceCrestsOwner = s.choices;
@@ -1603,7 +1610,7 @@ export class StarSurvivor {
   snapshot() { return { ...this.state, mobs: this.mobs.length, gems: this.gems.length }; }
   exportCheckpoint() {
     const s = this.state;
-    return { level: s.level, xp: s.xp, xpNeeded: s.xpNeeded, hp: s.hp, maxHp: s.maxHp, kills: s.kills, eliteKills: s.eliteKills, score: s.score, x: Math.round(s.x), y: Math.round(s.y), perks: { ...s.perks } };
+    return { level: s.level, xp: s.xp, xpNeeded: s.xpNeeded, hp: s.hp, maxHp: s.maxHp, kills: s.kills, eliteKills: s.eliteKills, score: s.score, x: Math.round(s.x), y: Math.round(s.y), activeCrest: s.activeCrest, perks: { ...s.perks } };
   }
   restoreCheckpoint(cp) {
     if (!cp || !Number.isSafeInteger(cp.level) || cp.level < 1 || cp.level > 999 || !Number.isSafeInteger(cp.hp) || cp.hp < 1 || cp.hp > 10 || !Number.isSafeInteger(cp.score) || cp.score < 0) return false;
@@ -1615,6 +1622,7 @@ export class StarSurvivor {
     this.state.hp = Math.min(this.state.maxHp, cp.hp);
     this.state.kills = Number.isSafeInteger(cp.kills) && cp.kills >= 0 ? cp.kills : 0;
     this.state.eliteKills = Number.isSafeInteger(cp.eliteKills) && cp.eliteKills >= 0 ? cp.eliteKills : 0;
+    if (COG_RUNES.some(r => r.id === cp.activeCrest)) this.state.activeCrest = cp.activeCrest;
     if (cp.perks && typeof cp.perks === 'object') {
       for (const p of SURVIVOR_PERKS) {
         if (Number.isSafeInteger(cp.perks[p.id]) && cp.perks[p.id] >= 0 && cp.perks[p.id] <= 99) this.state.perks[p.id] = cp.perks[p.id];

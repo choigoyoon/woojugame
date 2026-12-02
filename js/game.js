@@ -217,6 +217,7 @@ export class Game {
     this.state.pendingPuzzle = false;
     this.state.brakeRemainingMs = 0;
     this.state.stumbleRemainingMs = 0;
+    this.runPuzzleOffset = Math.max(0, (this.wallet?.data?.progress?.stairs?.cleared ?? 0) - Math.floor(cp.count / CONFIG.puzzle.everySteps));
     this.state.nextPuzzle = Number.isSafeInteger(cp.nextPuzzle) && cp.nextPuzzle > cp.count ? cp.nextPuzzle : (Math.floor(cp.count / CONFIG.puzzle.everySteps) + 1) * CONFIG.puzzle.everySteps;
     this.state.nextBrake = Number.isSafeInteger(cp.nextBrake) && cp.nextBrake > cp.count ? cp.nextBrake : null;
     if (this.state.nextBrake === null) this.scheduleBrake();

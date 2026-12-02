@@ -113,20 +113,19 @@ export class PuzzleRenderer {
       if(id==='pat_gold')a.ellipse(90,6,24,24,'#fde04733');
       a.rect(-54,50,108,22,'#334155',8,'#0b132b');
     }else if(id==='balance'||id==='bal_right'||id==='bal_left'){
-      // Harbor Cargo Beam Scale Reasoning
-      a.poly([[-34,96],[0,32],[34,96]],'#1e3a8a','#0b132b',4);
-      const tilt=id==='bal_right'?0:id==='bal_left'?-.34:-.22;
+      // Harbor Cargo Seesaw Balance Scale Reasoning (crates sit flush on top of beam!)
+      a.poly([[-34,92],[0,34],[34,92]],'#1e3a8a','#0b132b',4);
+      a.ellipse(0,36,9,9,'#38bdf8','#0b132b',3);
+      const tilt=id==='bal_right'?0:id==='bal_left'?-.28:-.18;
       c.save();c.translate(0,34);c.rotate(tilt);
-      a.rect(-116,-7,232,14,'#ffbe0b',7,'#0b132b');
-      for(const sx of[-94,94]){
-        a.line([[sx,0],[sx,28]],'#0b132b',4);
-        a.rect(sx-34,26,68,12,'#38bdf8',6,'#0b132b');
-      }
-      // Base boxes: 2 on left, 1 on right
-      a.rect(-116,-2,26,26,'#fb923c',6,'#0b132b');a.rect(-88,-2,26,26,'#fb923c',6,'#0b132b');
-      a.rect(68,-2,26,26,'#fb923c',6,'#0b132b');
-      if(id==='bal_right'){a.rect(96,-2,26,26,'#00f5d4',6,'#0b132b');}
-      if(id==='bal_left'){a.rect(-102,-30,26,26,'#fb923c',6,'#0b132b');}
+      a.rect(-122,-7,244,14,'#ffbe0b',7,'#0b132b');
+      a.rect(-118,-15,64,8,'#38bdf8',4,'#0b132b');
+      a.rect(54,-15,64,8,'#38bdf8',4,'#0b132b');
+      // Base boxes sitting cleanly atop left & right trays: 2 on left, 1 on right
+      a.rect(-114,-43,28,28,'#fb923c',6,'#0b132b');a.rect(-84,-43,28,28,'#fb923c',6,'#0b132b');
+      a.rect(56,-43,28,28,'#fb923c',6,'#0b132b');
+      if(id==='bal_right'){a.rect(86,-43,28,28,'#00f5d4',6,'#0b132b');}
+      if(id==='bal_left'){a.rect(-99,-71,28,28,'#fb923c',6,'#0b132b');}
       c.restore();
     }else if(id==='circuit'||id==='cir_link'||id==='cir_cut'){
       // Lighthouse Searchlight Power Cable Circuit

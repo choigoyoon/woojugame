@@ -412,3 +412,80 @@ test('Non-stop cognitive boosters work across all modes, log 4-pillar executive 
   assert.equal(app.plaza.state.phase, 'success');
   assert.equal(readFunRecords(p).cog.memoryWins, 2);
 });
+
+test('Edge-case audit: consecutive Survivor level-ups keep combat prevCrest, Runner re-entry flashes blueprint, and checkpoints preserve cognitive state', () => {
+  const p = new Profile(memory());
+  p.setAgeBand('9-10');
+
+  // 1. StarSurvivor double level-up keeps combat-observed prevCrest across queued modals
+  const surv = new StarSurvivor(p, () => 0.25);
+  surv.setPaused(false);
+  const seenInCombat = surv.state.activeCrest;
+  surv.gainXp(25); // triggers 2 level-ups at once (pendingChoices === 1)
+  assert.equal(surv.state.pendingChoices, 1);
+  assert.equal(surv.state.prevCrest, seenInCombat);
+  const idx1 = surv.state.choiceCrests.indexOf(seenInCombat);
+  assert.equal(surv.choosePerk(idx1), true);
+  assert.ok(surv.state.choices, 'second queued level-up modal opened immediately');
+  assert.equal(surv.state.prevCrest, seenInCombat, 'second modal still tests the crest actually seen in combat');
+  const idx2 = surv.state.choiceCrests.indexOf(seenInCombat);
+  assert.equal(surv.choosePerk(idx2), true);
+  assert.equal(surv.state.choices, null);
+  assert.notEqual(surv.state.activeCrest, seenInCombat, 'activeCrest rotates only upon returning to combat');
+
+  // 2. Arcade.enter('runner') refreshes briefMs after returning from Lobby
+  const app = new Arcade(p, () => 0.3);
+  app.enter('runner');
+  for (let i = 0; i < 60; i++) app.advance(50);
+  assert.equal(app.runner.briefMs, 0);
+  app.home(false);
+  app.enter('runner');
+  assert.ok(app.runner.briefMs >= 2400, 're-entering Runner from Lobby flashes blueprint cue again');
+  app.advance(900);
+  app.home(false);
+
+  // 3. PlanetMerge, NeonBreaker, StarSurvivor & Stairs checkpoints preserve cognitive state
+  app.merge.state.targetTier = 4;
+  app.merge.state.resonances = 3;
+  app.merge.state.score = 120;
+  const mergeCp = app.merge.exportCheckpoint();
+  const merge2 = new PlanetMerge(p, () => 0.3);
+  assert.equal(merge2.restoreCheckpoint(mergeCp), true);
+  assert.equal(merge2.state.targetTier, 4);
+  assert.equal(merge2.state.resonances, 3);
+
+  app.breaker.state.patternState = 'solved';
+  app.breaker.state.score = 90;
+  const brkCp = app.breaker.exportCheckpoint();
+  const brk2 = new NeonBreaker(p, () => 0.3);
+  assert.equal(brk2.restoreCheckpoint(brkCp), true);
+  assert.equal(brk2.state.patternState, 'solved');
+
+  surv.state.activeCrest = 'orb';
+  const survCp = surv.exportCheckpoint();
+  const surv2 = new StarSurvivor(p, () => 0.3);
+  assert.equal(surv2.restoreCheckpoint(survCp), true);
+  assert.equal(surv2.state.activeCrest, 'orb');
+
+  // Stairs mid-run checkpoint after solving step 50 does not skip scenario[1] at step 100
+  p.data.progress.stairs.cleared = 1; // solved step 50 during this run
+  const stairs = app.stairs;
+  stairs.setPaused(false);
+  while (stairs.state.step < 60) {
+    if (stairs.state.mode === 'playing') {
+      if (stairs.state.facing !== stairs.nextDirection) stairs.act('turn');
+      stairs.act('climb');
+    } else if (stairs.state.mode === 'puzzle') {
+      const ans = SCENARIOS.find(sc => sc.id === stairs.state.puzzle.id).answer;
+      stairs.choose(stairs.state.puzzle.choices.indexOf(ans));
+      stairs.advance(1900);
+    } else {
+      stairs.advance(500);
+    }
+  }
+  p.data.progress.stairs.cleared = 1;
+  const stCp = stairs.exportCheckpoint();
+  const appReloaded = new Arcade(p, () => 0.3);
+  assert.equal(appReloaded.stairs.restoreCheckpoint(stCp), true);
+  assert.equal(appReloaded.stairs.runPuzzleOffset, 0, 'offset accounts for already-cleared step-50 puzzle');
+});

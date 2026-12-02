@@ -112,7 +112,7 @@ function advance(now){
   if(arcade.mode==='battle')arcade.battle.setAxis(input.axis());
   if(arcade.mode==='breaker'&&!arcade.breaker.state.over)arcade.breaker.setAxis(input.axis());
   if(arcade.mode==='shooter'&&!arcade.shooter.state.over)arcade.shooter.setAxes(input.axis(),(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0));
-  if(arcade.mode==='merge'&&!arcade.merge.state.over&&input.axis())arcade.merge.aim(arcade.merge.state.aimX+input.axis()*delta*.45);
+  if(arcade.mode==='merge'&&!arcade.merge.state.over&&input.axis())arcade.merge.aim(arcade.merge.state.aimX+input.axis()*delta*.68);
   if(arcade.mode==='survivor'&&!arcade.survivor.state.over&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.survivor.move(x,y);}
   if(arcade.mode==='plaza'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.plaza.move(x+y,y-x);}
   transition.update(delta);juice.update(delta);arcade.advance(delta);story.update(delta);events();
@@ -120,7 +120,18 @@ function advance(now){
   const survChoosing=arcade.mode==='survivor'&&Boolean(arcade.survivor.state.choices);
   if((funOver||survChoosing)&&(dragId!==null||input.active.size>0)){dragId=null;funView.joystick=null;arcade.survivor.release();input.reset();}
   const funPlaying=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&!funOver;
-  const playing=arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;audio.update(delta,playing);
+  const playing=arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;
+  const tempoScale=!playing?1
+    :arcade.mode==='runner'?(arcade.runner.state.goldMs>0?1.22:1.08+arcade.runner.state.slot*.04)
+    :arcade.mode==='battle'?(arcade.battle.state.powerMs>0?1.18:arcade.battle.entities.some(e=>e.kind==='boss')?1.14:1.06)
+    :arcade.mode==='stairs'?(arcade.stairs.state.mode===MODE.AUTO_CLIMB?1.22:1+Math.min(.16,arcade.stairs.state.combo*.008))
+    :arcade.mode==='plaza'?(arcade.plaza.isBoosting?1.16:1.06)
+    :arcade.mode==='shooter'?(arcade.shooter.enemies.some(e=>e.kind==='boss')?1.14:1+Math.min(.08,(arcade.shooter.state.wave-1)*.03))
+    :arcade.mode==='survivor'?(1+Math.min(.15,(arcade.survivor.state.level-1)*.025))
+    :arcade.mode==='breaker'?(1+Math.min(.14,arcade.breaker.state.combo*.015))
+    :arcade.mode==='merge'?(1+Math.min(.12,arcade.merge.state.combo*.03)):1;
+  audio.setTempoScale(tempoScale);
+  audio.update(delta,playing);
   if(arcade.mode==='stairs'){
     const landing=renderer.update(delta,input);audio.play(landing);if(landing)juiceEvent(landing);juice.trail(delta,renderer.pose.x,renderer.screenY(renderer.pose.y)-renderer.pose.lift,1.3,!!renderer.jump);
     if(arcade.stairs.state.mode===MODE.PUZZLE)puzzleView.update(delta);

@@ -8,7 +8,7 @@ export class Runner extends Adventure {
     super('runner',profile);this.items=new Pool(CONFIG.runner.itemLimit);this.buffer=new InputBuffer(1);
     this.state={paused:true,elapsedMs:0,coins:0,distance:0,y:0,vy:0,held:false,holdMs:0,coyoteMs:0,
       sentence:this.progress.cleared%SENTENCES.length,slot:0,goldMs:0,completed:0,misses:0,
-      spawnMs:900,obstacleMs:4600,invulnerableMs:0,squashMs:0,shakeMs:0,messageMs:0,message:'',serial:0,round:this.progress.cleared};
+      spawnMs:620,obstacleMs:3100,invulnerableMs:0,squashMs:0,shakeMs:0,messageMs:0,message:'',serial:0,round:this.progress.cleared};
     this.restore({items:{pool:this.items,validate:i=>i&&['word','obstacle','coin'].includes(i.kind)&&Number.isFinite(i.x)&&i.x>=-400&&i.x<=1100&&Number.isFinite(i.y)&&i.y>=0&&i.y<=1000&&Number.isInteger(i.slot)&&i.slot>=0&&i.slot<=2&&Number.isInteger(i.sentence)&&i.sentence>=0&&i.sentence<SENTENCES.length&&typeof i.dead==='boolean'&&Number.isFinite(i.bounce)}});
   }
   validState(s){return Number.isInteger(s.sentence)&&s.sentence>=0&&s.sentence<SENTENCES.length&&Number.isInteger(s.slot)&&s.slot>=0&&s.slot<=3&&s.y>=0&&s.y<500&&Math.abs(s.vy)<1500&&s.goldMs>=0&&s.goldMs<=CONFIG.runner.goldMs&&(s.slot===3)===(s.goldMs>0)&&s.spawnMs>=0&&s.spawnMs<=CONFIG.runner.spawnMs&&s.obstacleMs>=0&&s.obstacleMs<=4700&&s.round>=0&&s.round<=100000&&Number.isInteger(s.round);}
@@ -38,10 +38,10 @@ export class Runner extends Adventure {
     const oldY=s.y;
     if(s.y>0){s.holdMs+=ms;const g=s.held&&s.vy>0&&s.holdMs<c.holdMs?c.heldGravity:c.gravity;s.y+=s.vy*dt-.5*g*dt*dt;s.vy-=g*dt;
       if(s.y<=0){s.y=0;s.vy=0;s.squashMs=200;this.emit({type:'land'});}}
-    const speed=Math.min(c.maxSpeed,c.speed+s.round*3)*age.speedScale*(s.goldMs>0?1.3:1);s.distance+=speed*dt;
+    const speed=Math.min(c.maxSpeed,c.speed+s.round*6)*age.speedScale*(s.goldMs>0?1.38:1+s.slot*.06);s.distance+=speed*dt;
     s.spawnMs-=ms;s.obstacleMs-=ms;
     if(s.spawnMs<=0){
-      if(s.goldMs){for(let i=0;i<3;i++)this.spawn('coin',{x:820+i*64,y:750-Math.sin(i/2*Math.PI)*85});s.spawnMs=950;}
+      if(s.goldMs){for(let i=0;i<3;i++)this.spawn('coin',{x:820+i*64,y:750-Math.sin(i/2*Math.PI)*85});s.spawnMs=720;}
       else{this.spawn('word',{slot:s.slot,sentence:s.sentence});s.serial++;s.spawnMs=c.spawnMs;}
     }
     if(s.obstacleMs<=0){
@@ -49,7 +49,7 @@ export class Runner extends Adventure {
       if(!s.goldMs&&this.items.active.length<=c.itemLimit-4){
         for(const [dx,y]of[[-55,735],[0,678],[55,735]])this.spawn('coin',{x:850+dx,y});
       }
-      s.obstacleMs=Math.max(2600,4700-s.round*60);
+      s.obstacleMs=Math.max(1950,3400-s.round*70);
     }
     for(const item of this.items.active){
       item.x-=speed*dt;item.bounce=Math.max(0,item.bounce-ms);

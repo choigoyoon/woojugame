@@ -8,7 +8,7 @@ const positions=[[-2.8,-2.5],[.1,-3],[2.9,-2],[-3,.3],[2.9,.5],[-1.9,1.6],[1.5,1
 
 export class Plaza extends Adventure {
   constructor(profile){
-    super('plaza',profile);this.items=new Pool(CONFIG.plaza.itemLimit);this.hazards=new Pool(CONFIG.plaza.hazardLimit);
+    super('plaza',profile);this.items=new Pool(CONFIG.plaza.itemLimit);this.hazards=new Pool(CONFIG.plaza.hazardLimit);this.sprintMs=0;
     this.state={paused:true,elapsedMs:0,coins:0,round:this.progress.cleared,phase:'briefing',x:2.15,z:3.45,vx:0,vz:0,collectedA:0,collectedB:0,stunMs:0,flashMs:0,resultMs:0,remindMs:0,steps:0};
     this.populate();
     this.restore({items:{pool:this.items,validate:i=>i&&Object.hasOwn(GOODS,i.kind)&&Number.isFinite(i.x)&&Math.abs(i.x)<4&&Number.isFinite(i.z)&&Math.abs(i.z)<4&&typeof i.collected==='boolean'},hazards:{pool:this.hazards,validate:h=>h&&['x','z','baseX','baseZ','phase'].every(k=>Number.isFinite(h[k])&&Math.abs(h[k])<20)}});
@@ -35,7 +35,8 @@ export class Plaza extends Adventure {
   }
   remind(){if(this.state.paused)return;this.state.remindMs=4000;this.emit({type:'mission',speech:this.speech});}
   move(x,z){const length=Math.hypot(x,z);this.state.vx=length>1?x/length:x;this.state.vz=length>1?z/length:z;}
-  release(){this.state.vx=0;this.state.vz=0;}
+  release(){this.state.vx=0;this.state.vz=0;this.sprintMs=0;}
+  get isBoosting(){return (this.sprintMs??0)>=280;}
   collect(item){
     if(item.collected||this.state.phase!=='active')return;
     const s=this.state,index=this.mission.findIndex(m=>m.kind===item.kind);
@@ -49,8 +50,14 @@ export class Plaza extends Adventure {
     if(s.phase==='retry'){s.resultMs-=ms;if(s.resultMs<=0){s.collectedA=0;s.collectedB=0;s.x=2.15;s.z=3.45;s.phase='briefing';this.populate();this.emit({type:'mission',speech:this.speech});this.dirty=true;}return;}
     if(s.phase==='success'){s.resultMs+=ms;return;}
     if(s.phase!=='active')return;
-    for(const h of this.hazards.active){h.x=h.baseX+Math.sin(s.elapsedMs*age.speedScale/900+h.phase)*1.25;h.z=h.baseZ+Math.cos(s.elapsedMs*age.speedScale/1400+h.phase)*.4;}
-    if(!s.stunMs){s.x=clamp(s.x+s.vx*c.speed*dt,-3.6,3.6);s.z=clamp(s.z+s.vz*c.speed*dt,-3.6,3.6);s.steps+=Math.hypot(s.vx,s.vz)*ms;}
+    for(const h of this.hazards.active){h.x=h.baseX+Math.sin(s.elapsedMs*age.speedScale/660+h.phase)*1.32;h.z=h.baseZ+Math.cos(s.elapsedMs*age.speedScale/1020+h.phase)*.46;}
+    if(!s.stunMs){
+      const mag=Math.hypot(s.vx,s.vz);
+      this.sprintMs=mag>.78?Math.min(1000,(this.sprintMs??0)+ms):Math.max(0,(this.sprintMs??0)-ms*2);
+      const boost=this.sprintMs>=280?c.boostMultiplier??1.24:1;
+      const spd=c.speed*age.speedScale*boost;
+      s.x=clamp(s.x+s.vx*spd*dt,-3.6,3.6);s.z=clamp(s.z+s.vz*spd*dt,-3.6,3.6);s.steps+=mag*ms;
+    }
     for(const h of this.hazards.active)if(!s.stunMs&&Math.hypot(s.x-h.x,s.z-h.z)<(c.radius+c.hazardRadius)*CONFIG.engine.hurtScale){s.stunMs=650;s.flashMs=450;this.emit({type:'bump'});}
     if(!s.stunMs){
       // At most one item per tick: nearest target wins; non-target decoys gently bounce off shield instead of resetting the stage!

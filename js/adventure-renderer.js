@@ -105,6 +105,21 @@ export class AdventureRenderer {
       }
     }else{
       c.fillStyle=zone===2?'#0f172a38':'#0ea5e918';c.fillRect(0,0,720,922);
+      // Fast-scrolling Midground Cloud Wisps & Sky-Rail Signal Pylons over the painted backdrop for unmistakable forward velocity!
+      for(let i=0;i<5;i++){
+        const cx=((i*235-d*.52)%1175+1175)%1175-220,cy=265+(i%3)*78;
+        c.save();c.globalAlpha=.38;
+        a.rect(cx,cy,138+(i%2)*44,24,'#ffffff',12);
+        a.ellipse(cx+44,cy-4,34,18,'#ffffff');
+        c.restore();
+      }
+      for(let i=0;i<3;i++){
+        const gx=((i*340-d*.92)%1020+1020)%1020-160;
+        a.rect(gx,642,14,230,'#0b132b99',4);
+        a.rect(gx+3,646,8,222,'#38bdf888',3);
+        a.rect(gx-20,632,54,18,'#1e293bdd',8,'#00f5d4');
+        a.ellipse(gx+7,641,5,5,s.goldMs||s.slot>=2?'#fde047':'#00f5d4');
+      }
     }
     // Cel-Shaded Sky-Rail Viaduct over Shimmering Starlight Harbor Ocean (replaces the 410px dark wall!)
     c.fillStyle=a.gradient(0,922,0,1280,['#0284c7','#1d4ed8','#0f172a']);
@@ -133,12 +148,14 @@ export class AdventureRenderer {
         a.poly([[cx,880],[cx+18,887],[cx,894],[cx+6,887]],s.goldMs?'#fff18a':'#ffffff','#0b132b',2.5);
       }
     }
-    // High-speed arcade action lines when jumping high or in Gold Rush!
-    if(!this.reduced&&(s.goldMs>0||s.y>45||this.wagonHitMs>0)){
-      c.save();c.globalAlpha=s.goldMs>0?.45:.25;
-      for(let i=0;i<10;i++){
-        const ly=260+(i*67)%580,lx=((720-(t*1.6+i*193)%860));
-        a.line([[lx,ly],[lx+95+(i%3)*45,ly]],s.goldMs>0?'#fff39e':'#9efff0',s.goldMs>0?4:2.5);
+    // Continuous High-Speed Arcade Wind Streaks scaling with booster stages & Gold Rush!
+    if(!this.reduced){
+      const streakCount=s.goldMs>0?14:6+s.slot*2;
+      c.save();c.globalAlpha=s.goldMs>0?.52:.22+s.slot*.06;
+      for(let i=0;i<streakCount;i++){
+        const ly=240+(i*61)%610,lx=740-((d*(1.35+(i%3)*.22)+i*197)%940);
+        const len=s.goldMs>0?135+(i%3)*55:72+s.slot*20+(i%3)*28;
+        a.line([[lx,ly],[lx+len,ly]],s.goldMs>0?'#fff39e':i%2===0?'#ffffff':'#7effe8',s.goldMs>0?4:2.4);
       }
       c.restore();
     }
@@ -239,6 +256,17 @@ export class AdventureRenderer {
     }
     const squash=s.squashMs?Math.sin(s.squashMs/200*Math.PI):0,scale=s.goldMs?1.38:.86;
     const jumpFactor=Math.min(1.15,s.y/82),pitch=this.reduced?0:Math.max(-.22,Math.min(.24,-s.vy/2300));
+    // Sonic Speed Afterimage Ghosts behind Star Pilot Uju!
+    if(!this.reduced&&(s.goldMs>0||s.slot>=1||s.y>14)){
+      const ghosts=s.goldMs>0?2:1;
+      for(let gIdx=ghosts;gIdx>=1;gIdx--){
+        c.save();
+        c.translate(CONFIG.runner.playerX-gIdx*34,870-Math.max(0,s.y-gIdx*10));
+        c.globalAlpha=(s.goldMs>0?.34:.22)/gIdx;
+        a.toy(0,0,scale*.96,{time:t-gIdx*45,run:s.y<=0,jump:jumpFactor,pitch,squash:0,gold:s.goldMs>0,glow:1,palette:this.profile.palette});
+        c.restore();
+      }
+    }
     c.save();c.translate(CONFIG.runner.playerX,870-s.y);
     if(s.goldMs||s.slot>0){
       const auraR=s.goldMs?165:75+s.slot*22;
@@ -418,11 +446,17 @@ export class AdventureRenderer {
     this.captain??={kind:'captain',x:0,z:3.15};this.scene.push(this.captain);this.scene.sort((x,y)=>(x.x+x.z)-(y.x+y.z));
     for(const o of this.scene){const p=this.iso(o.x,o.z);
       if(o.kind==='player'){
-        const moving=Math.hypot(s.vx,s.vz)>.08;
+        const moving=Math.hypot(s.vx,s.vz)>.08,boosting=Boolean(this.plaza.isBoosting)&&moving;
         const scanR=32+Math.sin(t/160)*5;
-        c.save();c.strokeStyle=this.plaza.ready?'#ffe875':'#00f5d488';c.lineWidth=2.5;
-        c.beginPath();c.ellipse(p.x,p.y,scanR,scanR*.45,0,0,Math.PI*2);c.stroke();c.restore();
-        a.ellipse(p.x,p.y,29,13,'#c4fff0');
+        c.save();c.strokeStyle=boosting?'#fde047':this.plaza.ready?'#ffe875':'#00f5d488';c.lineWidth=boosting?3.8:2.5;
+        c.beginPath();c.ellipse(p.x,p.y,scanR+(boosting?8:0),(scanR+(boosting?8:0))*.45,0,0,Math.PI*2);c.stroke();c.restore();
+        a.ellipse(p.x,p.y,29,13,boosting?'#fef08a':'#c4fff0');
+        if(!this.reduced&&boosting){
+          const trailIso=this.iso(s.x-s.vx*.26,s.z-s.vz*.26);
+          c.save();c.globalAlpha=.28;
+          a.toy(trailIso.x,trailIso.y,.69,{time:t-45,run:true,turn:s.vx-s.vz,palette:this.profile.palette});
+          c.restore();
+        }
         // Magnetic Tractor Beam towards nearby target parts!
         if(s.phase==='active'){
           for(const item of this.plaza.items.active){

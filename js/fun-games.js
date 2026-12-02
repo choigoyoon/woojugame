@@ -125,13 +125,13 @@ export class PlanetMerge {
     });
     this.state.currentTier = this.state.nextTier;
     this.state.nextTier = Math.floor(this.random() * 4);
-    this.state.cooldownMs = 360;
+    this.state.cooldownMs = 195;
     this.emit({ type: 'jump', noteIndex: tier, x: this.state.aimX, y: 248, callout: false });
     return true;
   }
   stepPhysics(dt) {
     const s = this.state;
-    const left = 64, right = 656, bottom = 1096, gravity = 1380;
+    const left = 64, right = 656, bottom = 1096, gravity = 1680;
     for (const o of this.orbs) {
       o.ageMs += dt * 1000;
       o.vy += gravity * dt;
@@ -368,7 +368,7 @@ export class NeonBreaker {
       elapsedMs: 0,
     };
     this.buildWave(1);
-    this.spawnBall(360, 1045, 200, -560);
+    this.spawnBall(360, 1045, 245, -660);
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) this.state.axis = 0; }
   restart() { this.reset(); this.state.paused = false; return true; }
@@ -400,7 +400,7 @@ export class NeonBreaker {
         const hp = bossCore ? 3 + wave : bomb ? 1 : patrol ? 2 + Math.floor(wave / 2) : r < 2 ? 2 : 1;
         this.bricks.push({
           x, y, w: 82, h: 44, hp, maxHp: hp,
-          vx: patrol ? (r % 2 === 0 ? 96 : -96) : 0,
+          vx: patrol ? (r % 2 === 0 ? 136 : -136) : 0,
           kind: bossCore ? 'core' : bomb ? 'bomb' : 'normal',
           color: bossCore ? '#ffbe0b' : bomb ? '#ff2a6d' : patrol ? '#38bdf8' : BRICK_COLORS[(r + c * (archetype === 3 ? 1 : 0) + wave) % BRICK_COLORS.length],
           hitMs: 0,
@@ -453,8 +453,8 @@ export class NeonBreaker {
   tick(dt) {
     const s = this.state, hw = this.paddleWidth * 0.5;
     s.paddleBounceMs = Math.max(0, (s.paddleBounceMs ?? 0) - dt * 1000);
-    if (s.axis) s.targetX = clamp(s.targetX + s.axis * 680 * dt, 42 + hw, 678 - hw);
-    s.paddleX += (s.targetX - s.paddleX) * Math.min(1, dt * 26);
+    if (s.axis) s.targetX = clamp(s.targetX + s.axis * 840 * dt, 42 + hw, 678 - hw);
+    s.paddleX += (s.targetX - s.paddleX) * Math.min(1, dt * 36);
     s.paddleX = clamp(s.paddleX, 42 + hw, 678 - hw);
     for (const b of this.bricks) {
       if (b.hitMs > 0) b.hitMs = Math.max(0, b.hitMs - dt * 1000);
@@ -514,7 +514,7 @@ export class NeonBreaker {
       // Paddle bounce (preserve minimum horizontal angle so center catches never loop vertically!)
       if (ball.vy > 0 && ball.y + ball.r >= 1076 && ball.y - ball.r <= 1108 && Math.abs(ball.x - s.paddleX) <= hw + ball.r) {
         const hitOffset = clamp((ball.x - s.paddleX) / hw, -0.92, 0.92);
-        const speed = Math.min(790, Math.hypot(ball.vx, ball.vy) * 1.012);
+        const speed = Math.min(920, Math.hypot(ball.vx, ball.vy) * 1.028);
         const minAng = 0.26;
         let angle = hitOffset * 1.08;
         if (Math.abs(angle) < minAng) angle = (Math.abs(hitOffset) > 0.03 ? Math.sign(hitOffset) : (ball.vx >= 0 ? 1 : -1)) * minAng;
@@ -552,7 +552,7 @@ export class NeonBreaker {
       this.profile?.credit(20);
       this.buildWave(s.wave);
       this.balls.length = 0;
-      this.spawnBall(s.paddleX, 1045, 220, -590);
+      this.spawnBall(s.paddleX, 1045, 260, -690);
       this.emit({ type: 'wave-clear', final: true, coins: 20, x: 360, y: 520, callout: ['★ 운석 방벽 돌파! ★', '#fde047'] });
       return;
     }
@@ -563,7 +563,7 @@ export class NeonBreaker {
         s.over = true;
         this.emit({ type: 'stumble', x: s.paddleX, y: 1090 });
       } else {
-        this.spawnBall(s.paddleX, 1045, 205 * (this.random() < 0.5 ? 1 : -1), -560);
+        this.spawnBall(s.paddleX, 1045, 245 * (this.random() < 0.5 ? 1 : -1), -660);
         this.emit({ type: 'bump', x: s.paddleX, y: 1090 });
       }
     }
@@ -652,8 +652,8 @@ export class GalaxyShooter {
       invulnMs: 0,
       muzzleMs: 0,
       shotMs: 0,
-      spawnMs: 500,
-      bossTimerMs: 12000,
+      spawnMs: 280,
+      bossTimerMs: 9600,
       wave: 1,
       score: 0,
       best: this.best,
@@ -682,8 +682,8 @@ export class GalaxyShooter {
       this.bullets.push({
         x: s.x + Math.sin(ang) * 40,
         y: s.y - 42,
-        vx: Math.sin(ang) * 920,
-        vy: -Math.cos(ang) * 920,
+        vx: Math.sin(ang) * 1080,
+        vy: -Math.cos(ang) * 1080,
         dmg: p >= 3 ? 14 : 11,
         homing: false,
       });
@@ -707,23 +707,23 @@ export class GalaxyShooter {
       for (let i = -1; i <= 1; i++) {
         this.enemies.push({
           kind: 'fighter', x: clamp(baseX + i * 95, 75, 645), y: -40 - Math.abs(i) * 45,
-          vx: 0, vy: (195 + s.wave * 15) * spdScale, hp: 22 + s.wave * 6, maxHp: 22 + s.wave * 6,
-          r: 32, shootMs: 900 + Math.abs(i) * 280, hitMs: 0, phase: this.random() * 6.28,
+          vx: 0, vy: (255 + s.wave * 18) * spdScale, hp: 22 + s.wave * 6, maxHp: 22 + s.wave * 6,
+          r: 32, shootMs: 820 + Math.abs(i) * 240, hitMs: 0, phase: this.random() * 6.28,
         });
       }
     } else if (roll < 0.78) {
       for (let i = 0; i < 2; i++) {
         this.enemies.push({
           kind: 'meteor', x: 120 + this.random() * 480, y: -50 - i * 70,
-          vx: (this.random() - 0.5) * 90, vy: (230 + s.wave * 14) * spdScale, hp: 36 + s.wave * 8, maxHp: 36 + s.wave * 8,
+          vx: (this.random() - 0.5) * 115, vy: (295 + s.wave * 16) * spdScale, hp: 36 + s.wave * 8, maxHp: 36 + s.wave * 8,
           r: 38, shootMs: 99999, hitMs: 0, phase: this.random() * 6.28,
         });
       }
     } else {
       this.enemies.push({
         kind: 'cruiser', x: 140 + this.random() * 440, y: -60,
-        vx: 95 * (this.random() < 0.5 ? 1 : -1), vy: 125 * spdScale, hp: 85 + s.wave * 18, maxHp: 85 + s.wave * 18,
-        r: 48, shootMs: 750, hitMs: 0, phase: 0,
+        vx: 125 * (this.random() < 0.5 ? 1 : -1), vy: 165 * spdScale, hp: 85 + s.wave * 18, maxHp: 85 + s.wave * 18,
+        r: 48, shootMs: 680, hitMs: 0, phase: 0,
       });
     }
   }
@@ -744,16 +744,16 @@ export class GalaxyShooter {
       if (this.explosions[i].life <= 0) this.explosions.splice(i, 1);
     }
     if (s.axisX || s.axisY) {
-      s.targetX = clamp(s.targetX + s.axisX * 560 * dt, 64, 656);
-      s.targetY = clamp(s.targetY + s.axisY * 560 * dt, 220, 1140);
+      s.targetX = clamp(s.targetX + s.axisX * 740 * dt, 64, 656);
+      s.targetY = clamp(s.targetY + s.axisY * 740 * dt, 220, 1140);
     }
-    s.x += (s.targetX - s.x) * Math.min(1, dt * 22);
-    s.y += (s.targetY - s.y) * Math.min(1, dt * 22);
+    s.x += (s.targetX - s.x) * Math.min(1, dt * 32);
+    s.y += (s.targetY - s.y) * Math.min(1, dt * 32);
     s.invulnMs = Math.max(0, s.invulnMs - ms);
     s.shotMs -= ms;
     if (s.shotMs <= 0) {
       this.fire();
-      s.shotMs = s.power >= 3 ? 135 : 155;
+      s.shotMs = s.power >= 3 ? 106 : 126;
     }
 
     const hasBoss = this.enemies.some(e => e.kind === 'boss');
@@ -762,9 +762,9 @@ export class GalaxyShooter {
       s.spawnMs -= ms;
       if (s.bossTimerMs <= 0) {
         this.spawnBoss();
-      } else if (s.spawnMs <= 0 && this.enemies.length < 14) {
+      } else if (s.spawnMs <= 0 && this.enemies.length < 15) {
         this.spawnSquadron();
-        s.spawnMs = Math.max(850, 1550 - s.wave * 80);
+        s.spawnMs = Math.max(660, 1180 - s.wave * 80);
       }
     }
 
@@ -1055,9 +1055,9 @@ export class StarSurvivor {
       best: this.best,
       bladeAngle: 0,
       shotMs: 0,
-      lightningMs: 1650,
-      novaMs: 2200,
-      spawnMs: 400,
+      lightningMs: 1450,
+      novaMs: 1850,
+      spawnMs: 160,
       magnetMs: 0,
       choices: null,
       pendingChoices: 0,
@@ -1106,7 +1106,7 @@ export class StarSurvivor {
       y: my,
       hp, maxHp: hp,
       r: elite ? 42 : speeder ? 22 : 27,
-      speed: (elite ? 92 : speeder ? 168 : 118 + Math.min(60, s.level * 5)) * age.speedScale,
+      speed: (elite ? 114 : speeder ? 206 : 148 + Math.min(72, s.level * 6)) * age.speedScale,
       elite, speeder, hitMs: 0, knockX: 0, knockY: 0,
     });
   }
@@ -1205,13 +1205,13 @@ export class StarSurvivor {
       this.dmgNums[i].y -= 38 * dt;
       if (this.dmgNums[i].life <= 0) this.dmgNums.splice(i, 1);
     }
-    s.bladeAngle += dt * (3.6 + Math.min(3.5, s.level * 0.32 + (perks.chakram ?? 0) * 0.45));
+    s.bladeAngle += dt * (4.6 + Math.min(3.8, s.level * 0.36 + (perks.chakram ?? 0) * 0.5));
     if (s.choices) {
       s.choiceMs = (s.choiceMs ?? 0) + ms;
       if (s.choiceMs >= 10000) this.choosePerk(0);
       return;
     }
-    const moveSpd = 305 * (1 + Math.min(0.54, (perks.haste ?? 0) * 0.18));
+    const moveSpd = 355 * ageRules(this.profile).speedScale * (1 + Math.min(0.54, (perks.haste ?? 0) * 0.18));
     s.x = clamp(s.x + s.vx * moveSpd * dt, 58, 662);
     s.y = clamp(s.y + s.vz * moveSpd * dt, 168, 1175);
     s.invulnMs = Math.max(0, s.invulnMs - ms);
@@ -1220,9 +1220,9 @@ export class StarSurvivor {
     // Spawn swarm
     s.spawnMs -= ms;
     if (s.spawnMs <= 0) {
-      const batch = s.level >= 4 ? 3 : 2;
+      const batch = s.level >= 3 ? 3 : 2;
       for (let i = 0; i < batch; i++) this.spawnMob();
-      s.spawnMs = Math.max(380, 920 - s.level * 55);
+      s.spawnMs = Math.max(310, 700 - s.level * 50);
     }
 
     // Periodic Solar Nova Shockwave Ring (unlocked via 'nova' perk or Lv.6+)
@@ -1262,18 +1262,18 @@ export class StarSurvivor {
       for (let k = 0; k < count; k++) {
         const ang = baseAng + (k - (count - 1) * 0.5) * 0.19;
         if (this.shots.length < 64) {
-          this.shots.push({ x: s.x, y: s.y - 24, vx: Math.cos(ang) * 740, vy: Math.sin(ang) * 740, dmg: 16 + s.level * 4 + (perks.blaster ?? 0) * 5, life: 950 });
+          this.shots.push({ x: s.x, y: s.y - 24, vx: Math.cos(ang) * 880, vy: Math.sin(ang) * 880, dmg: 16 + s.level * 4 + (perks.blaster ?? 0) * 5, life: 950 });
         }
       }
       if (s.level >= 4) {
         for (let r = 0; r < 6; r++) {
           const ang = s.bladeAngle + (r * Math.PI) / 3;
           if (this.shots.length < 64) {
-            this.shots.push({ x: s.x, y: s.y - 24, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, dmg: 14 + s.level * 3, life: 520 });
+            this.shots.push({ x: s.x, y: s.y - 24, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, dmg: 14 + s.level * 3, life: 520 });
           }
         }
       }
-      s.shotMs = Math.max(175, 420 - s.level * 22 - (perks.blaster ?? 0) * 32);
+      s.shotMs = Math.max(150, 325 - s.level * 20 - (perks.blaster ?? 0) * 30);
       this.emit({ type: 'shot', powered: s.level >= 3 || (perks.blaster ?? 0) > 0, x: s.x, y: s.y });
     }
 

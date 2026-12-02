@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Profile } from '../js/profile.js';
 import { Arcade, PLAY_MODES } from '../js/arcade.js';
+import { CONFIG } from '../js/config.js';
+import { Audio } from '../js/audio.js';
 import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS } from '../js/fun-games.js';
 
 const memory = () => {
@@ -249,4 +251,51 @@ test('GalaxyShooter Wave 2+ UFO Boss telegraphs laser warning before firing beam
   assert.ok(Math.abs(merge.orbs[0].squash) > 0, 'dropped planet starts with elastic squash');
   for (let i = 0; i < 80; i++) merge.advance(25);
   assert.ok(merge.sparks.length >= 0 && merge.orbs[0].y > 500, 'planet settles with jelly spring physics');
+});
+
+test('Arcade high-speed overhaul boosts 9-10/11+ velocity, activates Plaza jet-sprint, and scales BGM tempo while preserving 7-8 safety', () => {
+  const young = new Profile(memory()); young.setAgeBand('7-8');
+  const standard = new Profile(memory()); standard.setAgeBand('9-10');
+  const ace = new Profile(memory()); ace.setAgeBand('11');
+
+  const appYoung = new Arcade(young, () => 0.3);
+  const appStd = new Arcade(standard, () => 0.3);
+  const appAce = new Arcade(ace, () => 0.3);
+
+  for (const app of [appYoung, appStd, appAce]) {
+    app.enter('runner');
+    for (let i = 0; i < 20; i++) app.advance(50);
+  }
+  assert.ok(appYoung.runner.state.distance < 250, '7-8 preset preserves gentle safety speed');
+  assert.ok(appStd.runner.state.distance >= 305, '9-10 standard preset runs at 310+ px/s arcade speed');
+  assert.ok(appAce.runner.state.distance >= 365, '11+ ace preset runs at 370+ px/s supersonic speed');
+
+  // Plaza Jet-Sprint Overdrive kicks in on sustained full-tilt movement and resets on release
+  appStd.home(false);
+  assert.equal(appStd.enter('plaza'), true);
+  appStd.plaza.start();
+  appStd.plaza.hazards.clear();
+  appStd.plaza.items.clear();
+  appStd.plaza.state.x = -2.5; appStd.plaza.state.z = 2.0;
+  appStd.plaza.move(1, 0);
+  for (let i = 0; i < 8; i++) appStd.advance(50);
+  assert.equal(appStd.plaza.isBoosting, true, 'Plaza jet-sprint activated after sustained tilt');
+  appStd.plaza.release();
+  assert.equal(appStd.plaza.isBoosting, false, 'Plaza jet-sprint resets cleanly on release');
+
+  // PlanetMerge rapid-fire drop cooldown <= 200ms & compressed Battle Harbor Round 1
+  appStd.advance(500);
+  appStd.home(false);
+  assert.equal(appStd.enter('merge'), true);
+  assert.equal(appStd.merge.drop(360), true);
+  for (let i = 0; i < 4; i++) appStd.advance(50);
+  assert.equal(appStd.merge.drop(400), true, 'PlanetMerge allows snappy rapid-fire drops within 200ms');
+  assert.ok(CONFIG.harbor.bossTimes[0] <= 55000 && CONFIG.battle.speed >= 6, 'Battle Harbor dead time compressed and bridge speed boosted');
+
+  // Dynamic BGM tempo scaling respects 15-minute calm override
+  const audio = new Audio(standard);
+  audio.setTempoScale(1.2);
+  assert.equal(audio.sequencer.tempoScale, 1.2);
+  audio.setMode('runner');
+  assert.equal(audio.sequencer.tempoScale, 1, 'tempoScale resets cleanly on mode switch');
 });

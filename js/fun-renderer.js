@@ -293,7 +293,8 @@ export class FunRenderer {
   // ==========================================================================
   renderShooter(canHome) {
     const a = this.art, c = a.c, g = this.arcade.shooter, s = g.state;
-    const rawScroll = this.reduced ? 0 : this.time * 0.085;
+    const bossActive = g.enemies.some(e => e.kind === 'boss');
+    const rawScroll = this.reduced ? 0 : this.time * (bossActive ? 0.28 : 0.22);
     const period = 2560;
     const offset = rawScroll % period;
     // Seamless mirrored vertical scroll (top meets top, bottom meets bottom — zero horizontal seam!)
@@ -315,11 +316,12 @@ export class FunRenderer {
     }
     // High-speed 2-layer Parallax Warp Star Streaks!
     if (!this.reduced) {
-      for (let i = 0; i < 22; i++) {
+      const warpMult = bossActive ? 1.32 : 1;
+      for (let i = 0; i < 28; i++) {
         const fast = i % 3 === 0;
         const sx = (i * 157 + 31) % 696 + 12;
-        const sy = ((i * 211 + this.time * (fast ? 0.58 : 0.26)) % 1340) - 40;
-        a.line([[sx, sy], [sx, sy + (fast ? 28 : 12)]], fast ? '#7dd3fc88' : '#fde04755', fast ? 3 : 2);
+        const sy = ((i * 211 + this.time * (fast ? 0.96 : 0.44) * warpMult) % 1360) - 60;
+        a.line([[sx, sy], [sx, sy + (fast ? 46 : 18) * warpMult]], fast ? '#7dd3fcaa' : '#fde04766', fast ? 3.2 : 2);
       }
     }
 
@@ -531,8 +533,20 @@ export class FunRenderer {
       this.drawSpriteFit('sawblade', bx, by, 54, this.time / 48);
     }
 
-    // Hand-Painted Star Pilot Uju with Dynamic 2-Frame Run Animation & Hurt/Solar Forms!
+    // Hand-Painted Star Pilot Uju with Dynamic 2-Frame Run Animation, Speed Afterimage & Hurt/Solar Forms!
     const moving = Math.hypot(s.vx, s.vz) > 0.05;
+    if (!this.reduced && moving) {
+      c.save();
+      c.globalAlpha = 0.26;
+      a.toy(s.x - s.vx * 22, s.y + 22 - s.vz * 22, 0.65, {
+        time: this.time - 45,
+        run: true,
+        gold: s.level >= 7 || (perks.haste ?? 0) > 0,
+        turn: s.vx < -0.08 ? -0.35 : s.vx > 0.08 ? 0.12 : 0,
+        palette: this.profile.palette,
+      });
+      c.restore();
+    }
     a.toy(s.x, s.y + 22, 0.68, {
       time: this.time,
       run: moving,

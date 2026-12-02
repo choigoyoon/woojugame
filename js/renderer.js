@@ -447,6 +447,19 @@ export class Renderer {
       c.beginPath(); c.ellipse(x, sy - lift - 95, 88 + Math.sin(this.time / 100) * 5, 112, -0.2, 0, TAU); c.stroke();
       c.restore();
     }
+    if (!this.reducedMotion && (this.game.state.mode === MODE.AUTO_CLIMB || (this.jump && this.game.state.combo >= 6))) {
+      c.save(); c.globalAlpha = 0.28;
+      c.translate(x - state.facing * 20, sy - lift * 0.55 + 24);
+      this.art.toy(0, 0, 1.24, {
+        time: this.time - 40,
+        run: true,
+        jump: flight,
+        turn: state.facing * 0.45,
+        gold: true,
+        palette,
+      });
+      c.restore();
+    }
     c.save(); c.translate(x, sy - lift + breath);
     this.art.toy(0, 0, 1.32, {
       time: this.time,
@@ -580,13 +593,16 @@ export class Renderer {
       c.translate(Math.sin(this.time * 0.11) * amplitude * this.shake / CONFIG.motion.shakeMs, Math.cos(this.time * 0.08) * amplitude * this.shake / CONFIG.motion.shakeMs);
     }
     for (let i = this.game.steps.length - 1; i >= 0; i -= 1) this.platform(this.game.steps[i]);
-    if (!this.reducedMotion && (this.game.state.combo >= 5 || this.game.state.mode === MODE.AUTO_CLIMB)) {
+    if (!this.reducedMotion && (this.game.state.combo >= 2 || this.game.state.mode === MODE.AUTO_CLIMB)) {
+      const auto = this.game.state.mode === MODE.AUTO_CLIMB;
+      const lineCount = auto ? 14 : Math.min(12, 4 + Math.floor(this.game.state.combo / 2) * 2);
+      const spd = auto ? 2.6 : 1.5 + Math.min(1.1, this.game.state.combo * 0.06);
       c.save();
-      c.globalAlpha = this.game.state.mode === MODE.AUTO_CLIMB ? 0.5 : Math.min(0.38, this.game.state.combo * 0.025);
-      for (let i = 0; i < 8; i += 1) {
-        const lx = i < 4 ? 26 + i * 22 : 616 + (i - 4) * 22;
-        const ly = 220 + ((this.time * 1.4 + i * 170) % 680);
-        this.rect(lx, ly, 4, 85, this.game.state.mode === MODE.AUTO_CLIMB ? '#00f5d4' : '#ffbe0b', 2);
+      c.globalAlpha = auto ? 0.58 : Math.min(0.45, 0.16 + this.game.state.combo * 0.025);
+      for (let i = 0; i < lineCount; i += 1) {
+        const lx = i % 2 === 0 ? 22 + ((i * 19) % 86) : 612 + ((i * 23) % 86);
+        const ly = 205 + ((this.time * spd + i * 143) % 720);
+        this.rect(lx, ly, auto ? 5 : 3.5, auto ? 120 : 75 + (i % 3) * 22, auto ? '#00f5d4' : i % 3 === 0 ? '#ffffff' : '#ffbe0b', 2);
       }
       c.restore();
     }

@@ -191,6 +191,18 @@ export class BattleRenderer {
       a.rect(l.x-w*.65,l.y-h,r.x-l.x+w,h*.08,'#ff2a6d',3,'#0b132b');
       a.rect(l.x,l.y-h+65*s,r.x-l.x,15*s,'#ffbe0b',2,'#0b132b');
     }
+    // High-Speed Perspective Bridge Warp Streaks skimming toward the camera!
+    if(!this.reduced){
+      const fever=this.game.state.powerMs>0;
+      c.save();c.globalAlpha=fever?.52:.3;
+      for(let i=0;i<(fever?14:10);i++){
+        const side=i%2?1:-1,laneX=side*(1.34+(i%3)*.16);
+        const z=((48-(distance*(fever?2.6:1.9)+i*7.3)%50)+50)%50-2;
+        const p0=this.project(laneX,z,24+(i%3)*26),p1=this.project(laneX,z+(fever?4.6:3.1),24+(i%3)*26);
+        a.line([[p0.x,p0.y],[p1.x,p1.y]],fever?'#00f5d4':'#ffffff',Math.max(1.5,3.8*p0.s));
+      }
+      c.restore();
+    }
     c.globalAlpha=1;
   }
   gate(gate) {

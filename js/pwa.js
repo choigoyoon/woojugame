@@ -4,9 +4,11 @@ export function setupPWA(beforeReload = () => {}) {
   // The optional standalone export has no service-worker files; Pages serves the root app.
   if(location.pathname.includes('/dist/'))return;
   let applying=false;
+  const watched=new WeakSet();
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applying)location.reload();});
-  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>navigator.serviceWorker.getRegistration('./')).then(registration=>{
-    if(!registration)return;
+  function attach(registration){
+    if(!registration||watched.has(registration))return;
+    watched.add(registration);
     function offer(){
       if(!registration.waiting||!navigator.serviceWorker.controller)return;
       let banner=document.querySelector('#app-update');if(banner)return;
@@ -17,6 +19,16 @@ export function setupPWA(beforeReload = () => {}) {
       apply.addEventListener('click',()=>{beforeReload();applying=true;registration.waiting?.postMessage({type:'ACTIVATE'});});
       later.addEventListener('click',()=>banner.remove());banner.append(label,apply,later);document.body.append(banner);
     }
-    offer();registration.addEventListener('updatefound',()=>{const installing=registration.installing;installing?.addEventListener('statechange',()=>{if(installing.state==='installed')offer();});});
-  }).catch(()=>{/* Initial offline/private sessions remain playable from loaded assets. */});
+    function checkOffer(){offer();queueMicrotask(offer);}
+    function track(worker){
+      if(!worker)return;
+      if(worker.state==='installed'){checkOffer();return;}
+      worker.addEventListener('statechange',()=>{if(worker.state==='installed')checkOffer();});
+    }
+    checkOffer();
+    track(registration.installing);
+    registration.addEventListener('updatefound',()=>{checkOffer();track(registration.installing);});
+  }
+  navigator.serviceWorker.getRegistration().then(attach).catch(()=>{});
+  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(attach).catch(()=>{/* Initial offline/private sessions remain playable from loaded assets. */});
 }

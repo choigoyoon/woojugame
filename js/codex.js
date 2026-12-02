@@ -1,5 +1,6 @@
 import { Art } from './art.js';
-import { ageRules } from './config.js';
+import { AGE_PRESETS, ageRules } from './config.js';
+import { CHILD_SLOTS, getAcademyStatus, switchChildSlot, buildPlacementQuestions, completePlacementTest, recordCourseStep, claimDailyCourseReward } from './academy.js';
 import { CURRICULUM_BANK, SUBJECT_META, getCurriculumSummary, selectAdaptiveQuestion, shuffleQuestion, recordCurriculumResult } from './curriculum.js';
 import { recordDailyEvent } from './progression.js';
 import { drawBg, drawSpriteFit, ensureSprites } from './sprites.js';
@@ -19,15 +20,19 @@ function wrapTwo(text, maxChars = 25) {
 }
 
 export class CodexDirector {
-  constructor(ctx, profile, audio = null, random = Math.random) {
+  constructor(ctx, profile, audio = null, random = Math.random, arcade = null) {
     this.art = new Art(ctx);
     this.profile = profile;
     this.audio = audio;
     this.random = random;
-    this.tab = 'review'; // 'review' | 'korean' | 'math' | 'science'
+    this.arcade = arcade;
+    this.tab = 'academy'; // 'academy' | 'review' | 'korean' | 'math' | 'science'
     this.page = 0;
     this.quiz = null;
+    this.placement = null;
     this.deckState = { key: '', queue: [] };
+    this.notice = '';
+    this.noticeMs = 0;
     this.time = 0;
     ensureSprites();
   }
@@ -36,19 +41,33 @@ export class CodexDirector {
     return Boolean(this.quiz);
   }
 
-  open() {
+  open(preferredTab = null) {
     this.quiz = null;
+    this.placement = null;
     const summary = getCurriculumSummary(this.profile);
-    this.tab = summary.wrongCount > 0 ? 'review' : 'korean';
+    if (preferredTab && ['academy', 'review', 'korean', 'math', 'science'].includes(preferredTab)) {
+      this.tab = preferredTab;
+    } else {
+      this.tab = summary.wrongCount > 0 ? 'review' : 'academy';
+    }
     this.page = 0;
   }
 
   update(ms) {
     if (!Number.isFinite(ms) || ms <= 0) return;
     this.time += ms;
+    if (this.noticeMs > 0) this.noticeMs = Math.max(0, this.noticeMs - ms);
     if (this.quiz && this.quiz.phase === 'win') {
       this.quiz.winMs -= ms;
-      if (this.quiz.winMs <= 0) this.quiz = null;
+      if (this.quiz.winMs <= 0) {
+        const prevKind = this.quiz.courseKind;
+        this.quiz = null;
+        if (prevKind === 'warmup' && getAcademyStatus(this.profile).course.step1Warmup < 3) {
+          this.startPractice('warmup');
+        } else if (prevKind === 'wrap' && getAcademyStatus(this.profile).course.step3Wrap < 2) {
+          this.startPractice('wrap');
+        }
+      }
     }
   }
 
@@ -63,10 +82,31 @@ export class CodexDirector {
     return Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   }
 
-  startPractice() {
+  startPlacement() {
+    const items = buildPlacementQuestions(this.random);
+    this.placement = { items, index: 0, correct: 0 };
+    const first = items[0];
+    this.quiz = {
+      ...first,
+      mode: 'placement',
+      stepIndex: 0,
+      stepTotal: items.length,
+      prevNote: '',
+      phase: 'ask',
+      wrongIndex: -1,
+      winMs: 0,
+    };
+    this.audio?.speak(first.q.replace('[ ? ]', '빈칸'), 'friend');
+    return { type: 'select' };
+  }
+
+  startPractice(courseKind = null) {
     const summary = getCurriculumSummary(this.profile);
     let q;
-    if (summary.wrongItems.length > 0) {
+    if (!courseKind && summary.wrongItems.length > 0) {
+      const target = summary.wrongItems[0];
+      q = shuffleQuestion(target, this.random, { isReview: true, misses: target.misses });
+    } else if (courseKind && summary.wrongItems.length > 0) {
       const target = summary.wrongItems[0];
       q = shuffleQuestion(target, this.random, { isReview: true, misses: target.misses });
     } else {
@@ -74,7 +114,9 @@ export class CodexDirector {
     }
     this.quiz = {
       ...q,
-      phase: 'ask', // 'ask' | 'hint' | 'win'
+      mode: 'practice',
+      courseKind,
+      phase: 'ask',
       wrongIndex: -1,
       winMs: 0,
     };
@@ -90,14 +132,71 @@ export class CodexDirector {
   chooseQuiz(index) {
     const c = this.quiz;
     if (!c || c.phase === 'win' || ![0, 1, 2].includes(index)) return null;
+
+    // 6-Question Multi-Band Diagnostic Flow
+    if (c.mode === 'placement' && this.placement) {
+      const isRight = index === c.correctIndex;
+      if (isRight) {
+        this.placement.correct += 1;
+        recordCurriculumResult(this.profile, c.id, true);
+        recordDailyEvent(this.profile, 'burst', 1);
+      } else {
+        recordCurriculumResult(this.profile, c.id, false);
+      }
+      if (this.placement.index + 1 < this.placement.items.length) {
+        this.placement.index += 1;
+        const nextQ = this.placement.items[this.placement.index];
+        this.quiz = {
+          ...nextQ,
+          mode: 'placement',
+          stepIndex: this.placement.index,
+          stepTotal: this.placement.items.length,
+          prevNote: isRight ? '✓ 직전 문항 정답! 다음 단계 문항이에요!' : '직전 문항은 오답 노트에 담았어요! 다음 문항 도전!',
+          phase: 'ask',
+          wrongIndex: -1,
+          winMs: 0,
+        };
+        this.audio?.speak(nextQ.q.replace('[ ? ]', '빈칸'), 'friend');
+        return { type: isRight ? 'power-up' : 'select', x: 360, y: 540 };
+      }
+      const res = completePlacementTest(this.profile, this.arcade, this.placement.correct);
+      this.placement = null;
+      this.quiz = null;
+      this.deckState = { key: '', queue: [] };
+      if (res) {
+        this.notice = `★ 진단 완료! [${res.preset.label} · ${res.preset.badge}] 맞춤 배정 (+${res.rewardCoins} 코인)`;
+        this.noticeMs = 4500;
+        return {
+          type: 'mission-win',
+          coins: res.rewardCoins,
+          ageChanged: true,
+          callout: [`★ ${res.preset.badge} 배정! +${res.rewardCoins}코인`, '#fde047'],
+          x: 360,
+          y: 520,
+        };
+      }
+      return { type: 'select' };
+    }
+
+    // Standard / Guided Course Quiz Flow
     if (index === c.correctIndex) {
       const firstTry = c.phase === 'ask';
       const outcome = recordCurriculumResult(this.profile, c.id, firstTry);
       recordDailyEvent(this.profile, 'burst', 1);
+      if (c.courseKind === 'warmup') recordCourseStep(this.profile, 'warmup');
+      if (c.courseKind === 'wrap') recordCourseStep(this.profile, 'wrap');
       c.phase = 'win';
       c.winMs = 560;
       const coins = firstTry ? (c.isReview || outcome.overcameReview ? 15 : 10) : 4;
       this.profile?.credit(coins);
+      const acAfter = c.courseKind ? getAcademyStatus(this.profile).course : null;
+      if (c.courseKind === 'warmup' && acAfter?.step1Warmup >= 3) {
+        this.notice = `✓ 1단계 워밍업 완료! 이제 [${acAfter.recommendedMode.name}] 출동 차례예요!`;
+        this.noticeMs = 3600;
+      } else if (c.courseKind === 'wrap' && acAfter?.step3Wrap >= 2) {
+        this.notice = '★ 3단계 마무리 점검 완료! 하단 버튼으로 +120 코인과 출석 도장을 받으세요!';
+        this.noticeMs = 4200;
+      }
       const msg = c.isReview && firstTry ? `★ 약점 완벽 극복! +${coins} 코인!` : `★ 도감 마스터! +${coins} 코인!`;
       return { type: 'power-up', coins, callout: [msg, '#fde047'], x: 360, y: 540 };
     }
@@ -111,6 +210,24 @@ export class CodexDirector {
     return { type: 'select' };
   }
 
+  handleAcademyPrimary() {
+    const ac = getAcademyStatus(this.profile);
+    const phase = ac.course.nextPhase;
+    if (phase === 'warmup') return this.startPractice('warmup');
+    if (phase === 'play') return { type: 'launch-mode', mode: ac.course.recommendedMode.id };
+    if (phase === 'wrap') return this.startPractice('wrap');
+    if (phase === 'claim') {
+      const won = claimDailyCourseReward(this.profile);
+      if (won > 0) {
+        this.notice = `★ 오늘의 정규 코스 완주 도장 쾅! +${won} 코인 획득!`;
+        this.noticeMs = 4200;
+        return { type: 'mission-win', coins: won, callout: [`★ 정규 코스 완주! +${won} 코인`, '#fde047'], x: 360, y: 1000 };
+      }
+      return { type: 'locked' };
+    }
+    return this.startPractice(null);
+  }
+
   act(action) {
     if (this.quiz) {
       if (action === 'burst-tts') {
@@ -119,6 +236,7 @@ export class CodexDirector {
       }
       if (action === 'codex-quiz-close') {
         this.quiz = null;
+        this.placement = null;
         return { type: 'select' };
       }
       if (action?.startsWith('burst-')) {
@@ -129,12 +247,34 @@ export class CodexDirector {
 
     if (action?.startsWith('codex-tab-')) {
       const nextTab = action.slice(10);
-      if (['review', 'korean', 'math', 'science'].includes(nextTab)) {
+      if (['academy', 'review', 'korean', 'math', 'science'].includes(nextTab)) {
         this.tab = nextTab;
         this.page = 0;
         return { type: 'select' };
       }
     }
+
+    if (this.tab === 'academy') {
+      if (action?.startsWith('slot-')) {
+        const slotId = Number(action.slice(5));
+        if (switchChildSlot(this.profile, this.arcade, slotId)) {
+          this.deckState = { key: '', queue: [] };
+          const info = CHILD_SLOTS[slotId] ?? CHILD_SLOTS[0];
+          this.notice = `★ ${info.name} (${info.badge}) 프로필로 전환되었어요!`;
+          this.noticeMs = 2800;
+          return { type: 'select', slotSwitched: true, ageChanged: true };
+        }
+        return null;
+      }
+      if (action === 'academy-placement') {
+        return this.startPlacement();
+      }
+      if (action === 'codex-practice') {
+        return this.handleAcademyPrimary();
+      }
+      return null;
+    }
+
     const list = this.currentList();
     const totalPages = this.pageCount(list);
     if (action === 'codex-prev') {
@@ -146,7 +286,7 @@ export class CodexDirector {
       return { type: 'select' };
     }
     if (action === 'codex-practice') {
-      return this.startPractice();
+      return this.startPractice(null);
     }
     if (action?.startsWith('codex-card-')) {
       const idx = this.page * PAGE_SIZE + Number(action.slice(11));
@@ -164,23 +304,25 @@ export class CodexDirector {
 
   snapshot() {
     const s = getCurriculumSummary(this.profile);
+    const ac = getAcademyStatus(this.profile);
     return {
       tab: this.tab,
       page: this.page,
+      activeSlot: ac.activeSlot,
+      placementDone: ac.placementDone,
+      coursePhase: ac.course.nextPhase,
       totalMastered: s.totalMastered,
       wrongCount: s.wrongCount,
       rankLevel: s.rank.level,
       rankTitle: s.rank.title,
-      quiz: this.quiz ? { id: this.quiz.id, subject: this.quiz.subject, isReview: this.quiz.isReview, phase: this.quiz.phase, correctIndex: this.quiz.correctIndex, options: [...this.quiz.options] } : null,
+      quiz: this.quiz ? { id: this.quiz.id, mode: this.quiz.mode, subject: this.quiz.subject, isReview: this.quiz.isReview, phase: this.quiz.phase, correctIndex: this.quiz.correctIndex, options: [...this.quiz.options] } : null,
     };
   }
 
   render() {
     const a = this.art, ctx = a.c;
     const summary = getCurriculumSummary(this.profile);
-    const list = this.currentList(summary);
-    const totalPages = this.pageCount(list);
-    if (this.page >= totalPages) this.page = Math.max(0, totalPages - 1);
+    const ac = getAcademyStatus(this.profile);
 
     if (!drawBg(ctx, 'bgSpace', 0, 0, 720, 1280)) {
       a.rect(0, 0, 720, 1280, '#0f172a');
@@ -190,7 +332,7 @@ export class CodexDirector {
 
     // 1. Top Bar
     a.home(true);
-    a.label('별빛 지식 도감 & 오답 노트', 312, 60, 27, '#fde047', '#141026');
+    a.label('별빛 아카데미 · 지식 도감', 312, 60, 26.5, '#fde047', '#141026');
     a.rect(520, 28, 172, 54, '#141026e6', 27, '#fbbf24', 3);
     a.coin(554, 55, 0.78);
     a.counter(this.profile.coins, 588, 56, 92, 24, '#fde047', 'left');
@@ -199,9 +341,9 @@ export class CodexDirector {
     a.rect(36, 104, 648, 118, '#fffdf9', 26, '#fbbf24', 3.5);
     if (!drawSpriteFit(ctx, 'buddy_pico', 88, 163, 76)) a.star(88, 163, 24, '#2dd4bf');
     const bandTxt = summary.band === '11' ? '11세+' : `${summary.band}세`;
-    a.rect(140, 118, 198, 28, '#1e1b4b', 14, '#fbbf24', 2);
-    a.text(`★ Lv.${summary.rank.level} ${summary.rank.title}`, 239, 132, 13, '#fde047', 'center', 900);
-    a.counter(`${bandTxt} 정규 Stage ${summary.currentStage}/5 · 약점 극복 ${summary.reviewClears}회`, 350, 132, 316, 14, '#0284c7', 'left');
+    a.rect(140, 118, 214, 28, '#1e1b4b', 14, ac.slotInfo.color, 2.2);
+    a.text(`${ac.slotInfo.name} · Lv.${summary.rank.level} ${summary.rank.title}`, 247, 132, 12.5, '#fde047', 'center', 900);
+    a.counter(`${bandTxt} Stage ${summary.currentStage}/5 · 약점 극복 ${summary.reviewClears}회`, 364, 132, 304, 13.5, '#0284c7', 'left');
 
     const ratio = Math.min(1, summary.totalMastered / summary.totalCount);
     a.rect(140, 158, 520, 28, '#e2e8f0', 14, '#94a3b8', 2);
@@ -213,20 +355,161 @@ export class CodexDirector {
       400, 203, 516, 13, '#475569'
     );
 
-    // 3. 4 Subject / Review Tabs (x=36 + i*166, y=236, w=150, h=58)
+    // 3. 5 Tabs Row (x = 30 + i * 134, y = 234, w = 126, h = 56)
     const tabs = [
-      ['review', `★ 오답 (${summary.wrongCount})`, summary.wrongCount > 0 ? '#f59e0b' : '#64748b'],
+      ['academy', '★ 코스·진단', '#fbbf24'],
+      ['review', `오답 (${summary.wrongCount})`, summary.wrongCount > 0 ? '#f59e0b' : '#64748b'],
       ['korean', `국어 (${summary.bySubject.korean.masteredBand}/30)`, '#f43f5e'],
       ['math', `수리 (${summary.bySubject.math.masteredBand}/30)`, '#8b5cf6'],
       ['science', `과학 (${summary.bySubject.science.masteredBand}/30)`, '#10b981'],
     ];
     tabs.forEach(([id, label, accent], i) => {
-      const tx = 36 + i * 166, active = this.tab === id;
-      a.rect(tx, 236, 150, 58, active ? '#fbbf24' : '#1e293b', 18, active ? '#141026' : accent, active ? 3.5 : 2.5);
-      a.text(label, tx + 75, 265, 16, active ? '#141026' : '#f8fafc', 'center', 900);
+      const tx = 30 + i * 134, active = this.tab === id;
+      a.rect(tx, 234, 126, 56, active ? '#fbbf24' : '#1e293b', 16, active ? '#141026' : accent, active ? 3.5 : 2.4);
+      a.text(label, tx + 63, 262, 14.5, active ? '#141026' : '#f8fafc', 'center', 900);
     });
 
-    // 4. 4 Cards per Page (y = 310 + i * 180, h = 166)
+    if (this.tab === 'academy') {
+      this.renderAcademyTab(ac);
+    } else {
+      this.renderCollectionTab(summary);
+    }
+
+    if (this.quiz) this.renderQuizModal();
+  }
+
+  renderAcademyTab(ac) {
+    const a = this.art;
+    const c = ac.course;
+
+    // Card 1: 3-Child Multi-Profile Slot Switcher (x=36, y=304, w=648, h=142)
+    a.rect(36, 304, 648, 142, '#fffdf9', 24, '#38bdf8', 3.2);
+    a.text('★ 다자녀 3인 대원 프로필 (형제·자매별 코인·도감·코스 독립 저장)', 56, 329, 15, '#0f172a', 'left', 900);
+    CHILD_SLOTS.forEach((slot, i) => {
+      const sx = 52 + i * 212, sy = 348, sw = 192, sh = 82;
+      const isAct = ac.activeSlot === slot.id;
+      a.rect(sx, sy, sw, sh, isAct ? '#fef9c3' : '#1e293b', 18, isAct ? '#f59e0b' : slot.color, isAct ? 3.8 : 2.4);
+      a.ellipse(sx + 28, sy + 41, 14, 14, slot.color, '#141026', 2);
+      a.label(String(slot.id + 1), sx + 28, sy + 41, 14, '#ffffff', '#141026');
+      a.text(slot.name, sx + 112, sy + 30, 17, isAct ? '#141026' : '#ffffff', 'center', 900);
+      a.text(isAct ? '★ 현재 접속 중' : `${slot.badge} 전환`, sx + 112, sy + 56, 13, isAct ? '#b45309' : '#94a3b8', 'center', 800);
+    });
+
+    // Card 2: 6-Question Adaptive Placement Diagnostic (x=36, y=458, w=648, h=152)
+    a.rect(36, 458, 648, 152, '#1e1b4b', 24, ac.placementDone ? '#10b981' : '#fbbf24', 3.2);
+    const pPreset = AGE_PRESETS[ac.placementBand] ?? AGE_PRESETS['9-10'];
+    a.rect(56, 476, 198, 26, ac.placementDone ? '#059669' : '#f59e0b', 13, '#141026', 2);
+    a.text(ac.placementDone ? '✓ 맞춤 레벨 진단 완료' : '★ 초기 레벨 진단 평가', 155, 489, 12.5, '#ffffff', 'center', 900);
+
+    a.counter(
+      ac.placementDone
+        ? `배정 등급: ${pPreset.label} (${pPreset.badge}) · 진단 ${ac.placementScore}/6점`
+        : '국어·수리·과학 6문항으로 딱 맞는 난이도를 배정해요!',
+      56, 526, 352, 16.5, '#fde047', 'left'
+    );
+    a.counter(
+      ac.placementDone
+        ? '언제든 재진단하여 성장한 실력을 점검할 수 있어요 (+20 코인)'
+        : '첫 진단 완료 시 환영 보너스 +100 코인 즉시 지급!',
+      56, 560, 352, 13.5, '#bae6fd', 'left'
+    );
+
+    // Button #academy-placement (x=424, y=486, w=240, h=96)
+    a.rect(424, 486, 240, 96, ac.placementDone ? '#0284c7' : '#fbbf24', 20, '#141026', 3.4);
+    a.label(ac.placementDone ? '다시 진단하기' : '★ 레벨 진단 시작', 544, 522, 19.5, '#ffffff', '#141026');
+    a.text(ac.placementDone ? '6문항 · +20 코인' : '6문항 · +100 코인', 544, 554, 14, ac.placementDone ? '#e0f2fe' : '#78350f', 'center', 900);
+
+    // Card 3: Daily 3-Step Guided Course & Weekly 7-Day Stamp Board (x=36, y=622, w=648, h=480)
+    a.rect(36, 622, 648, 480, '#fffdf9', 26, '#fbbf24', 3.5);
+    a.text('★ 오늘의 3단계 정규 코스', 56, 650, 19, '#141026', 'left', 900);
+    a.rect(472, 634, 192, 30, c.claimed ? '#10b981' : '#fef3c7', 15, '#f59e0b', 2);
+    a.text(c.claimed ? '✓ 오늘 보상 수령 완료' : '완주 보상 +120 코인', 568, 649, 13, c.claimed ? '#ffffff' : '#b45309', 'center', 900);
+
+    const steps = [
+      {
+        done: c.step1Warmup >= 3,
+        active: c.nextPhase === 'warmup',
+        title: '1단계 · 개념 워밍업 퀴즈 3문항',
+        prog: `${c.step1Warmup} / 3`,
+      },
+      {
+        done: c.step2Played,
+        active: c.nextPhase === 'play',
+        title: `2단계 · 추천 구역 [${c.recommendedMode.name}] 출동`,
+        prog: c.step2Played ? '1 / 1' : '0 / 1',
+      },
+      {
+        done: c.step3Wrap >= 2,
+        active: c.nextPhase === 'wrap',
+        title: '3단계 · 오늘의 마무리 점검 2문항',
+        prog: `${c.step3Wrap} / 2`,
+      },
+    ];
+    steps.forEach((st, idx) => {
+      const ry = 674 + idx * 70;
+      const bg = st.done ? '#ecfdf5' : st.active ? '#fef9c3' : '#f1f5f9';
+      const rim = st.done ? '#10b981' : st.active ? '#f59e0b' : '#cbd5e1';
+      a.rect(56, ry, 608, 58, bg, 16, rim, st.active ? 3.2 : 2.2);
+      a.ellipse(88, ry + 29, 18, 18, st.done ? '#10b981' : st.active ? '#f59e0b' : '#64748b', '#141026', 2);
+      a.label(st.done ? '✓' : String(idx + 1), 88, ry + 29, 16, '#ffffff', '#141026');
+      a.counter(st.title, 118, ry + 29, 390, 16.5, '#0f172a', 'left');
+      a.rect(526, ry + 13, 120, 32, st.done ? '#059669' : st.active ? '#d97706' : '#e2e8f0', 14);
+      a.text(st.done ? '✓ 완료' : st.prog, 586, ry + 29, 14, st.done || st.active ? '#ffffff' : '#475569', 'center', 900);
+    });
+
+    // Weekly 7-Day Stamp Board (x=56, y=892, w=608, h=192)
+    a.rect(56, 892, 608, 192, '#0f172a', 20, '#38bdf8', 2.5);
+    a.text('★ 주간 7일 완주 도장판', 80, 920, 16.5, '#fde047', 'left', 900);
+    a.rect(468, 904, 174, 28, '#1e3a8a', 14, '#38bdf8', 1.8);
+    a.text(`연속 완주 ${ac.streak}일째!`, 555, 918, 13, '#7dd3fc', 'center', 900);
+
+    ac.weekStamps.forEach((day, idx) => {
+      const cx = 104 + idx * 85, cy = 994;
+      const fill = day.stamped ? '#fef08a' : day.isToday ? '#1e3a8a' : '#1e293b';
+      const rim = day.stamped ? '#f59e0b' : day.isToday ? '#38bdf8' : '#475569';
+      a.ellipse(cx, cy, 30, 30, fill, rim, day.stamped || day.isToday ? 3.2 : 2);
+      if (day.stamped) {
+        a.star(cx, cy, 15, '#f59e0b', '#141026', 2);
+      } else {
+        a.text(day.isToday ? '오늘' : '·', cx, cy, day.isToday ? 13 : 22, day.isToday ? '#bae6fd' : '#64748b', 'center', 900);
+      }
+      a.text(`${day.dayLabel}요일`, cx, cy + 48, 12.5, day.isToday ? '#fde047' : '#cbd5e1', 'center', 800);
+    });
+
+    if (this.noticeMs > 0 && this.notice) {
+      a.rect(56, 1090, 608, 28, '#065f46', 14, '#fde047', 2);
+      a.counter(this.notice, 360, 1104, 580, 13.5, '#fef08a');
+    }
+
+    // Bottom Primary Course CTA (#codex-practice at x=76, y=1122, w=568, h=92)
+    let ctaLabel = '★ 1단계 개념 워밍업 시작!';
+    let ctaCol = '#0284c7';
+    if (c.nextPhase === 'warmup') {
+      ctaLabel = `★ 1단계 개념 워밍업 시작 (${c.step1Warmup}/3 완료)`;
+      ctaCol = '#0284c7';
+    } else if (c.nextPhase === 'play') {
+      ctaLabel = `★ 2단계 추천 구역 [${c.recommendedMode.name}] 출동!`;
+      ctaCol = '#7c3aed';
+    } else if (c.nextPhase === 'wrap') {
+      ctaLabel = `★ 3단계 마무리 점검 시작 (${c.step3Wrap}/2 완료)`;
+      ctaCol = '#059669';
+    } else if (c.nextPhase === 'claim') {
+      ctaLabel = '★ 정규 코스 완주 보상! +120 코인 & 도장 받기';
+      ctaCol = '#f59e0b';
+    } else {
+      ctaLabel = '✓ 오늘 코스 완주! 보너스 개념 퀴즈 (+10 코인)';
+      ctaCol = '#0284c7';
+    }
+    a.rect(76, 1122, 568, 92, ctaCol, 26, '#fde047', 4);
+    a.label(ctaLabel, 360, 1168, 20.5, '#ffffff', '#141026');
+  }
+
+  renderCollectionTab(summary) {
+    const a = this.art, ctx = a.c;
+    const list = this.currentList(summary);
+    const totalPages = this.pageCount(list);
+    if (this.page >= totalPages) this.page = Math.max(0, totalPages - 1);
+
     if (this.tab === 'review' && list.length === 0) {
       a.rect(48, 340, 624, 520, '#fffdf9', 32, '#10b981', 4);
       if (!drawSpriteFit(ctx, 'buddy_coco', 360, 480, 138)) a.star(360, 480, 42, '#fde047');
@@ -270,22 +553,20 @@ export class CodexDirector {
       });
     }
 
-    // 5. Pagination Row (y = 1040, h = 62)
+    // Pagination Row (y = 1040, h = 62)
     a.rect(48, 1040, 164, 62, '#1e293b', 18, '#38bdf8', 2.6);
     a.label('◀ 이전 페이지', 130, 1071, 16.5, '#ffffff', '#141026');
     a.label(`페이지 ${this.page + 1} / ${totalPages}`, 360, 1071, 19, '#fde047', '#141026');
     a.rect(508, 1040, 164, 62, '#1e293b', 18, '#38bdf8', 2.6);
     a.label('다음 페이지 ▶', 590, 1071, 16.5, '#ffffff', '#141026');
 
-    // 6. Direct Practice CTA (#codex-practice at x=76, y=1122, w=568, h=92)
+    // Direct Practice CTA (#codex-practice at x=76, y=1122, w=568, h=92)
     const hasWrong = summary.wrongCount > 0;
     a.rect(76, 1122, 568, 92, hasWrong ? '#f59e0b' : '#0284c7', 26, '#fde047', 4);
     a.label(
       hasWrong ? `★ 오답 복습 퀴즈 풀기! (남은 ${summary.wrongCount}개 · +15 코인)` : '★ 새로운 3과목 개념 퀴즈 도전! (+10 코인)',
       360, 1168, 21.5, '#ffffff', '#141026'
     );
-
-    if (this.quiz) this.renderQuizModal();
   }
 
   renderQuizModal() {
@@ -293,6 +574,7 @@ export class CodexDirector {
     if (!cCard) return;
     const a = this.art, ctx = a.c;
     const sMeta = SUBJECT_META[cCard.subject] ?? SUBJECT_META.korean;
+    const isPlace = cCard.mode === 'placement';
 
     ctx.save();
     a.rect(0, 0, 720, 1280, '#091126df');
@@ -305,17 +587,29 @@ export class CodexDirector {
 
     a.rect(152, 280, 112, 28, sMeta.color, 14, '#141026', 2);
     a.label(`★ ${sMeta.name}`, 208, 294, 13, '#ffffff', '#141026');
-    a.rect(272, 280, 146, 28, cCard.isReview ? '#f59e0b' : '#334155', 14, '#141026', 2);
-    a.text(cCard.isReview ? '★ 오답 복습 찬스' : `Stage ${cCard.stage} · ${cCard.cat}`, 345, 294, 12, '#ffffff', 'center', 900);
+
+    const badgeTxt = isPlace
+      ? `레벨 진단 ${cCard.stepIndex + 1} / ${cCard.stepTotal}`
+      : cCard.courseKind === 'warmup'
+        ? '★ 1단계 워밍업'
+        : cCard.courseKind === 'wrap'
+          ? '★ 3단계 마무리 점검'
+          : cCard.isReview
+            ? '★ 오답 복습 찬스'
+            : `Stage ${cCard.stage} · ${cCard.cat}`;
+    const badgeCol = isPlace ? '#d97706' : cCard.isReview ? '#f59e0b' : '#334155';
+    a.rect(272, 280, 168, 28, badgeCol, 14, '#141026', 2);
+    a.text(badgeTxt, 356, 294, 12, '#ffffff', 'center', 900);
 
     a.rect(582, 278, 56, 52, '#0284c7', 16, '#fde047', 2.4);
     a.label('♪', 610, 304, 24, '#ffffff', '#141026');
 
-    const titleLine =
-      cCard.phase === 'win' ? '✓ 정답! 도감 마스터에 기록되었어요!'
+    const titleLine = isPlace
+      ? (cCard.prevNote || '현재 실력에 딱 맞는 난이도를 찾는 진단 문항이에요!')
+      : cCard.phase === 'win' ? '✓ 정답! 도감 마스터에 기록되었어요!'
       : cCard.phase === 'hint' ? '핵심 풀이를 읽고 반짝이는 정답을 눌러 보세요!'
       : cCard.isReview ? '아까 헷갈렸던 개념이에요! 맞히면 약점 극복 +15 코인!' : '첫 시도에 맞히면 도감 등록 + 10 코인!';
-    a.counter(titleLine, 154, 334, 416, 15.5, '#fde047', 'left');
+    a.counter(titleLine, 154, 334, 416, 15, '#fde047', 'left');
 
     a.rect(68, 376, 584, 136, '#eff6ff', 24, '#0284c7', 3);
     const [l1, l2] = wrapTwo(cCard.q, 23);
@@ -349,13 +643,17 @@ export class CodexDirector {
 
     a.rect(68, 842, 584, 56, cCard.phase === 'hint' ? '#fef3c7' : '#0f172a', 18, cCard.phase === 'hint' ? '#f59e0b' : '#38bdf8', 2.2);
     a.counter(
-      cCard.phase === 'hint' ? `★ 풀이: ${cCard.tip}` : `★ ${sMeta.name} Stage ${cCard.stage} · ${cCard.cat}`,
+      cCard.phase === 'hint'
+        ? `★ 풀이: ${cCard.tip}`
+        : isPlace
+          ? `★ 6문항 맞춤 레벨 진단 (${cCard.stepIndex + 1}/${cCard.stepTotal}) · 아는 만큼 편하게 골라 보세요!`
+          : `★ ${sMeta.name} Stage ${cCard.stage} · ${cCard.cat}`,
       360, 870, 548, 15.5, cCard.phase === 'hint' ? '#92400e' : '#7dd3fc'
     );
 
     // Close Quiz Button (#codex-quiz-close at x=220, y=908, w=280, h=48)
     a.rect(220, 908, 280, 48, '#334155', 16, '#94a3b8', 2);
-    a.label('도감 목록으로 돌아가기', 360, 932, 16, '#ffffff', '#141026');
+    a.label(isPlace ? '진단 중단하고 돌아가기' : '도감 목록으로 돌아가기', 360, 932, 16, '#ffffff', '#141026');
     ctx.restore();
   }
 }

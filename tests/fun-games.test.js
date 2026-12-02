@@ -15,6 +15,7 @@ import { Center } from '../js/center.js';
 import { GUARDIAN_PETS, DAILY_CHEST_COINS, readProgression, buyOrEquipPet, getActivePet, recordDailyEvent, getDailyStatus, claimDailyMission, claimDailyChest, getTotalMasteryStars } from '../js/progression.js';
 import { CURRICULUM_BANK, SUBJECT_IDS, selectAdaptiveQuestion, recordCurriculumResult, setSubjectFilter, getCurriculumSummary } from '../js/curriculum.js';
 import { CodexDirector } from '../js/codex.js';
+import { getAcademyStatus, switchChildSlot, recordCourseStep, claimDailyCourseReward, cycleDailyLimit, grantExtraPlayTime, addDailyPlayTime, exportBackupCode, importBackupCode } from '../js/academy.js';
 
 const memory = () => {
   const data = new Map();
@@ -811,4 +812,119 @@ test('270-question 3-subject Curriculum Engine enforces spaced review, subject f
   assert.equal(afterSummary.reviewClears, 1);
   assert.ok(afterSummary.masteredSet.has(sciQ.id));
   assert.equal(app.home(false), true);
+});
+
+test('Academy suite isolates 3 child slots, assigns placement bands, tracks 3-step course & weekly stamps, enforces play-time guard, and roundtrips CRC-32 backup codes without forbidden words', async () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기|폭탄/;
+  for (const rel of ['js/academy.js', 'js/codex.js', 'js/center.js', 'js/lobby.js']) {
+    const src = fs.readFileSync(path.resolve(rel), 'utf8');
+    assert.equal(forbidden.test(src), false, `forbidden term found in ${rel}`);
+  }
+
+  const p = new Profile(memory());
+  await p.setPin('1234');
+  const app = new Arcade(p, () => 0.4);
+  const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  const codex = new CodexDirector(noopCtx, p, null, () => 0.5, app);
+
+  // 1. 3-Child Multi-Profile Slot Isolation + Family PIN Inheritance
+  p.credit(500);
+  assert.equal(p.buy('visor'), 'bought');
+  assert.equal(p.buy('visor'), 'equipped');
+  assert.equal(buyOrEquipPet(p, 'coco'), 'bought');
+  for (const q of CURRICULUM_BANK['9-10'].slice(0, 3)) recordCurriculumResult(p, q.id, true);
+  assert.equal(getCurriculumSummary(p).totalMastered, 3);
+  const slot0Coins = p.coins;
+
+  assert.equal(switchChildSlot(p, app, 1, '2026-12-02'), true);
+  assert.equal(getAcademyStatus(p, '2026-12-02').activeSlot, 1);
+  assert.equal(p.coins, 0, 'child slot 2 starts with fresh coin wallet');
+  assert.equal(p.equipped.head, 'pilot');
+  assert.equal(getActivePet(p), 'none');
+  assert.equal(getCurriculumSummary(p).totalMastered, 0);
+  assert.equal(await p.verifyPin('1234'), true, 'family parent PIN carries across child slots');
+
+  p.credit(80);
+  recordCurriculumResult(p, CURRICULUM_BANK['7-8'][0].id, true);
+  assert.equal(getCurriculumSummary(p).totalMastered, 1);
+
+  assert.equal(switchChildSlot(p, app, 0, '2026-12-02'), true);
+  assert.equal(p.coins, slot0Coins, 'child slot 1 wallet restored intact');
+  assert.equal(p.equipped.head, 'visor');
+  assert.equal(getActivePet(p), 'coco');
+  assert.equal(getCurriculumSummary(p).totalMastered, 3);
+
+  // 2. 6-Question Placement Test via CodexDirector (5/6 -> '11' +100 coins, retake 2/6 -> '7-8' +20 coins)
+  codex.open('academy');
+  assert.equal(codex.tab, 'academy');
+  codex.act('academy-placement');
+  assert.equal(codex.isQuizOpen, true);
+  const beforePlacementCoins = p.coins;
+  for (let i = 0; i < 6; i++) {
+    const snap = codex.snapshot().quiz;
+    const pick = i < 5 ? snap.correctIndex : (snap.correctIndex + 1) % 3;
+    codex.act(`burst-${pick}`);
+  }
+  assert.equal(codex.isQuizOpen, false);
+  assert.equal(p.ageBand, '11', '5/6 placement score assigns advanced 11+ band');
+  assert.equal(p.coins - beforePlacementCoins, 100, 'first placement awards +100 coins');
+
+  codex.act('academy-placement');
+  const beforeRetakeCoins = p.coins;
+  for (let i = 0; i < 6; i++) {
+    const snap = codex.snapshot().quiz;
+    const pick = i < 2 ? snap.correctIndex : (snap.correctIndex + 1) % 3;
+    codex.act(`burst-${pick}`);
+  }
+  assert.equal(p.ageBand, '7-8', '2/6 placement retake assigns 7-8 starter band');
+  assert.equal(p.coins - beforeRetakeCoins, 20, 'retake placement awards +20 coins');
+
+  // 3. Daily 3-Step Guided Course & Weekly 7-Day Stamp Board
+  for (let i = 0; i < 3; i++) recordCourseStep(p, 'warmup', '', '2026-12-02');
+  const recMode = getAcademyStatus(p, '2026-12-02').course.recommendedMode.id;
+  recordCourseStep(p, 'play', recMode, '2026-12-02');
+  for (let i = 0; i < 2; i++) recordCourseStep(p, 'wrap', '', '2026-12-02');
+  const courseStatus = getAcademyStatus(p, '2026-12-02');
+  assert.equal(courseStatus.course.completed, true);
+  assert.equal(courseStatus.course.claimable, true);
+  const preClaim = p.coins;
+  assert.equal(claimDailyCourseReward(p, '2026-12-02'), 120);
+  assert.equal(p.coins - preClaim, 120);
+  assert.equal(claimDailyCourseReward(p, '2026-12-02'), 0, 'daily course reward pays once per day');
+  const stampedToday = getAcademyStatus(p, '2026-12-02');
+  assert.equal(stampedToday.weekStamps.at(-1).stamped, true);
+  assert.equal(stampedToday.streak, 1);
+
+  // 4. Daily Play-Time Guard & +15m Parent Extension
+  assert.equal(getAcademyStatus(p, '2026-12-02').dailyLimitMin, 0);
+  assert.equal(cycleDailyLimit(p, '2026-12-02'), 15);
+  addDailyPlayTime(p, 15 * 60000, true, '2026-12-02');
+  assert.equal(getAcademyStatus(p, '2026-12-02').timeLimitReached, true);
+  grantExtraPlayTime(p, 15, '2026-12-02');
+  const afterExtend = getAcademyStatus(p, '2026-12-02');
+  assert.equal(afterExtend.timeLimitReached, false);
+  assert.equal(afterExtend.remainingMin, 15);
+
+  // 5. Device-Transfer CRC-32 Backup Code Roundtrip & Tamper Rejection
+  for (const q of CURRICULUM_BANK['11'].slice(0, 40)) recordCurriculumResult(p, q.id, true);
+  writeFunRecord(p, 'merge', { best: 1850, maxTier: 7 });
+  const expectedMastered = getCurriculumSummary(p).totalMastered;
+  const expectedCoins = p.coins;
+  const backupCode = exportBackupCode(p, '2026-12-02');
+  assert.ok(backupCode.startsWith('UJU1.'));
+
+  const parts = backupCode.split('.');
+  const flipped = (parts[1][0] === 'A' ? 'B' : 'A') + parts[1].slice(1);
+  assert.equal(importBackupCode(new Profile(memory()), null, `UJU1.${flipped}.${parts[2]}`, '2026-12-02').ok, false);
+
+  const fresh = new Profile(memory());
+  const freshApp = new Arcade(fresh, () => 0.4);
+  const imported = importBackupCode(fresh, freshApp, backupCode, '2026-12-02');
+  assert.equal(imported.ok, true);
+  assert.equal(fresh.coins, expectedCoins);
+  assert.equal(fresh.equipped.head, 'visor');
+  assert.equal(getActivePet(fresh), 'coco');
+  assert.equal(getCurriculumSummary(fresh).totalMastered, expectedMastered);
+  assert.equal(readFunRecords(fresh).merge.best, 1850);
+  assert.equal(getAcademyStatus(fresh, '2026-12-02').placementDone, true);
 });

@@ -1,5 +1,6 @@
 import { Art } from './art.js';
 import { trainParts } from './harbor-art.js';
+import { getAcademyStatus } from './academy.js';
 import { getCurriculumSummary } from './curriculum.js';
 import { getTotalMasteryStars, getDailyStatus, getActivePet, getPetSpec, drawCompanionPet, DAILY_CHEST_COINS } from './progression.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
@@ -21,7 +22,7 @@ export const CARTRIDGES = Object.freeze([
 export class Lobby {
   constructor(ctx,profile,arcade=null) {
     this.art=new Art(ctx);this.profile=profile;this.arcade=arcade;this.time=0;this.pressed='';this.pressMs=0;
-    this.dailyOpen=false;this.dailyNotice='';this.dailyNoticeMs=0;
+    this.dailyOpen=false;this.dailyNotice='';this.dailyNoticeMs=0;this.timeGuardOpen=false;
     this.motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
     ensureSprites();
   }
@@ -33,7 +34,6 @@ export class Lobby {
     if (!drawBg(c, 'bgLobby', 0, 0, 720, 1280)) {
       a.rect(0, 0, 720, 1280, '#38bdf8');
     } else {
-      // Subtle atmospheric veil over mid-screen so game cards read with crisp contrast
       a.rect(0, 0, 720, 1132, '#0f172a1c');
     }
     a.rect(0, 1132, 720, 148, '#141026ee');
@@ -153,10 +153,10 @@ export class Lobby {
     const a=this.art,c=a.c,t=this.motion?.matches?0:this.time;
     const parts=trainParts(this.profile.data);
     const storyStatus=restorationStatus(this.arcade??{},this.profile);
-    const bob=Math.sin(t/360)*3;
-
-    // 1. Expressive Game Logo, Story Theater + Knowledge Codex Pills & Coin Pill
     const curSummary=getCurriculumSummary(this.profile);
+    const ac=getAcademyStatus(this.profile);
+
+    // 1. Expressive Game Logo, Story Theater + Academy/Codex Pills & Coin Pill
     a.label('우주 스타',34,42,36,'#ffffff','#141026','left');
     a.label('특급 오락실',34,82,40,'#fde047','#141026','left');
     const pulse=Math.sin(t/260)*1.2;
@@ -164,8 +164,12 @@ export class Lobby {
     a.label(storyStatus.complete?'★ 엔딩 극장':'★ 스토리 극장',345,36-pulse*0.4,15,'#ffffff','#141026');
 
     const hasReview=curSummary.wrongCount>0;
-    a.rect(246,60,198,38,hasReview?'#d97706':'#0284c7',19,hasReview?'#fef08a':'#7dd3fc',2.8);
-    a.label(hasReview?`★ 오답 노트 (${curSummary.wrongCount})`:`★ 지식 도감 ${curSummary.totalMastered}/270`,345,79,14.5,'#ffffff','#141026');
+    const needCourse=!ac.course.claimed;
+    const codexBg=hasReview?'#d97706':needCourse?'#0284c7':'#059669';
+    const codexRim=hasReview?'#fef08a':needCourse?'#7dd3fc':'#a7f3d0';
+    const codexLabel=hasReview?`★ 오답·코스 (${curSummary.wrongCount})`:needCourse?'★ 오늘 코스·진단':`★ 도감 ${curSummary.totalMastered}/270`;
+    a.rect(246,60,198,38,codexBg,19,codexRim,2.8);
+    a.label(codexLabel,345,79,14.5,'#ffffff','#141026');
 
     a.rect(459,30,224,58,'#141026e6',29,'#fbbf24',3.2);
     a.coin(496,59,.85);
@@ -180,8 +184,8 @@ export class Lobby {
     a.rect(37,113,646,111,'#fffdf9',26,'#141026',3.5);
     a.toy(86,213,.54,{time:t,palette:this.profile.palette});
     if(activePet!=='none')drawCompanionPet(c,activePet,136,154,t,.72);
-    a.counter(activePet!=='none'?`수호대 우주 · ★ ${petSpec.name}`:'은하계 재건 수호대 · 우주',170,141,210,18.5,'#141026','left');
-    a.counter(`★ 마스터 별 ${mastery.total}/${mastery.max} · 재건 ${storyStatus.count}/8`,170,168,210,13.5,'#0284c7','left');
+    a.counter(activePet!=='none'?`[${ac.slotInfo.name}] 우주 · ★ ${petSpec.name}`:`[${ac.slotInfo.name}] 은하 수호대 · 우주`,170,141,210,17.5,'#141026','left');
+    a.counter(`★ 별 ${mastery.total}/${mastery.max} · 도감 ${curSummary.totalMastered}/270 · ${ac.placementDone?(ac.placementBand==='11'?'11세+':ac.placementBand+'세'):'진단전'}`,170,168,210,13,'#0284c7','left');
     parts.ops.forEach((op,i)=>{
       const ox=188+i*44;
       const sectorLit=storyStatus.done[op.id];
@@ -211,21 +215,20 @@ export class Lobby {
       const mInfo=mastery.byMode[card.id]??{stars:0,summary:''};
       this.cabinet(card,dy);
 
-      // Interactive Story Episode Pill on top-left of every game card!
       const epTag = SECTOR_STORY[card.id]?.epLabel ?? card.tag;
       a.rect(x+12,y+11+dy,126,26,'#141026ee',13,'#fde047',2.2);
       a.text(epTag,x+75,y+24+dy,12,'#fde047','center',900);
 
       const sectorRestored=storyStatus.done[card.id];
       const isResumable=this.profile.data.activeRun?.mode===card.id;
-      const badgeTxt=isResumable?'★ 진행 중':mInfo.stars>=3?'★ 3성 마스터':sectorRestored?'★ 복구됨':card.badge;
-      const badgeCol=isResumable?'#0284c7':mInfo.stars>=3?'#d97706':sectorRestored?'#10b981':card.badgeCol;
+      const isCourseTarget=ac.course.nextPhase==='play'&&ac.course.recommendedMode.id===card.id;
+      const badgeTxt=isResumable?'★ 진행 중':isCourseTarget?'★ 오늘 코스':mInfo.stars>=3?'★ 3성 마스터':sectorRestored?'★ 복구됨':card.badge;
+      const badgeCol=isResumable?'#0284c7':isCourseTarget?'#7c3aed':mInfo.stars>=3?'#d97706':sectorRestored?'#10b981':card.badgeCol;
       if(badgeTxt){
         a.rect(x+w-96,y+12+dy,84,25,badgeCol,12.5,'#141026',2.5);
         a.label(badgeTxt,x+w-54,y+24.5+dy,12.5,'#ffffff','#141026');
       }
 
-      // ★ 1~3 Star Mastery & Personal Best Pill along bottom-left of Scene Window!
       a.rect(x+12,y+107+dy,198,27,'#0f172ae6',13.5,mInfo.stars>=3?'#fde047':'#38bdf899',1.8);
       for(let sIdx=0;sIdx<3;sIdx++){
         const lit=sIdx<mInfo.stars;
@@ -253,9 +256,10 @@ export class Lobby {
     }else{
       const hasClaim=daily.claimableCount>0;
       const nextM=daily.missions.find(m=>!m.done)??daily.missions[0];
+      const remSuffix=ac.remainingMin!==null?` · 남은 ${ac.remainingMin}분`:'';
       a.rect(34,1146,490,60,hasClaim?'#065f46':'#1e1b4b',18,hasClaim?'#fde047':'#38bdf8',hasClaim?3.5:2.8);
       if(!this.drawSpriteFit('item_bag',66,1176,42))a.coin(66,1176,.7);
-      const topLine=hasClaim?`★ 미션 보상 도착! (${daily.claimableCount}개 수령 가능)`:daily.allDone&&daily.chestClaimed?'✓ 오늘의 탐험 미션 3/3 올클리어 완료!':`★ 오늘의 탐험 미션 (${daily.doneCount}/3 달성 · 보물상자 +${DAILY_CHEST_COINS}코인)`;
+      const topLine=hasClaim?`★ 미션 보상 도착! (${daily.claimableCount}개 수령 가능)${remSuffix}`:daily.allDone&&daily.chestClaimed?`✓ 오늘의 탐험 미션 3/3 올클리어 완료!${remSuffix}`:`★ 오늘의 탐험 미션 (${daily.doneCount}/3 · 상자 +${DAILY_CHEST_COINS}코인)${remSuffix}`;
       const botLine=hasClaim?'여기를 탭해서 코인 보물상자를 열어 보세요!':daily.allDone&&daily.chestClaimed?'모은 코인으로 [꾸미기·펫]에서 새 동료를 만나 보세요!':`${nextM.title} (${nextM.progress}/${nextM.target})`;
       a.counter(topLine,96,1164,412,13,hasClaim?'#fde047':'#7dd3fc','left');
       a.counter(botLine,96,1188,412,15,'#ffffff','left');
@@ -275,7 +279,44 @@ export class Lobby {
     a.rect(466,1216,218,44,claimGlow?'#d97706':'#312e81',22,claimGlow?'#fef08a':'#fbbf24',claimGlow?3.2:2.5);
     a.label(claimGlow?`★ 보상 상자 (${daily.claimableCount})`:`★ 오늘 미션 ${daily.doneCount}/3`,575,1238,15,'#ffffff','#141026');
 
-    if(this.dailyOpen)this.renderDailyModal(daily);
+    if(this.timeGuardOpen)this.renderTimeGuardModal(ac);
+    else if(this.dailyOpen)this.renderDailyModal(daily);
+  }
+
+  renderTimeGuardModal(ac){
+    const a=this.art,c=a.c;
+    c.save();
+    a.rect(0,0,720,1280,'#091126e6');
+    a.rect(56,244,616,784,'#14102699',34);
+    a.rect(52,236,616,784,'#fffdf9',34,'#38bdf8',4.5);
+
+    a.rect(72,258,576,94,'#1e1b4b',24,'#fbbf24',3.2);
+    if(!this.drawSpriteFit('buddy_pico',118,305,64))a.star(118,305,24,'#2dd4bf');
+    a.label('★ 별빛 눈 휴식 약속 시간!',166,292,23,'#fde047','#141026','left');
+    a.counter('오늘 약속한 아케이드 출동 시간이 모두 지났어요',166,326,456,15,'#bae6fd','left');
+
+    for(let k=0;k<8;k++){
+      const ang=this.time/500+k*Math.PI/4;
+      a.star(360+Math.cos(ang)*112,464+Math.sin(ang)*66,8,'#fde047');
+    }
+    if(!this.drawSpriteFit('buddy_coco',360,464,136))a.star(360,464,44,'#fbbf24');
+
+    a.label(`오늘 약속한 ${ac.effectiveLimitMin}분 탐험 완료!`,360,574,27,'#0284c7','#fffdf9');
+    a.counter('먼 곳을 바라보며 눈을 깜빡여 주면 내일 더 신나게 모험할 수 있어요!',360,624,536,16.5,'#334155');
+    a.counter('휴식 중에도 [지식 도감]과 [스토리 극장]은 언제든 열어볼 수 있어요!',360,664,536,15.5,'#059669');
+
+    // #guard-codex (x=104, y=714, w=512, h=82)
+    a.rect(104,714,512,82,'#0284c7',22,'#141026',3.4);
+    a.label('★ 별빛 아카데미 · 지식 도감 보기',360,755,20.5,'#ffffff','#141026');
+
+    // #guard-parents (x=104, y=812, w=512, h=82)
+    a.rect(104,812,512,82,'#fbbf24',22,'#141026',3.4);
+    a.label('보호자 센터 (+15분 시간 연장)',360,853,20.5,'#ffffff','#141026');
+
+    // #guard-close (x=200, y=912, w=320, h=68)
+    a.rect(200,912,320,68,'#334155',20,'#94a3b8',2.6);
+    a.label('오락실 로비로 돌아가기',360,946,18.5,'#ffffff','#141026');
+    c.restore();
   }
 
   renderDailyModal(daily){
@@ -285,7 +326,6 @@ export class Lobby {
     a.rect(48,204,632,888,'#14102688',34);
     a.rect(44,196,632,888,'#fffdf9',34,'#fbbf24',4.5);
 
-    // Header
     a.rect(64,216,592,88,'#1e1b4b',24,'#141026',3.2);
     if(!this.drawSpriteFit('item_bag',108,260,58))a.coin(108,260,.9);
     a.label('★ 오늘의 탐험 미션 & 보물상자',150,248,23,'#fde047','#141026','left');
@@ -293,7 +333,6 @@ export class Lobby {
     a.rect(590,232,52,52,'#334155',16,'#fde047',2.4);
     a.label('×',616,258,28,'#ffffff','#141026');
 
-    // 3 Daily Mission Rows
     daily.missions.forEach((m,i)=>{
       const y=322+i*150;
       const cardBg=m.claimed?'#ecfdf5':m.claimable?'#fef9c3':'#f8fafc';
@@ -304,13 +343,11 @@ export class Lobby {
       a.counter(m.title,174,y+28,262,17.5,'#0f172a','left');
       a.counter(m.sub,88,y+60,348,13.5,'#475569','left');
 
-      // Progress Bar
       const ratio=Math.min(1,m.progress/Math.max(1,m.target));
       a.rect(88,y+88,336,26,'#e2e8f0',13,'#94a3b8',1.8);
       if(ratio>0)a.rect(90,y+90,Math.max(24,332*ratio),22,m.done?'#10b981':'#38bdf8',11);
       a.text(`${m.progress} / ${m.target}`,256,y+101,13,'#0f172a','center',900);
 
-      // Claim Button (#daily-claim-i at x=446, y=y+24, w=188, h=88)
       const btnCol=m.claimed?'#10b981':m.claimable?'#fbbf24':'#e2e8f0';
       a.rect(446,y+24,188,88,btnCol,18,'#141026',m.claimable?3.5:2.4);
       if(m.claimed){
@@ -324,7 +361,6 @@ export class Lobby {
       }
     });
 
-    // Grand 3/3 Bonus Chest Card (x=68, y=780, w=584, h=182)
     const chestCol=daily.chestClaimed?'#064e3b':daily.chestClaimable?'#78350f':'#1e293b';
     a.rect(68,780,584,182,chestCol,26,'#fbbf24',3.8);
     if(daily.chestClaimable){
@@ -335,7 +371,6 @@ export class Lobby {
     a.counter(`오늘의 미션 3개를 모두 달성하면 보너스 +${DAILY_CHEST_COINS} 코인!`,188,866,230,13.5,'#e2e8f0','left');
     a.text(`달성 현황: ${daily.doneCount} / 3 완료`,188,912,15,'#7dd3fc','left',900);
 
-    // Chest Button (#daily-chest at x=432, y=826, w=202, h=92)
     const chBtnCol=daily.chestClaimed?'#10b981':daily.chestClaimable?'#f59e0b':'#334155';
     a.rect(432,826,202,92,chBtnCol,20,daily.chestClaimable?'#fef08a':'#141026',3.2);
     if(daily.chestClaimed){
@@ -348,7 +383,6 @@ export class Lobby {
       a.text(`${3-daily.doneCount}개 더 달성 시 개방`,533,886,13,'#94a3b8','center',800);
     }
 
-    // Bottom Close Button (#daily-back at x=160, y=984, w=400, h=72)
     if(this.dailyNoticeMs>0&&this.dailyNotice){
       a.label(this.dailyNotice,360,972,18,'#059669','#fffdf9');
     }

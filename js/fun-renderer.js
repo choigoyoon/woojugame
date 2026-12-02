@@ -1,5 +1,5 @@
 import { Art } from './art.js';
-import { PLANET_TIERS, SURVIVOR_PERKS } from './fun-games.js';
+import { PLANET_TIERS, SURVIVOR_PERKS, COG_RUNES } from './fun-games.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
 import { restorationStatus, SECTOR_STORY } from './story.js';
 
@@ -167,13 +167,21 @@ export class FunRenderer {
       a.label(`★ 연쇄 ×${s.combo}!`, 593, 119, 19, '#ffffff', '#141026');
     }
 
-    // Illustrated Planet Evolution Guide Card
+    // Illustrated Planet Evolution Guide Card + Forward-Planning Resonance Target Highlight!
+    const targetInfo = PLANET_TIERS[s.targetTier] ?? PLANET_TIERS[2];
     a.rect(45, 1134, 630, 110, '#fffdf9', 26, '#141026', 3.5);
-    a.text('행성 진화 순서 · 같은 행성끼리 닿으면 합체 폭발!', 360, 1157, 15.5, '#db2777', 'center', 900);
+    a.rect(128, 1141, 464, 28, '#0f172a', 14, '#2dd4bf', 2.4);
+    a.counter(`★ 공명 목표 [${targetInfo.name}] 합체 시 잔해 정화 · 보너스!`, 360, 1155, 436, 14, '#2dd4bf');
     PLANET_TIERS.forEach((t, idx) => {
-      const px = 94 + idx * 76, py = 1203;
-      const sc = Math.min(0.72, 18 / t.r);
+      const px = 94 + idx * 76, py = 1199;
+      const isTarget = idx === s.targetTier;
+      if (isTarget) {
+        const pulse = 22 + Math.sin(this.time / 160) * 2;
+        a.ellipse(px, py, pulse, pulse, '#2dd4bf33', '#0d9488', 2.8);
+      }
+      const sc = Math.min(0.72, 18 / t.r) * (isTarget ? 1.12 : 1);
       this.drawPlanetOrb(px, py, idx, 0, sc);
+      if (isTarget) a.label('★ 목표', px, py + 29, 11, '#fde047', '#141026');
       if (idx < PLANET_TIERS.length - 1) {
         a.poly([[px + 28, py - 5], [px + 38, py], [px + 28, py + 5]], '#94a3b8');
       }
@@ -201,18 +209,33 @@ export class FunRenderer {
       a.ellipse(694, by, 11, 22, '#f43f5e', '#141026', 3);
     }
 
-    // Lives & Status (100% visible at top of pinball arena; Speech Bubble renders below arena at y=1146!)
-    a.rect(48, 122, 146, 40, '#141026cc', 20, '#fbbf24', 2.2);
+    // Lives, Pattern Code Strip & Status (100% visible at top of pinball arena; Speech Bubble renders below arena at y=1134!)
+    a.rect(44, 122, 144, 40, '#141026cc', 20, '#fbbf24', 2.2);
     for (let i = 0; i < 3; i++) {
-      if (i < s.lives) this.drawSpriteFit('star_coin', 78 + i * 40, 142, 26);
-      else a.star(78 + i * 40, 142, 10, '#475569');
+      if (i < s.lives) this.drawSpriteFit('star_coin', 74 + i * 39, 142, 25);
+      else a.star(74 + i * 39, 142, 10, '#475569');
     }
-    a.rect(416, 122, 252, 40, '#141026cc', 20, '#2dd4bf', 2.2);
-    if (s.fireMs > 0) a.label('★ 관통 파이어볼!', 542, 142, 16.5, '#fde047', '#141026');
-    else if (s.wideMs > 0) a.label('↔ 와이드 패들 가동!', 542, 142, 16.5, '#2dd4bf', '#141026');
-    else a.label(`활성 볼 ${g.balls.length}개 · 드래그`, 542, 142, 16, '#ffffff', '#141026');
+    const pSolved = s.patternState === 'solved';
+    a.rect(198, 120, 214, 44, '#141026dd', 22, pSolved ? '#2dd4bf' : '#818cf8', 2.4);
+    if (pSolved) {
+      a.label('✓ 패턴 공명 완료!', 305, 142, 15, '#2dd4bf', '#141026');
+    } else {
+      const seq = s.patternSeq ?? ['star', 'gem', 'star'];
+      seq.forEach((rid, idx) => {
+        const rune = COG_RUNES.find(r => r.id === rid) ?? COG_RUNES[0];
+        this.drawSpriteFit(rune.sprite, 226 + idx * 38, 142, 24);
+      });
+      a.text('→', 338, 142, 16, '#cbd5e1', 'center', 900);
+      a.rect(356, 128, 40, 28, s.patternState === 'missed' ? '#334155' : '#4338ca', 9, '#c7d2fe', 2);
+      a.label(s.patternState === 'missed' ? '−' : '?', 376, 142, 16, '#fde047', '#141026');
+    }
+    a.rect(422, 122, 252, 40, '#141026cc', 20, s.combo >= 3 ? '#f43f5e' : '#2dd4bf', 2.2);
+    if (s.fireMs > 0) a.label('★ 관통 파이어볼!', 548, 142, 16.5, '#fde047', '#141026');
+    else if (s.wideMs > 0) a.label('↔ 와이드 패들 가동!', 548, 142, 16.5, '#2dd4bf', '#141026');
+    else if (s.combo >= 3) a.label(`★ 연쇄 콤보 ×${s.combo}!`, 548, 142, 16.5, '#fde047', '#141026');
+    else a.label(`활성 볼 ${g.balls.length}개 · 드래그`, 548, 142, 16, '#ffffff', '#141026');
 
-    // Illustrated Bricks, Bomb Sprites & Gem Core Vaults
+    // Illustrated Bricks, Bomb Sprites, Neutral Rune Crystals & Gem Core Vaults
     for (const b of g.bricks) {
       if (b.hp <= 0) continue;
       const pop = b.hitMs > 0 ? 3 : 0;
@@ -224,6 +247,10 @@ export class FunRenderer {
         a.rect(bx, by, bw, bh, b.hitMs > 0 ? '#ffffff' : '#fde047', 10, '#141026', 3.2);
         this.drawSpriteFit('xp_gem', b.x - 16, b.y, 30);
         a.label(b.hp, b.x + 14, b.y + 1, 17, '#ffffff', '#141026');
+      } else if (b.kind === 'rune') {
+        const rune = COG_RUNES.find(r => r.id === b.rune) ?? COG_RUNES[0];
+        a.rect(bx, by, bw, bh, b.hitMs > 0 ? '#ffffff' : '#4f46e5', 10, '#c7d2fe', 3);
+        this.drawSpriteFit(rune.sprite, b.x, b.y, 30);
       } else {
         const col = b.hitMs > 0 ? '#ffffff' : b.color;
         a.rect(bx, by, bw, bh, col, 10);
@@ -267,10 +294,6 @@ export class FunRenderer {
     a.ellipse(px - pw * 0.5 + 9, 1088 + bounce * 2, 9, 9, '#f43f5e', '#141026', 2.5);
     a.ellipse(px + pw * 0.5 - 9, 1088 + bounce * 2, 9, 9, '#f43f5e', '#141026', 2.5);
     a.toy(px, 1264, 0.44, { time: this.time, run: Math.abs(s.axis) > 0.1, jump: bounce * 0.4, palette: this.profile.palette });
-    if (s.combo >= 3) {
-      a.rect(214, 122, 184, 40, '#f43f5e', 20, '#fde047', 2.5);
-      a.label(`★ 콤보 ×${s.combo}`, 306, 142, 17, '#ffffff', '#141026');
-    }
 
     for (const ball of g.balls) {
       const col = s.fireMs > 0 ? '#ff595e' : '#fde047';
@@ -336,6 +359,28 @@ export class FunRenderer {
         a.rect(b.x - 4.5, b.y - 17, 9, 34, lCol, 4.5, '#141026', 2.5);
         a.rect(b.x - 1.5, b.y - 12, 3, 22, '#ffffff', 1.5);
       }
+    }
+
+    // Go / No-Go Twin Holographic Warp Rings (Identical neutral ring styling — zero color spoilers!)
+    for (const gt of (g.gates ?? [])) {
+      c.save();
+      if (gt.resolved) c.globalAlpha = 0.25;
+      a.line([[279, gt.y], [441, gt.y]], '#38bdf877', 3);
+      for (const [sideIdx, gx] of [[0, 195], [1, 525]]) {
+        const rid = sideIdx === 0 ? gt.leftRune : gt.rightRune;
+        const rune = COG_RUNES.find(r => r.id === rid) ?? COG_RUNES[0];
+        a.ellipse(gx, gt.y, 86, 31, '#38bdf833', '#38bdf8', 3.5);
+        a.ellipse(gx, gt.y, 74, 23, '#0f172acc', '#bae6fd', 2);
+        this.drawSpriteFit(rune.sprite, gx - 24, gt.y, 32);
+        a.label(rune.label, gx + 18, gt.y + 1, 17.5, '#ffffff', '#141026');
+      }
+      if (!gt.resolved) {
+        const cue = COG_RUNES.find(r => r.id === gt.cueRune) ?? COG_RUNES[0];
+        a.rect(164, gt.y - 72, 392, 36, '#141026ee', 18, gt.nogo ? '#f472b6' : '#38bdf8', 2.6);
+        this.drawSpriteFit(cue.sprite, 190, gt.y - 54, 24);
+        a.counter(gt.prompt, 372, gt.y - 54, 336, 15, '#fde047');
+      }
+      c.restore();
     }
 
     // Power-up Orbs
@@ -448,10 +493,18 @@ export class FunRenderer {
       a.rect(0, 0, 720, 1280, '#22c55e');
     }
 
-    // XP Level Progress Bar
-    a.rect(128, 96, 464, 26, '#141026', 13);
-    a.rect(132, 100, Math.max(18, 456 * (s.xp / Math.max(1, s.xpNeeded))), 18, '#fde047', 9);
-    a.label(`Lv.${s.level} · 격파 ${s.kills}`, 360, 109, 14.5, '#ffffff', '#141026');
+    // XP Level Progress Bar + 1-Back Working-Memory Crest Indicator (Zero overlap with y=128 Speech Bubble!)
+    a.rect(44, 96, 412, 26, '#141026', 13);
+    a.rect(48, 100, Math.max(18, 404 * (s.xp / Math.max(1, s.xpNeeded))), 18, '#fde047', 9);
+    a.label(`Lv.${s.level} · 격파 ${s.kills}`, 250, 109, 14.5, '#ffffff', '#141026');
+    const activeRune = COG_RUNES.find(r => r.id === s.activeCrest) ?? COG_RUNES[0];
+    a.rect(468, 94, 212, 30, '#141026ee', 15, '#38bdf8', 2.4);
+    if (s.choices) {
+      a.counter('직전 문양 카드 = +2단!', 574, 109, 192, 13.5, '#fde047');
+    } else {
+      this.drawSpriteFit(activeRune.sprite, 492, 109, 22);
+      a.counter(`기억 문양: ${activeRune.label}`, 584, 109, 156, 14, '#7dd3fc');
+    }
 
     // Illustrated XP Gems & Pickups
     for (const gm of g.gems) {
@@ -569,11 +622,13 @@ export class FunRenderer {
 
     this.hudBar('survivor', '★ 스타 서바이벌', `Lv.${s.level}`, s.score, canHome, '#fde047');
 
-    // Roguelite 3-Card Skill Evolution Selection Overlay!
+    // Roguelite 3-Card Skill Evolution Selection Overlay + Neutral 1-Back Crest Badges!
     if (s.choices && !s.over) {
       a.rect(0, 126, 720, 1154, '#0f172abb');
-      a.rect(72, 316, 576, 78, '#141026f5', 26, '#fde047', 3.5);
-      a.label(`★ Lv.${s.level} 무기 진화! 카드 1장을 선택하세요`, 360, 355, 22, '#fde047', '#141026');
+      a.rect(64, 308, 592, 86, '#141026f5', 26, '#fde047', 3.5);
+      a.label(`★ Lv.${s.level} 무기 진화! 카드 1장을 선택하세요`, 360, 338, 21.5, '#fde047', '#141026');
+      a.counter('직전 기억 문양과 같은 문양 카드는 +2단 슈퍼 진화!', 360, 372, 540, 15, '#7dd3fc');
+      const hasCrests = s.choiceCrestsOwner === s.choices && Array.isArray(s.choiceCrests);
       s.choices.forEach((pid, idx) => {
         const info = SURVIVOR_PERKS.find(p => p.id === pid) ?? SURVIVOR_PERKS[0];
         const curRank = perks[pid] ?? 0;
@@ -584,8 +639,14 @@ export class FunRenderer {
         this.drawSpriteFit(info.sprite, 154, cy + 71, 74);
         a.rect(224, cy + 20, 116, 26, info.color, 13, '#141026', 2.2);
         a.label(curRank === 0 ? '★ 신규 진화' : `Lv.${curRank} → ${curRank + 1}`, 282, cy + 33, 13, '#ffffff', '#141026');
-        a.text(info.name, 224, cy + 72, 24, '#141026', 'left', 900);
-        a.counter(info.desc, 224, cy + 108, 386, 15.5, '#334155', 'left');
+        if (hasCrests) {
+          const cRune = COG_RUNES.find(r => r.id === s.choiceCrests[idx]) ?? COG_RUNES[0];
+          a.rect(468, cy + 17, 148, 32, '#1e293b', 16, '#94a3b8', 2.2);
+          this.drawSpriteFit(cRune.sprite, 490, cy + 33, 21);
+          a.label(`문양 · ${cRune.label}`, 554, cy + 33, 13.5, '#e2e8f0', '#141026');
+        }
+        a.text(info.name, 224, cy + 74, 24, '#141026', 'left', 900);
+        a.counter(info.desc, 224, cy + 110, 386, 15.5, '#334155', 'left');
       });
     }
     if (s.over) this.gameOverOverlay('survivor', '포위망 돌파 종료! 다시 도전!', s.score, Math.max(g.best, s.best), canHome);

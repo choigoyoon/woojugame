@@ -1,7 +1,7 @@
 import { ACTION, CONFIG, MODE, ageRules } from './config.js';
 import { SCENARIOS } from './scenarios.js';
 import { InputBuffer } from './engine.js';
-import { readFunRecords, writeFunRecord } from './fun-games.js';
+import { readFunRecords, writeFunRecord, recordCogStat } from './fun-games.js';
 
 /** Stair rules and rewards, independent of Canvas/DOM. */
 export class Game {
@@ -9,6 +9,7 @@ export class Game {
     this.random = random; this.wallet = wallet; this.eventsEnabled = events;
     this.events = [];this.buffer=new InputBuffer();
     const initialBest = readFunRecords(wallet).stairs.bestStep;
+    this.runPuzzleOffset = wallet?.data?.progress?.stairs?.cleared ?? 0;
     this.state = {
       mode: MODE.PLAYING, paused: false, step: 0, best: initialBest, coins: 0, combo: 0,
       facing: CONFIG.stairs.initialFacing, elapsedMs: 0, stumbleRemainingMs: 0,
@@ -47,7 +48,7 @@ export class Game {
   }
   openPuzzle() {
     const s = this.state;
-    const scenario = SCENARIOS[(Math.floor(s.nextPuzzle / CONFIG.puzzle.everySteps) - 1) % SCENARIOS.length];
+    const scenario = SCENARIOS[((this.runPuzzleOffset ?? 0) + Math.floor(s.nextPuzzle / CONFIG.puzzle.everySteps) - 1) % SCENARIOS.length];
     const choices = [...scenario.choices];
     if (this.random() < 0.5) choices.reverse();
     s.mode = MODE.PUZZLE; s.pendingPuzzle = false;
@@ -59,9 +60,11 @@ export class Game {
     if (s.paused || s.mode !== MODE.PUZZLE || p.solved || ![0, 1].includes(index)) return null;
     const scenario = SCENARIOS.find((item) => item.id === p.id);
     if (p.choices[index] !== scenario.answer) {
+      recordCogStat(this.wallet, 'pattern', false);
       p.wrongMs = CONFIG.puzzle.wrongMs; p.wrongIndex = index;
       return { type: 'puzzle-miss' };
     }
+    recordCogStat(this.wallet, 'pattern', true);
     p.solved = true; p.celebrationMs = CONFIG.puzzle.celebrationMs; p.wrongMs = 0;
     if (this.wallet?.data?.progress?.stairs) {
       this.wallet.data.progress.stairs.cleared = Math.min(100000, (this.wallet.data.progress.stairs.cleared || 0) + 1);

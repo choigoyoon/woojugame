@@ -287,11 +287,11 @@ export class AdventureRenderer {
     a.toy(0,0,scale,{time:t,run:s.y<=0,jump:jumpFactor,pitch,squash,gold:s.goldMs>0,glow:s.slot/3,palette:this.profile.palette});
     c.restore();
     this.effects();this.header('작전 3 · 폭주 기차칸 추격',canHome);
-    // Cookie Run Minimalist Open-Sky Rescue Sentence + Booster Progress Pills
-    const sent=this.runner.sentence;
+    // Cookie Run Minimalist Open-Sky Rescue Sentence + Working-Memory Blueprint Pills
+    const sent=this.runner.sentence,showCue=(this.runner.briefMs??0)>0||ageRules(this.profile).id==='7-8';
     for(let i=0;i<3;i++){
       const x=132+i*128,filled=i<s.slot||s.goldMs>0,active=i===s.slot&&!s.goldMs;
-      const pillLabel=filled?'✓ '+sent[i]:active?'★ '+sent[i]:(i+1)+'단 '+sent[i];
+      const pillLabel=filled?'✓ '+sent[i]:showCue?(active?'★ '+sent[i]:(i+1)+'단 '+sent[i]):active?'★ '+(i+1)+'단 기억!':(i+1)+'단 [ ? ]';
       a.rect(x-2,32,120,44,'#0b132b',22);
       a.rect(x,34,116,40,filled?'#ffbe0b':active?'#1d4ed8':'#1e293b',20,filled?'#0b132b':active?'#00f5d4':'#475569');
       a.counter(pillLabel,x+58,54,104,14.5,filled?'#141026':active?'#00f5d4':'#94a3b8');
@@ -299,6 +299,9 @@ export class AdventureRenderer {
     if(s.goldMs){
       a.rect(180,88,360,14,'#0b132b',7);
       a.rect(183,91,354*s.goldMs/CONFIG.runner.goldMs,8,'#ffbe0b',4);
+    }else if((this.runner.briefMs??0)>0){
+      a.rect(192,81,336,22,'#0b132be6',11,'#00f5d4',2);
+      a.counter('★ 도킹 순서 기억 · 접근 캡슐 2개 중 선택!',360,92,316,12,'#fde047');
     }
     if(s.messageMs>0&&s.message){
       c.save();c.globalAlpha=Math.min(1,s.messageMs/220);
@@ -564,7 +567,7 @@ export class AdventureRenderer {
     if(s.phase==='retry'){a.rect(110,381,500,135,'#0b132bf2',28,'#ff2a6d');a.label('앗! 고장·과열 부품이야! 도면을 다시 확인하자!',360,435,24,'#ffe0ba','#0b132b');}
     if(s.phase==='success'){
       a.rect(64,344,592,319,'#0b132bf5',32,'#ffbe0b');a.label('★ 별빛 엔진 코어 장착 완료!',360,392,33,'#ffbe0b','#0b132b');
-      a.label('로비의 별빛특급에 터보 원자로가 조립되었습니다!',360,432,19,'#00f5d4','#0b132b');
+      a.label(this.plaza.inOrder?'★ 도면 순서 퍼펙트 기억! 터보 원자로 장착!':'로비의 별빛특급에 터보 원자로가 조립되었습니다!',360,432,19,'#00f5d4','#0b132b');
       train(a,375,542,.48,{time:t,cars:parts.harborCars,beacon:parts.beacon,coach:parts.coach,reactor:true,complete:parts.complete});
       a.label('+'+CONFIG.plaza.reward,360,612,44,'#ffbe0b','#0b132b');
     }

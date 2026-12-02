@@ -4,7 +4,14 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
 
 export function readFunRecords(profile) {
-  const empty = { merge: { best: 0, maxMerges: 0, maxTier: 0 }, breaker: { best: 0, maxWave: 1 }, shooter: { best: 0, maxWave: 1 }, survivor: { best: 0, maxLevel: 1, eliteKills: 0 }, stairs: { bestStep: 0 } };
+  const empty = {
+    merge: { best: 0, maxMerges: 0, maxTier: 0 },
+    breaker: { best: 0, maxWave: 1 },
+    shooter: { best: 0, maxWave: 1 },
+    survivor: { best: 0, maxLevel: 1, eliteKills: 0 },
+    stairs: { bestStep: 0 },
+    cog: { inhibitWins: 0, inhibitTotal: 0, patternWins: 0, patternTotal: 0, memoryWins: 0, memoryTotal: 0, planWins: 0, planTotal: 0 },
+  };
   if (!profile?.storage || profile.writeProtected) return empty;
   try {
     const raw = profile.storage.getItem(FUN_SAVE_KEY) ?? profile.storage.getItem(FUN_SAVE_KEY + '.backup');
@@ -12,15 +19,47 @@ export function readFunRecords(profile) {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return empty;
     const safe = (v, fb = 0) => (Number.isSafeInteger(v) && v >= 0 && v <= 1e9 ? v : fb);
+    const cog = {
+      inhibitWins: safe(parsed.cog?.inhibitWins),
+      inhibitTotal: safe(parsed.cog?.inhibitTotal),
+      patternWins: safe(parsed.cog?.patternWins),
+      patternTotal: safe(parsed.cog?.patternTotal),
+      memoryWins: safe(parsed.cog?.memoryWins),
+      memoryTotal: safe(parsed.cog?.memoryTotal),
+      planWins: safe(parsed.cog?.planWins),
+      planTotal: safe(parsed.cog?.planTotal),
+    };
+    cog.inhibitWins = Math.min(cog.inhibitWins, cog.inhibitTotal);
+    cog.patternWins = Math.min(cog.patternWins, cog.patternTotal);
+    cog.memoryWins = Math.min(cog.memoryWins, cog.memoryTotal);
+    cog.planWins = Math.min(cog.planWins, cog.planTotal);
     return {
       merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges), maxTier: safe(parsed.merge?.maxTier) },
       breaker: { best: safe(parsed.breaker?.best), maxWave: Math.max(1, safe(parsed.breaker?.maxWave, 1)) },
       shooter: { best: safe(parsed.shooter?.best), maxWave: Math.max(1, safe(parsed.shooter?.maxWave, 1)) },
       survivor: { best: safe(parsed.survivor?.best), maxLevel: Math.max(1, safe(parsed.survivor?.maxLevel, 1)), eliteKills: safe(parsed.survivor?.eliteKills) },
       stairs: { bestStep: safe(parsed.stairs?.bestStep) },
+      cog,
     };
   } catch {
     return empty;
+  }
+}
+
+export function recordCogStat(profile, domain, won) {
+  if (!profile?.storage || profile.writeProtected) return false;
+  const valid = ['inhibit', 'pattern', 'memory', 'plan'];
+  if (!valid.includes(domain)) return false;
+  try {
+    const cur = readFunRecords(profile);
+    cur.cog[domain + 'Total'] = Math.min(1e9, (cur.cog[domain + 'Total'] ?? 0) + 1);
+    if (won) cur.cog[domain + 'Wins'] = Math.min(cur.cog[domain + 'Total'], (cur.cog[domain + 'Wins'] ?? 0) + 1);
+    const raw = JSON.stringify(cur);
+    profile.storage.setItem(FUN_SAVE_KEY, raw);
+    try { profile.storage.setItem(FUN_SAVE_KEY + '.backup', raw); } catch {}
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -89,6 +128,8 @@ export class PlanetMerge {
       comboMs: 0,
       merges: 0,
       maxTier: 0,
+      targetTier: 2,
+      resonances: 0,
       substepMs: 0,
       elapsedMs: 0,
     };
@@ -232,15 +273,34 @@ export class PlanetMerge {
       this.maxMerges = Math.max(this.maxMerges, s.merges);
       s.maxTier = Math.max(s.maxTier, nextTier);
       this.maxTier = Math.max(this.maxTier, s.maxTier);
-      const pts = (supernova ? 1500 : info.score) * s.combo;
-      const coins = (supernova ? 50 : info.coins) + (s.combo >= 3 ? 2 : 0);
+      const hitTarget = !supernova && nextTier === s.targetTier;
+      if (hitTarget) {
+        s.resonances = (s.resonances ?? 0) + 1;
+        recordCogStat(this.profile, 'plan', true);
+        // Vaporize one small clutter orb (tier <= 1) as tactical planning reward!
+        const clutterIdx = this.orbs.findIndex(o => o.tier <= 1 && o.ageMs > 200);
+        if (clutterIdx >= 0) {
+          const cl = this.orbs[clutterIdx];
+          this.orbs.splice(clutterIdx, 1);
+          for (let k = 0; k < 6 && this.sparks.length < 72; k++) {
+            const ang = (Math.PI * 2 * k) / 6;
+            this.sparks.push({ x: cl.x, y: cl.y, vx: Math.cos(ang) * 180, vy: Math.sin(ang) * 180, r: 6, color: '#2dd4bf', life: 360 });
+          }
+        }
+        const cap = Math.min(5, Math.max(3, s.maxTier + 1));
+        s.targetTier = 2 + ((s.targetTier - 1) % (cap - 1));
+      }
+      const pts = (supernova ? 1500 : info.score) * s.combo + (hitTarget ? 120 : 0);
+      const coins = (supernova ? 50 : info.coins) + (s.combo >= 3 ? 2 : 0) + (hitTarget ? 4 : 0);
       s.score += pts;
       this.best = s.best = Math.max(this.best, s.score);
       writeFunRecord(this.profile, 'merge', { best: this.best, maxMerges: this.maxMerges, maxTier: this.maxTier });
       this.profile?.credit(coins);
-      if (this.pops.length < 16) this.pops.push({ x: mx, y: my, r: info.r, color: info.color, text: s.combo > 1 ? `연쇄 ×${s.combo}! +${pts}` : `+${pts}`, life: 520 });
+      if (this.pops.length < 16) this.pops.push({ x: mx, y: my, r: info.r, color: hitTarget ? '#2dd4bf' : info.color, text: hitTarget ? `★ 공명! +${pts}` : s.combo > 1 ? `연쇄 ×${s.combo}! +${pts}` : `+${pts}`, life: 520 });
       if (supernova) {
         this.emit({ type: 'wave-clear', final: true, coins, x: mx, y: my, combo: s.combo, mergeChain: true, callout: ['★ 초신성 대폭발! ★', '#fde047'] });
+      } else if (hitTarget) {
+        this.emit({ type: 'power-up', tier: nextTier, boss: false, coins, x: mx, y: my, combo: s.combo, callout: ['★ 공명 타깃 달성! 잔해 정화!', '#2dd4bf'] });
       } else {
         this.emit({ type: nextTier >= 5 || s.combo >= 3 ? 'explode' : 'merge-pop', tier: nextTier, boss: nextTier >= 6, coins, x: mx, y: my, combo: s.combo, callout: nextTier >= 4 ? [`★ ${info.name} 탄생!`, '#fde047'] : false });
       }
@@ -327,6 +387,11 @@ export class PlanetMerge {
 // ============================================================================
 // 2. 멀티볼 벽돌깨기 (NeonBreaker — Arkanoid × Pinball Multi-Ball Mayhem!)
 // ============================================================================
+export const COG_RUNES = Object.freeze([
+  { id: 'star', label: '별', sprite: 'star_coin' },
+  { id: 'gem', label: '수정', sprite: 'xp_gem' },
+  { id: 'orb', label: '태양', sprite: 'planet_6' },
+]);
 const BRICK_COLORS = ['#ff2a6d', '#ff9f1c', '#ffbe0b', '#06d6a0', '#00bbf9', '#9b5de5'];
 
 export class NeonBreaker {
@@ -364,6 +429,9 @@ export class NeonBreaker {
       fireMs: 0,
       paddleBounceMs: 0,
       combo: 0,
+      patternSeq: ['star', 'gem', 'star'],
+      patternAnswer: 'gem',
+      patternState: 'ready',
       substepMs: 0,
       elapsedMs: 0,
     };
@@ -385,8 +453,24 @@ export class NeonBreaker {
   }
   buildWave(wave = this.state.wave) {
     this.bricks.length = 0;
+    const ids = COG_RUNES.map(r => r.id);
+    const shift = (wave - 1) % 3;
+    const r0 = ids[shift], r1 = ids[(shift + 1) % 3], r2 = ids[(shift + 2) % 3];
+    const ruleKind = (wave - 1) % 3;
+    if (ruleKind === 0) {
+      this.state.patternSeq = [r0, r1, r0];
+      this.state.patternAnswer = r1;
+    } else if (ruleKind === 1) {
+      this.state.patternSeq = [r0, r1, r2];
+      this.state.patternAnswer = r0;
+    } else {
+      this.state.patternSeq = [r0, r0, r1];
+      this.state.patternAnswer = r1;
+    }
+    this.state.patternState = 'ready';
     const archetype = (wave - 1) % 4;
     const rows = Math.min(7, 5 + Math.floor((wave - 1) / 2)), cols = 7;
+    const runeRow = Math.max(3, rows - 2);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (archetype === 1 && ((r === 0 && (c === 0 || c === 6)) || (r === 3 && c === 3))) continue;
@@ -397,12 +481,15 @@ export class NeonBreaker {
           ((r === 2 && (c === 1 || c === 5)) || (wave > 1 && r === 4 && c === 3));
         const bossCore = (r === 0 && c === 3) || (archetype === 3 && r === 1 && (c === 2 || c === 4));
         const patrol = (archetype === 1 && r === rows - 1) || (archetype === 3 && r === rows - 1 && c % 2 === 1);
-        const hp = bossCore ? 3 + wave : bomb ? 1 : patrol ? 2 + Math.floor(wave / 2) : r < 2 ? 2 : 1;
+        const runeSlot = !bomb && !bossCore && r === runeRow && (c === 1 || c === 3 || c === 5) ? (c === 1 ? 0 : c === 3 ? 1 : 2) : -1;
+        const rune = runeSlot >= 0 ? ids[(runeSlot + wave) % 3] : null;
+        const hp = bossCore ? 3 + wave : bomb ? 1 : rune ? 1 : patrol ? 2 + Math.floor(wave / 2) : r < 2 ? 2 : 1;
         this.bricks.push({
           x, y, w: 82, h: 44, hp, maxHp: hp,
           vx: patrol ? (r % 2 === 0 ? 136 : -136) : 0,
-          kind: bossCore ? 'core' : bomb ? 'bomb' : 'normal',
-          color: bossCore ? '#ffbe0b' : bomb ? '#ff2a6d' : patrol ? '#38bdf8' : BRICK_COLORS[(r + c * (archetype === 3 ? 1 : 0) + wave) % BRICK_COLORS.length],
+          kind: bossCore ? 'core' : bomb ? 'bomb' : rune ? 'rune' : 'normal',
+          rune,
+          color: bossCore ? '#ffbe0b' : bomb ? '#ff2a6d' : rune ? '#6366f1' : patrol ? '#38bdf8' : BRICK_COLORS[(r + c * (archetype === 3 ? 1 : 0) + wave) % BRICK_COLORS.length],
           hitMs: 0,
         });
       }
@@ -428,13 +515,28 @@ export class NeonBreaker {
       const spd = 130 + this.random() * 190;
       this.shards.push({ x: brick.x, y: brick.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 90, size: 9 + (k % 3) * 4, angle: ang, spin: (k % 2 ? 1 : -1) * 9, color: brick.color, life: 480 });
     }
-    const pts = (brick.kind === 'core' ? 120 : brick.kind === 'bomb' ? 50 : 20) + Math.min(50, s.combo * 5);
-    const coins = brick.kind === 'core' ? 8 : brick.kind === 'bomb' ? 3 : 1;
+    let patternBonus = false;
+    if (brick.rune && s.patternState === 'ready') {
+      const matched = brick.rune === s.patternAnswer;
+      recordCogStat(this.profile, 'pattern', matched);
+      if (matched) {
+        s.patternState = 'solved';
+        patternBonus = true;
+        s.fireMs = Math.max(s.fireMs, 4500);
+        this.spawnBall(brick.x, brick.y + 12, -260, 560);
+        this.spawnBall(brick.x, brick.y + 12, 260, 560);
+      } else {
+        s.patternState = 'missed';
+      }
+    }
+    const pts = (brick.kind === 'core' ? 120 : brick.kind === 'bomb' ? 50 : patternBonus ? 180 : 20) + Math.min(50, s.combo * 5);
+    const coins = brick.kind === 'core' ? 8 : brick.kind === 'bomb' ? 3 : patternBonus ? 5 : 1;
     s.score += pts;
     this.best = s.best = Math.max(this.best, s.score);
     writeFunRecord(this.profile, 'breaker', { best: this.best, maxWave: this.maxWave });
     this.profile?.credit(coins);
-    this.emit({ type: brick.kind === 'normal' ? 'brick-break' : 'explode', boss: brick.kind === 'core', combo: s.combo, coins, x: brick.x, y: brick.y, callout: brick.kind === 'core' ? ['★ 수정 코어 파쇄! ★', '#fde047'] : false });
+    const callout = patternBonus ? ['★ 패턴 공명! 프리즘 멀티볼!', '#2dd4bf'] : brick.kind === 'core' ? ['★ 수정 코어 파쇄! ★', '#fde047'] : false;
+    this.emit({ type: patternBonus ? 'power-up' : brick.kind === 'normal' || brick.kind === 'rune' ? 'brick-break' : 'explode', boss: brick.kind === 'core', combo: s.combo, coins, x: brick.x, y: brick.y, callout });
     // Drop power-up capsule (~26% chance or guaranteed from core)
     if (this.drops.length < 6 && (brick.kind === 'core' || this.random() < 0.26)) {
       const kinds = ['multiball', 'multiball', 'wide', 'fire'];
@@ -622,6 +724,7 @@ export class GalaxyShooter {
     this.enemyBullets = [];
     this.enemies = [];
     this.items = [];
+    this.gates = [];
     this.explosions = [];
     const rec = readFunRecords(profile).shooter;
     this.best = rec.best;
@@ -633,6 +736,7 @@ export class GalaxyShooter {
     this.enemyBullets.length = 0;
     this.enemies.length = 0;
     this.items.length = 0;
+    this.gates.length = 0;
     this.explosions.length = 0;
     this.events.length = 0;
     this.state = {
@@ -653,6 +757,8 @@ export class GalaxyShooter {
       muzzleMs: 0,
       shotMs: 0,
       spawnMs: 280,
+      gateMs: 4200,
+      gateSerial: 0,
       bossTimerMs: 9600,
       wave: 1,
       score: 0,
@@ -699,6 +805,31 @@ export class GalaxyShooter {
   addExplosion(x, y, boss = false, pts = 0) {
     if (this.explosions.length >= 24) this.explosions.shift();
     this.explosions.push({ x, y, boss, pts, life: boss ? 620 : 380, maxLife: boss ? 620 : 380 });
+  }
+  spawnWarpGate() {
+    if (this.gates.length >= 2) return;
+    const s = this.state, age = ageRules(this.profile);
+    const i0 = Math.floor(this.random() * 3);
+    const i1 = (i0 + 1 + Math.floor(this.random() * 2)) % 3;
+    const leftRune = COG_RUNES[i0].id, rightRune = COG_RUNES[i1].id;
+    const correctSide = this.random() < 0.5 ? 0 : 1;
+    const nogo = age.id !== '7-8' && s.gateSerial % 2 === 1;
+    const targetRune = correctSide === 0 ? leftRune : rightRune;
+    const decoyRune = correctSide === 0 ? rightRune : leftRune;
+    const cueRune = nogo ? decoyRune : targetRune;
+    const cueLabel = COG_RUNES.find(r => r.id === cueRune)?.label ?? '별';
+    s.gateSerial = (s.gateSerial ?? 0) + 1;
+    this.gates.push({
+      y: -56,
+      vy: 235 * age.speedScale,
+      leftRune,
+      rightRune,
+      correctSide,
+      nogo,
+      cueRune,
+      prompt: nogo ? `! [${cueLabel}] 함정 피해 반대 링 돌파!` : `★ [${cueLabel}] 신호 링 돌파!`,
+      resolved: false,
+    });
   }
   spawnSquadron() {
     const s = this.state, roll = this.random(), spdScale = ageRules(this.profile).speedScale;
@@ -757,6 +888,43 @@ export class GalaxyShooter {
     }
 
     const hasBoss = this.enemies.some(e => e.kind === 'boss');
+    const bossFiringLaser = this.enemies.some(e => e.kind === 'boss' && ((e.laserWarnMs ?? 0) > 0 || (e.laserFireMs ?? 0) > 0));
+    if (!bossFiringLaser) {
+      s.gateMs = (s.gateMs ?? 4200) - ms;
+      if (s.gateMs <= 0) {
+        this.spawnWarpGate();
+        s.gateMs = 5600;
+      }
+    }
+    for (let i = this.gates.length - 1; i >= 0; i--) {
+      const gt = this.gates[i];
+      gt.y += gt.vy * dt;
+      if (!gt.resolved && Math.abs(gt.y - s.y) < 38) {
+        const hitLeft = Math.abs(s.x - 195) < 92;
+        const hitRight = Math.abs(s.x - 525) < 92;
+        if (hitLeft || hitRight) {
+          gt.resolved = true;
+          const chosenSide = hitLeft ? 0 : 1;
+          const won = chosenSide === gt.correctSide;
+          recordCogStat(this.profile, 'inhibit', won);
+          if (won) {
+            s.power = Math.min(3, s.power + 1);
+            s.score += 160;
+            this.best = s.best = Math.max(this.best, s.score);
+            writeFunRecord(this.profile, 'shooter', { best: this.best, maxWave: this.maxWave });
+            this.profile?.credit(4);
+            for (const side of [-1, 1]) {
+              if (this.bullets.length < 88) this.bullets.push({ x: s.x + side * 36, y: s.y - 24, vx: side * 280, vy: -760, dmg: 22, homing: true });
+            }
+            this.emit({ type: 'power-up', coins: 4, x: s.x, y: s.y, callout: ['★ 순발 돌파! 유도탄 발사!', '#2dd4bf'] });
+          } else {
+            s.shotMs = Math.max(s.shotMs, 260);
+            this.emit({ type: 'hit', x: s.x, y: s.y, callout: ['! 교란 링! 신호 확인!', '#fda4af'] });
+          }
+        }
+      }
+      if (gt.y > 1340) this.gates.splice(i, 1);
+    }
     if (!hasBoss) {
       s.bossTimerMs -= ms;
       s.spawnMs -= ms;
@@ -1060,6 +1228,10 @@ export class StarSurvivor {
       spawnMs: 160,
       magnetMs: 0,
       choices: null,
+      choiceCrests: null,
+      choiceCrestsOwner: null,
+      activeCrest: 'star',
+      prevCrest: 'gem',
       pendingChoices: 0,
       choiceMs: 0,
       perks: { chakram: 0, blaster: 0, thunder: 0, nova: 0, haste: 0, vital: 0 },
@@ -1139,30 +1311,55 @@ export class StarSurvivor {
     }
     return picked;
   }
+  rollCrests() {
+    const pool = COG_RUNES.map(r => r.id);
+    const out = [];
+    while (pool.length > 0) {
+      const idx = Math.floor(this.random() * pool.length);
+      out.push(pool.splice(idx, 1)[0]);
+    }
+    return out;
+  }
   choosePerk(index) {
     const s = this.state;
     if (!Array.isArray(s.choices) || index < 0 || index >= s.choices.length) return false;
     const id = s.choices[index];
     const info = SURVIVOR_PERKS.find(p => p.id === id);
     if (!info) return false;
-    s.perks[id] = (s.perks[id] ?? 0) + 1;
+    const validCrests = s.choiceCrestsOwner === s.choices && Array.isArray(s.choiceCrests);
+    const matchedMemory = validCrests && s.choiceCrests[index] === s.prevCrest;
+    if (validCrests) recordCogStat(this.profile, 'memory', matchedMemory);
+    const rankGain = matchedMemory ? 2 : 1;
+    s.perks[id] = (s.perks[id] ?? 0) + rankGain;
     if (id === 'vital') {
-      s.maxHp = Math.min(10, s.maxHp + 1);
-      s.hp = Math.min(s.maxHp, s.hp + 2);
+      s.maxHp = Math.min(10, s.maxHp + rankGain);
+      s.hp = Math.min(s.maxHp, s.hp + 2 + (matchedMemory ? 1 : 0));
     } else if (id === 'haste') {
-      s.magnetMs = Math.max(s.magnetMs, 2500);
+      s.magnetMs = Math.max(s.magnetMs, matchedMemory ? 4500 : 2500);
     } else if (id === 'nova') {
-      s.novaMs = 150;
+      s.novaMs = 120;
+    }
+    if (matchedMemory) {
+      s.score += 150;
+      this.best = s.best = Math.max(this.best, s.score);
+      this.profile?.credit(4);
+      this.novas.push({ x: s.x, y: s.y - 16, r: 195, life: 360, maxLife: 360 });
     }
     s.invulnMs = Math.max(s.invulnMs, 800);
     s.choiceMs = 0;
     if (s.pendingChoices > 0) {
       s.pendingChoices -= 1;
+      s.prevCrest = s.activeCrest;
+      s.activeCrest = COG_RUNES[(COG_RUNES.findIndex(r => r.id === s.activeCrest) + 1) % 3].id;
       s.choices = this.rollChoices();
+      s.choiceCrests = this.rollCrests();
+      s.choiceCrestsOwner = s.choices;
     } else {
       s.choices = null;
+      s.choiceCrests = null;
+      s.choiceCrestsOwner = null;
     }
-    this.emit({ type: 'power-up', x: s.x, y: s.y - 46, callout: [`★ ${info.name}!`, info.color] });
+    this.emit({ type: 'power-up', coins: matchedMemory ? 4 : 0, x: s.x, y: s.y - 46, callout: [matchedMemory ? `★ 기억 공명! ${info.name} +2단!` : `★ ${info.name}!`, matchedMemory ? '#fde047' : info.color] });
     return true;
   }
   pushDamage(x, y, dmg, crit = false) {
@@ -1181,7 +1378,11 @@ export class StarSurvivor {
       s.hp = Math.min(s.maxHp, s.hp + 1);
       this.profile?.credit(5);
       if (!s.choices) {
+        s.prevCrest = s.activeCrest ?? 'star';
+        s.activeCrest = COG_RUNES[(COG_RUNES.findIndex(r => r.id === s.prevCrest) + 1 + Math.floor(this.random() * 2)) % 3].id;
         s.choices = this.rollChoices();
+        s.choiceCrests = this.rollCrests();
+        s.choiceCrestsOwner = s.choices;
         s.choiceMs = 0;
         this.release();
       } else {

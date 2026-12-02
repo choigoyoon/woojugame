@@ -1,10 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Profile } from '../js/profile.js';
 import { Arcade, PLAY_MODES } from '../js/arcade.js';
 import { CONFIG } from '../js/config.js';
 import { Audio } from '../js/audio.js';
-import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS } from '../js/fun-games.js';
+import { SCENARIOS } from '../js/scenarios.js';
+import { GOODS } from '../js/plaza.js';
+import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords } from '../js/fun-games.js';
 
 const memory = () => {
   const data = new Map();
@@ -298,4 +302,113 @@ test('Arcade high-speed overhaul boosts 9-10/11+ velocity, activates Plaza jet-s
   assert.equal(audio.sequencer.tempoScale, 1.2);
   audio.setMode('runner');
   assert.equal(audio.sequencer.tempoScale, 1, 'tempoScale resets cleanly on mode switch');
+});
+
+test('Non-stop cognitive boosters work across all modes, log 4-pillar executive stats, and expose zero clinical/school words', () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기/;
+  for (const r of COG_RUNES) assert.ok(!forbidden.test(r.label), r.label);
+  for (const pk of SURVIVOR_PERKS) {
+    assert.ok(!forbidden.test(pk.name) && !forbidden.test(pk.desc), pk.name);
+  }
+  assert.equal(SCENARIOS.length, 8);
+  for (const sc of SCENARIOS) {
+    assert.ok(!forbidden.test(sc.speech), sc.speech);
+    for (const lb of sc.labels) assert.ok(!forbidden.test(lb), lb);
+  }
+  for (const gd of Object.values(GOODS)) assert.ok(!forbidden.test(gd.name), gd.name);
+  for (const rel of ['js/fun-games.js', 'js/fun-renderer.js', 'js/adventure-renderer.js', 'js/puzzle-renderer.js', 'js/center.js', 'js/scenarios.js']) {
+    const src = fs.readFileSync(path.resolve(rel), 'utf8');
+    assert.ok(!forbidden.test(src), `${rel} contains zero forbidden words`);
+  }
+
+  const p = new Profile(memory());
+  p.setAgeBand('9-10');
+
+  // 1. PlanetMerge Forward Planning: merging into targetTier vaporizes clutter & logs 'plan'
+  const merge = new PlanetMerge(p, () => 0.25);
+  merge.setPaused(false);
+  merge.orbs.push({ id: 99, tier: 0, x: 120, y: 1060, vx: 0, vy: 0, r: 24, ageMs: 800, angle: 0 });
+  merge.orbs.push({ id: 100, tier: 1, x: 350, y: 1040, vx: 5, vy: 0, r: 34, ageMs: 600, angle: 0 });
+  merge.orbs.push({ id: 101, tier: 1, x: 370, y: 1040, vx: -5, vy: 0, r: 34, ageMs: 600, angle: 0 });
+  merge.advance(20);
+  assert.equal(merge.state.resonances, 1, 'targetTier merge triggered resonance');
+  assert.equal(merge.orbs.some(o => o.id === 99), false, 'clutter pebble vaporized on resonance');
+  assert.equal(readFunRecords(p).cog.planWins, 1);
+
+  // 2. NeonBreaker Pattern Induction: breaking matching rune brick fires Prism Multiball & logs 'pattern'
+  const breaker = new NeonBreaker(p, () => 0.3);
+  breaker.setPaused(false);
+  const runeBricks = breaker.bricks.filter(b => b.kind === 'rune');
+  assert.equal(runeBricks.length, 3, 'every wave spawns all 3 neutral rune bricks');
+  assert.equal(new Set(runeBricks.map(b => b.color)).size, 1, 'rune bricks share identical neutral color without spoilers');
+  const answerBrick = runeBricks.find(b => b.rune === breaker.state.patternAnswer);
+  assert.ok(answerBrick);
+  breaker.damageBrick(answerBrick, answerBrick.x, answerBrick.y);
+  assert.equal(breaker.state.patternState, 'solved');
+  assert.ok(breaker.state.fireMs >= 4500 && breaker.balls.length >= 3, 'pattern solve grants Fireball + Multiball');
+  assert.equal(readFunRecords(p).cog.patternWins, 1);
+
+  // 3. GalaxyShooter Go / No-Go Twin Warp Rings: upgrades weapon & logs 'inhibit' without hurting HP on miss
+  const shooter = new GalaxyShooter(p, () => 0.4);
+  shooter.setPaused(false);
+  shooter.spawnWarpGate(); // Go gate
+  assert.equal(shooter.gates[0].nogo, false);
+  shooter.state.x = shooter.state.targetX = shooter.gates[0].correctSide === 0 ? 195 : 525;
+  shooter.gates[0].y = shooter.state.y - 5;
+  shooter.advance(20);
+  assert.equal(shooter.state.power, 2);
+  assert.equal(readFunRecords(p).cog.inhibitWins, 1);
+
+  shooter.gates.length = 0;
+  shooter.spawnWarpGate(); // No-Go gate (odd gateSerial in 9-10)
+  assert.equal(shooter.gates[0].nogo, true);
+  const hpBefore = shooter.state.hp, shieldBefore = shooter.state.shield;
+  shooter.state.x = shooter.state.targetX = shooter.gates[0].correctSide === 0 ? 525 : 195; // hit wrong ring
+  shooter.gates[0].y = shooter.state.y - 5;
+  shooter.advance(20);
+  assert.equal(shooter.state.hp, hpBefore, 'wrong warp ring never damages HP');
+  assert.equal(shooter.state.shield, shieldBefore, 'wrong warp ring never strips shield');
+  assert.equal(readFunRecords(p).cog.inhibitTotal, 2);
+  assert.equal(readFunRecords(p).cog.inhibitWins, 1);
+
+  // 4. StarSurvivor 1-Back Working Memory: picking prevCrest card grants +2 Super Evolution
+  const survivor = new StarSurvivor(p, () => 0.35);
+  survivor.setPaused(false);
+  const initialCrest = survivor.state.activeCrest;
+  survivor.gainXp(8);
+  assert.equal(survivor.state.prevCrest, initialCrest, 'prevCrest remembers pre-level-up crest');
+  const matchIdx = survivor.state.choiceCrests.indexOf(survivor.state.prevCrest);
+  assert.ok(matchIdx >= 0, 'one of the 3 cards carries prevCrest');
+  const chosenPerk = survivor.state.choices[matchIdx];
+  assert.equal(survivor.choosePerk(matchIdx), true);
+  assert.equal(survivor.state.perks[chosenPerk], 2, '1-Back memory match grants +2 perk ranks');
+  assert.equal(readFunRecords(p).cog.memoryWins, 1);
+
+  // 5. Runner Dual-Capsule Selection & Plaza Sequential Memory
+  const app = new Arcade(p, () => 0.2);
+  app.enter('runner');
+  app.runner.items.clear();
+  app.runner.state.spawnMs = 5;
+  app.advance(20);
+  const wordPods = app.runner.items.active.filter(i => i.kind === 'word');
+  assert.equal(wordPods.length, 2, 'Runner spawns staggered target + decoy capsules');
+  assert.ok(wordPods.every(i => i.x <= 1100), 'both capsules satisfy checkpoint bounds');
+  assert.equal(wordPods.filter(i => i.sentence === app.runner.state.sentence).length, 1);
+  app.runner.hitWord(wordPods.find(i => i.sentence === app.runner.state.sentence));
+  assert.equal(readFunRecords(p).cog.planWins, 2);
+
+  app.advance(900);
+  app.home(false);
+  app.enter('plaza');
+  app.plaza.start();
+  for (const target of app.plaza.mission) {
+    for (const item of app.plaza.items.active) {
+      if (item.kind === target.kind && !item.collected) app.plaza.collect(item);
+    }
+  }
+  assert.equal(app.plaza.inOrder, true, 'collecting mission[0] before mission[1] preserves sequential memory flag');
+  app.plaza.state.x = 0; app.plaza.state.z = 3.15;
+  app.advance(20);
+  assert.equal(app.plaza.state.phase, 'success');
+  assert.equal(readFunRecords(p).cog.memoryWins, 2);
 });

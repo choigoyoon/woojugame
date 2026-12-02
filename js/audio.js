@@ -180,7 +180,15 @@ export class Audio {
     if (typeof text !== 'string' || !text.trim()) return false;
     this.cancelSpeech();if(this.profile?.data.settings.sound===false)return false;
     // Every scene has a local synthesized cue, even without a Korean voice or network.
-    const notes = cue === 'bell' ? [1047, 784, 1047] : cue === 'rain' ? [1700, 1300, 1900, 1100] : cue === 'friend' ? [392, 523, 659] : [880, 1175];
+    const notes =
+      cue === 'bell' ? [1047, 784, 1047] :
+      cue === 'rain' ? [1700, 1300, 1900, 1100] :
+      cue === 'friend' ? [392, 523, 659] :
+      cue === 'pattern' ? [523, 659, 523, 784] :
+      cue === 'balance' ? [440, 587, 440] :
+      cue === 'circuit' ? [659, 880, 1319] :
+      cue === 'wind' ? [740, 622, 831] :
+      [880, 1175];
     notes.forEach((hz,i)=>this.tone(hz,hz*.91,cue==='rain'?.07:.21,'sine',i*.12,cue==='rain'?.12:.32));
     try {
       const synth=globalThis.speechSynthesis;

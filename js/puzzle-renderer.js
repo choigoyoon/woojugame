@@ -98,6 +98,69 @@ export class PuzzleRenderer {
       a.ellipse(-18,38,14,14,'#ffbe0b');
       a.ellipse(-18,38,6,6,'#0b132b');
       a.star(7,-104,18,'#0b132b');a.star(7,-104,14,'#ffbe0b');
+    }else if(id==='pattern'||id==='pat_gold'||id==='pat_pink'){
+      // 4-Lamp Cloud Lighthouse Signal Pattern Console (mint · gold · mint · ? / gold / pink)
+      a.rect(-128,-38,256,88,'#0b132b',18);
+      a.rect(-122,-32,244,76,'#1e3a8a',15,'#38bdf8');
+      const cols=id==='pattern'?['#00f5d4','#ffbe0b','#00f5d4',null]:id==='pat_gold'?['#00f5d4','#ffbe0b','#00f5d4','#ffbe0b']:['#00f5d4','#ffbe0b','#00f5d4','#ff2a6d'];
+      cols.forEach((col,idx)=>{
+        const lx=-90+idx*60;
+        a.ellipse(lx,6,23,23,'#0b132b');
+        a.ellipse(lx,6,18,18,col??'#0f172a');
+        if(col){a.ellipse(lx-5,0,5,5,'#ffffffaa');}
+        else{a.text('?',lx,7,22,'#fde047');}
+      });
+      if(id==='pat_gold')a.ellipse(90,6,24,24,'#fde04733');
+      a.rect(-54,50,108,22,'#334155',8,'#0b132b');
+    }else if(id==='balance'||id==='bal_right'||id==='bal_left'){
+      // Harbor Cargo Beam Scale Reasoning
+      a.poly([[-34,96],[0,32],[34,96]],'#1e3a8a','#0b132b',4);
+      const tilt=id==='bal_right'?0:id==='bal_left'?-.34:-.22;
+      c.save();c.translate(0,34);c.rotate(tilt);
+      a.rect(-116,-7,232,14,'#ffbe0b',7,'#0b132b');
+      for(const sx of[-94,94]){
+        a.line([[sx,0],[sx,28]],'#0b132b',4);
+        a.rect(sx-34,26,68,12,'#38bdf8',6,'#0b132b');
+      }
+      // Base boxes: 2 on left, 1 on right
+      a.rect(-116,-2,26,26,'#fb923c',6,'#0b132b');a.rect(-88,-2,26,26,'#fb923c',6,'#0b132b');
+      a.rect(68,-2,26,26,'#fb923c',6,'#0b132b');
+      if(id==='bal_right'){a.rect(96,-2,26,26,'#00f5d4',6,'#0b132b');}
+      if(id==='bal_left'){a.rect(-102,-30,26,26,'#fb923c',6,'#0b132b');}
+      c.restore();
+    }else if(id==='circuit'||id==='cir_link'||id==='cir_cut'){
+      // Lighthouse Searchlight Power Cable Circuit
+      a.rect(-124,-64,248,136,'#1e293b',18,'#0b132b',4);
+      a.rect(-106,-22,42,54,'#ffbe0b',8,'#0b132b');a.text('+',-85,5,24,'#0b132b');
+      a.line([[-64,5],[-24,5]],'#00f5d4',9);
+      if(id==='cir_link'){
+        a.rect(-26,-11,52,32,'#00f5d4',8,'#0b132b');
+        a.line([[26,5],[62,5]],'#00f5d4',9);
+        a.ellipse(86,5,26,26,'#fde047','#0b132b',4);
+      }else if(id==='cir_cut'){
+        a.line([[38,18],[62,5]],'#64748b',8);
+        c.save();c.translate(-6,-42);c.rotate(-.4);a.rect(-22,-10,44,20,'#38bdf8',6,'#0b132b');c.restore();
+        a.ellipse(86,5,26,26,'#334155','#0b132b',4);
+      }else{
+        a.line([[24,5],[62,5]],'#00f5d4',9);
+        a.text('?',0,6,28,'#fde047');
+        a.ellipse(86,5,26,26,'#475569','#0b132b',4);
+      }
+    }else if(id==='wind'||id==='wnd_shield'||id==='wnd_open'){
+      // Harbor Windsock & Windbreak Shelter Reasoning
+      a.rect(-116,76,232,20,'#475569',8,'#0b132b');
+      for(let i=0;i<4;i++){const wy=-68+i*34;a.line([[-112,wy],[id==='wnd_shield'?-22:88,wy]],'#7dd3fc',4.5);}
+      if(id==='wind'){
+        a.rect(-74,-96,12,172,'#e2e8f0',5,'#0b132b');
+        a.poly([[-62,-90],[36,-72],[36,-48],[-62,-56]],'#fb923c','#0b132b',3.5);
+        a.poly([[-24,-83],[4,-78],[4,-51],[-24,-53]],'#fffbeb');
+      }else if(id==='wnd_shield'){
+        a.rect(-24,-58,28,134,'#1d4ed8',8,'#0b132b');
+        a.rect(-19,-48,18,114,'#38bdf8',5);
+        this.person(52,72,.82);
+      }else{
+        this.person(24,72,.82,true);
+      }
     }
     c.restore();
   }

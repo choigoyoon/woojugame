@@ -2,6 +2,7 @@ import { Art } from './art.js';
 import { CONFIG, AGE_BANDS, AGE_PRESETS, ageRules } from './config.js';
 import { PARTS, paletteFor } from './catalog.js';
 import { drawBg } from './sprites.js';
+import { readFunRecords } from './fun-games.js';
 
 const PERKS = Object.freeze({
   pilot: '★ 기본 파일럿 헬멧 · 밸런스 기동',
@@ -129,10 +130,19 @@ export class Center {
     a.text('취소',360,1188,25,'#bdc9e5');
   }
   dashboard(){
-    this.background('보호자 센터');const a=this.art,s=this.profile.data.stats;
-    a.text('누적 플레이 '+Math.floor(s.playMs/60000)+'분 · 게임 선택 결과 기록',360,136,22,'#c2ddd9');
-    const cards=[['브레이크 성공',s.brakeWins,s.brakes,'#8ce5d0'],['연산 정답률',s.gateWins,s.gates,'#a9c5ff'],['완성한 문장',s.sentences,null,'#ffd997'],['심부름 성공',s.missionWins,s.missions,'#d5b7fb']];
-    cards.forEach(([label,win,total,color],i)=>{const x=36+i%2*342,y=172+Math.floor(i/2)*194;a.rect(x,y,306,176,'#213958',24,color+'88');a.text(label,x+153,y+34,21,'#dce9f4');a.counter(total===null?win:total?Math.round(win/total*100)+'%':'—',x+153,y+90,260,44,color);a.text(total===null?'개':'성공 '+win+' / 시도 '+total,x+153,y+144,17,'#adc7d9');});
+    this.background('보호자 센터');const a=this.art,s=this.profile.data.stats,cog=readFunRecords(this.profile).cog;
+    a.text('누적 플레이 '+Math.floor(s.playMs/60000)+'분 · 4대 두뇌 실행기능 반응 리포트',360,136,21,'#c2ddd9');
+    const inhibitW=s.brakeWins+cog.inhibitWins,inhibitT=s.brakes+cog.inhibitTotal;
+    const patternW=s.gateWins+cog.patternWins,patternT=s.gates+cog.patternTotal;
+    const memoryW=s.missionWins+cog.memoryWins,memoryT=s.missions+cog.memoryTotal;
+    const planCount=s.sentences+cog.planWins;
+    const cards=[
+      ['순발 억제 제어',inhibitW,inhibitT,'#8ce5d0'],
+      ['패턴·수량 추론',patternW,patternT,'#a9c5ff'],
+      ['작업 기억 유지',memoryW,memoryT,'#d5b7fb'],
+      ['전방 계획·조합',planCount,null,'#ffd997'],
+    ];
+    cards.forEach(([label,win,total,color],i)=>{const x=36+i%2*342,y=172+Math.floor(i/2)*194;a.rect(x,y,306,176,'#213958',24,color+'88');a.text(label,x+153,y+34,21,'#dce9f4');a.counter(total===null?win+'회':total?Math.round(win/total*100)+'%':'—',x+153,y+90,260,44,color);a.text(total===null?'공명·문맥 완성 누적':'성공 '+win+' / 시도 '+total,x+153,y+144,16.5,'#adc7d9');});
     a.rect(36,564,648,218,'#1a2e4b',24,'#fbbf2488',2.5);
     a.text('맞춤 난이도 프리셋 (6축 밸런스 자동 적용)',360,594,20,'#fde047');
     AGE_BANDS.forEach((band,i)=>{

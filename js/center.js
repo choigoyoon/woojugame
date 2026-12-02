@@ -130,8 +130,9 @@ export class Center {
     a.text('취소',360,1188,25,'#bdc9e5');
   }
   dashboard(){
-    this.background('보호자 센터');const a=this.art,s=this.profile.data.stats,cog=readFunRecords(this.profile).cog;
-    a.text('누적 플레이 '+Math.floor(s.playMs/60000)+'분 · 4대 두뇌 실행기능 반응 리포트',360,136,21,'#c2ddd9');
+    this.background('보호자 센터');const a=this.art,s=this.profile.data.stats,rec=readFunRecords(this.profile),cog=rec.cog,lit=rec.literacy;
+    const litSummary=lit.total?`국어 어휘·문해력 찬스 ${Math.round(lit.wins/lit.total*100)}% (${lit.wins}/${lit.total})`:'국어 어휘·문해력 찬스 집계 대기';
+    a.counter(`누적 ${Math.floor(s.playMs/60000)}분 · ★ ${litSummary}`,360,136,644,19.5,'#fde047');
     const inhibitW=s.brakeWins+cog.inhibitWins,inhibitT=s.brakes+cog.inhibitTotal;
     const patternW=s.gateWins+cog.patternWins,patternT=s.gates+cog.patternTotal;
     const memoryW=s.missionWins+cog.memoryWins,memoryT=s.missions+cog.memoryTotal;

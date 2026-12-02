@@ -13,6 +13,7 @@ export function readFunRecords(profile) {
     survivor: { best: 0, maxLevel: 1, eliteKills: 0 },
     stairs: { bestStep: 0 },
     cog: { inhibitWins: 0, inhibitTotal: 0, patternWins: 0, patternTotal: 0, memoryWins: 0, memoryTotal: 0, planWins: 0, planTotal: 0 },
+    literacy: { wins: 0, total: 0 },
     guides: emptyGuides,
   };
   if (!profile?.storage || profile.writeProtected) return empty;
@@ -36,6 +37,11 @@ export function readFunRecords(profile) {
     cog.patternWins = Math.min(cog.patternWins, cog.patternTotal);
     cog.memoryWins = Math.min(cog.memoryWins, cog.memoryTotal);
     cog.planWins = Math.min(cog.planWins, cog.planTotal);
+    const literacy = {
+      wins: safe(parsed.literacy?.wins),
+      total: safe(parsed.literacy?.total),
+    };
+    literacy.wins = Math.min(literacy.wins, literacy.total);
     const guides = Object.fromEntries(GUIDE_MODES.map(m => [m, parsed.guides?.[m] === true]));
     return {
       merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges), maxTier: safe(parsed.merge?.maxTier) },
@@ -44,10 +50,26 @@ export function readFunRecords(profile) {
       survivor: { best: safe(parsed.survivor?.best), maxLevel: Math.max(1, safe(parsed.survivor?.maxLevel, 1)), eliteKills: safe(parsed.survivor?.eliteKills) },
       stairs: { bestStep: safe(parsed.stairs?.bestStep) },
       cog,
+      literacy,
       guides,
     };
   } catch {
     return empty;
+  }
+}
+
+export function recordLiteracyStat(profile, won) {
+  if (!profile?.storage || profile.writeProtected) return false;
+  try {
+    const cur = readFunRecords(profile);
+    cur.literacy.total = Math.min(1e9, (cur.literacy.total ?? 0) + 1);
+    if (won) cur.literacy.wins = Math.min(cur.literacy.total, (cur.literacy.wins ?? 0) + 1);
+    const raw = JSON.stringify(cur);
+    profile.storage.setItem(FUN_SAVE_KEY, raw);
+    try { profile.storage.setItem(FUN_SAVE_KEY + '.backup', raw); } catch {}
+    return true;
+  } catch {
+    return false;
   }
 }
 

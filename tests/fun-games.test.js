@@ -10,6 +10,7 @@ import { SCENARIOS } from '../js/scenarios.js';
 import { GOODS } from '../js/plaza.js';
 import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords } from '../js/fun-games.js';
 import { TouchGuide, GUIDE_SPECS } from '../js/touch-guide.js';
+import { WordBurstDirector, WORD_BANK, BURST_REWARDS } from '../js/word-burst.js';
 
 const memory = () => {
   const data = new Map();
@@ -580,4 +581,79 @@ test('First-play 3-second TouchGuide covers all 8 modes, defers Plaza until acti
   app.plaza.start();
   guide.update(50, app);
   assert.ok(guide.snapshot() && guide.snapshot().mode === 'plaza', 'activated as soon as Plaza movement begins');
+});
+
+test('WordBurstDirector provides 72 age-graded Korean literacy questions, hint-retry flow, and 8-mode ultimates without forbidden words', () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기|폭탄/;
+  let totalQuestions = 0;
+  for (const band of ['7-8', '9-10', '11']) {
+    const list = WORD_BANK[band];
+    assert.equal(list.length, 24, `${band} has 24 curated literacy questions`);
+    totalQuestions += list.length;
+    for (const item of list) {
+      assert.equal(item.choices.length, 3);
+      assert.equal(new Set(item.choices).size, 3, `distinct choices for ${item.q}`);
+      assert.ok(item.tip.length >= 8);
+      assert.ok(!forbidden.test(item.cat) && !forbidden.test(item.q) && !forbidden.test(item.tip), item.q);
+      for (const ch of item.choices) assert.ok(!forbidden.test(ch), ch);
+    }
+  }
+  assert.equal(totalQuestions, 72);
+  for (const mode of PLAY_MODES) assert.ok(BURST_REWARDS[mode], mode);
+  const src = fs.readFileSync(path.resolve('js/word-burst.js'), 'utf8');
+  assert.ok(!forbidden.test(src), 'word-burst.js contains zero forbidden words');
+
+  const p = new Profile(memory());
+  p.setAgeBand('9-10');
+  const app = new Arcade(p, () => 0.35);
+  const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  let seed = 0.17;
+  const wb = new WordBurstDirector(noopCtx, app, p, null, () => ((seed = (seed + 0.31) % 1)));
+
+  // Non-repeating deck deals all 24 questions before cycling
+  const dealt = new Set();
+  for (let i = 0; i < 24; i++) dealt.add(wb.nextQuestion().q);
+  assert.equal(dealt.size, 24, 'all 24 age-band questions dealt without premature duplicates');
+
+  // 1. Stairs 18-step milestone triggers chance card, and first-try win fires 5-step auto-climb + 10 coins
+  app.enter('stairs');
+  wb.onEnterMode('stairs');
+  while (app.stairs.state.step < 18) {
+    if (['playing', 'brake-warning'].includes(app.stairs.state.mode)) {
+      if (app.stairs.state.facing !== app.stairs.nextDirection) app.stairs.act('turn');
+      app.stairs.act('climb');
+    } else app.stairs.advance(500);
+  }
+  wb.update(50);
+  assert.equal(wb.isOpen, true, '18-step climb triggered WordBurst card');
+  const coinsBefore = p.coins;
+  const winEvt = wb.choose(wb.snapshot().correctIndex);
+  assert.equal(winEvt.type, 'power-up');
+  assert.equal(p.coins - coinsBefore, 10);
+  assert.equal(app.stairs.state.mode, 'auto-climb', 'Stairs ultimate launched rocket auto-climb');
+  assert.equal(readFunRecords(p).literacy.wins, 1);
+  assert.equal(readFunRecords(p).literacy.total, 1);
+  wb.update(600);
+  assert.equal(wb.isOpen, false);
+
+  // 2. Wrong choice shows zero-penalty hint, then tapping correct choice grants +4 coins & mini-ultimate
+  app.advance(900); app.home(false);
+  app.enter('shooter');
+  wb.onEnterMode('shooter');
+  app.shooter.spawnBoss();
+  wb.update(50);
+  assert.equal(wb.isOpen, true, 'UFO Boss arrival triggered Shooter WordBurst card');
+  const snap = wb.snapshot();
+  const wrongIdx = (snap.correctIndex + 1) % 3;
+  const hpBefore = app.shooter.state.hp;
+  assert.equal(wb.choose(wrongIdx).type, 'puzzle-miss');
+  assert.equal(wb.snapshot().phase, 'hint', 'wrong answer transitions to zero-penalty hint phase');
+  assert.equal(app.shooter.state.hp, hpBefore, 'zero HP penalty on wrong answer');
+  const coinsBeforeRetry = p.coins;
+  const retryWin = wb.choose(snap.correctIndex);
+  assert.equal(retryWin.type, 'power-up');
+  assert.equal(p.coins - coinsBeforeRetry, 4);
+  assert.ok(app.shooter.bullets.filter(b => b.homing).length >= 4, 'Shooter ultimate launched homing missile salvo');
+  assert.equal(readFunRecords(p).literacy.wins, 1);
+  assert.equal(readFunRecords(p).literacy.total, 2);
 });

@@ -2,6 +2,7 @@ import { Art } from './art.js';
 import { CONFIG, MODE, ageRules } from './config.js';
 import { PLAY_MODES } from './arcade.js';
 import { recordLiteracyStat } from './fun-games.js';
+import { getActivePet, recordDailyEvent } from './progression.js';
 import { drawSpriteFit, ensureSprites } from './sprites.js';
 
 // 72 Curated Korean Vocabulary & Reading Comprehension Questions (24 per age band × 3 bands)
@@ -187,7 +188,8 @@ export class WordBurstDirector {
     if (!PLAY_MODES.includes(mode) || this.card) return false;
     const q = this.nextQuestion();
     const spec = BURST_REWARDS[mode] ?? BURST_REWARDS.merge;
-    const limitMs = q.band === '7-8' ? 15000 : 12000;
+    const pet = getActivePet(this.profile);
+    const limitMs = (q.band === '7-8' ? 15000 : 12000) + (pet === 'pico' ? 3000 : 0);
     this.card = {
       mode,
       reason,
@@ -233,9 +235,12 @@ export class WordBurstDirector {
     if (index === c.correctIndex) {
       const firstTry = c.phase === 'ask';
       if (firstTry) recordLiteracyStat(this.profile, true);
+      recordDailyEvent(this.profile, 'burst', 1);
       c.phase = 'win';
       c.winMs = 520;
-      const bonusCoins = firstTry ? 10 : 4;
+      const pet = getActivePet(this.profile);
+      const petBonus = pet === 'pico' ? 4 : pet === 'goldbot' ? 5 : 0;
+      const bonusCoins = (firstTry ? 10 : 4) + petBonus;
       this.profile?.credit(bonusCoins);
       const fx = this.applyModeUltimate(c.mode, firstTry);
       return { type: 'power-up', coins: bonusCoins, firstTry, callout: [`★ 정답! ${c.badge}!`, '#fde047'], ...fx };

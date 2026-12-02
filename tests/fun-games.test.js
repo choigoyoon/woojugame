@@ -8,9 +8,11 @@ import { CONFIG } from '../js/config.js';
 import { Audio } from '../js/audio.js';
 import { SCENARIOS } from '../js/scenarios.js';
 import { GOODS } from '../js/plaza.js';
-import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords } from '../js/fun-games.js';
+import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords, writeFunRecord } from '../js/fun-games.js';
 import { TouchGuide, GUIDE_SPECS } from '../js/touch-guide.js';
 import { WordBurstDirector, WORD_BANK, BURST_REWARDS } from '../js/word-burst.js';
+import { Center } from '../js/center.js';
+import { GUARDIAN_PETS, DAILY_CHEST_COINS, readProgression, buyOrEquipPet, getActivePet, recordDailyEvent, getDailyStatus, claimDailyMission, claimDailyChest, getTotalMasteryStars } from '../js/progression.js';
 
 const memory = () => {
   const data = new Map();
@@ -656,4 +658,79 @@ test('WordBurstDirector provides 72 age-graded Korean literacy questions, hint-r
   assert.ok(app.shooter.bullets.filter(b => b.homing).length >= 4, 'Shooter ultimate launched homing missile salvo');
   assert.equal(readFunRecords(p).literacy.wins, 1);
   assert.equal(readFunRecords(p).literacy.total, 2);
+});
+
+test('Progression system computes 24 mastery stars, daily exploration quests + bonus chest, and Guardian Pet buffs cleanly', async () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기|폭탄/;
+  const src = fs.readFileSync(path.resolve('js/progression.js'), 'utf8');
+  assert.ok(!forbidden.test(src), 'progression.js contains zero forbidden words');
+  assert.equal(GUARDIAN_PETS.length, 4);
+
+  const p = new Profile(memory());
+  const app = new Arcade(p, () => 0.35);
+  const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+
+  // 1. Mastery starts at 0/24 and reaches 24/24 across all 8 modes
+  assert.equal(getTotalMasteryStars(p, app).total, 0);
+  writeFunRecord(p, 'merge', { best: 1950, maxTier: 7 });
+  writeFunRecord(p, 'breaker', { best: 2100, maxWave: 5 });
+  writeFunRecord(p, 'shooter', { best: 2400, maxWave: 5 });
+  writeFunRecord(p, 'survivor', { best: 1900, maxLevel: 8 });
+  writeFunRecord(p, 'stairs', { bestStep: 108 });
+  p.data.progress.battle.cleared = 3;
+  p.data.progress.runner.cleared = 6;
+  p.data.progress.plaza.cleared = 6;
+  p.save();
+  const fullMastery = getTotalMasteryStars(p, app);
+  assert.equal(fullMastery.total, 24);
+  for (const m of PLAY_MODES) assert.equal(fullMastery.byMode[m].stars, 3, m);
+
+  // 2. Daily 3 Missions + 150-coin Bonus Chest + Next-Day Rollover
+  const day1 = '2026-12-02';
+  for (const mode of ['merge', 'breaker', 'shooter']) recordDailyEvent(p, 'enter_mode', mode, day1);
+  recordDailyEvent(p, 'burst', 5, day1);
+  recordDailyEvent(p, 'actions', 35, day1);
+  recordDailyEvent(p, 'clears', 3, day1);
+
+  const st1 = getDailyStatus(p, day1);
+  assert.equal(st1.doneCount, 3);
+  assert.equal(st1.allDone, true);
+  assert.equal(st1.chestClaimable, true);
+  assert.equal(st1.claimableCount, 4);
+
+  const beforeClaim = p.coins;
+  const expectedSum = st1.missions.reduce((acc, m) => acc + m.coins, 0) + DAILY_CHEST_COINS;
+  for (let i = 0; i < 3; i++) {
+    assert.ok(claimDailyMission(p, i, day1) > 0);
+    assert.equal(claimDailyMission(p, i, day1), 0, 'duplicate claim pays zero');
+  }
+  assert.equal(claimDailyChest(p, day1), DAILY_CHEST_COINS);
+  assert.equal(claimDailyChest(p, day1), 0, 'duplicate chest claim pays zero');
+  assert.equal(p.coins - beforeClaim, expectedSum);
+  assert.equal(getDailyStatus(p, '2026-12-03').doneCount, 0, 'next day resets daily progress cleanly');
+
+  // 3. Guardian Pets: Pico free equip + Coco & Goldbot coin unlock via Center Shop without mutating profile.equipped
+  assert.deepEqual(readProgression(p).ownedPets, ['none', 'pico']);
+  assert.equal(getActivePet(p), 'none');
+  const center = new Center(noopCtx, p);
+  center.open('profile');
+  await center.action('tab-pet');
+  assert.equal(center.slot, 'pet');
+  await center.action('part-1'); // pico
+  await center.action('buy');
+  assert.equal(getActivePet(p), 'pico');
+  assert.deepEqual(p.equipped, { head: 'pilot', body: 'coral', back: 'none' }, 'profile.equipped stays strictly 3-slot');
+
+  // Pico passive buff grants +3000ms timer and +4 extra coins on WordBurst win
+  const wb = new WordBurstDirector(noopCtx, app, p, null, () => 0.25);
+  wb.open('merge', '필살기 찬스');
+  assert.equal(wb.snapshot().timerMs, 15000, 'Pico adds +3s to 9-10 band 12s timer');
+  const c0 = p.coins;
+  wb.choose(wb.snapshot().correctIndex);
+  assert.equal(p.coins - c0, 14, '10 base + 4 Pico bonus coins');
+
+  // Buy Goldbot (360 coins) using earned Daily Mission coins
+  p.credit(500);
+  assert.equal(buyOrEquipPet(p, 'goldbot'), 'bought');
+  assert.equal(getActivePet(p), 'goldbot');
 });

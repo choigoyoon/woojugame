@@ -1611,7 +1611,7 @@ export class StarSurvivor {
     }
 
     // Magnetic XP Gems & Pickups
-    const magRange = 145 + (perks.haste ?? 0) * 48;
+    const magRange = (145 + (perks.haste ?? 0) * 48) * (this.petMagnetScale ?? 1);
     for (let i = this.gems.length - 1; i >= 0; i--) {
       const g = this.gems[i];
       const dx = s.x - g.x, dy = (s.y - 20) - g.y, dist = Math.hypot(dx, dy) || 1;

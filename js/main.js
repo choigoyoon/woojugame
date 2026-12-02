@@ -22,6 +22,7 @@ import { FrameBudget, FramePacer } from './frame-budget.js';
 import { ScreenTransition } from './screen-transition.js';
 import { TouchGuide } from './touch-guide.js';
 import { WordBurstDirector } from './word-burst.js';
+import { getActivePet, recordDailyEvent, getDailyStatus, claimDailyMission, claimDailyChest, getTotalMasteryStars, drawModeCompanion } from './progression.js';
 
 const canvas=document.querySelector('#scene'),element=document.querySelector('#game'),viewport=document.querySelector('#viewport'),score=document.querySelector('#score');
 ensureSprites();
@@ -73,7 +74,7 @@ button('fun-field','fun-act','게임 조작 영역',0,112,720,1168);
 button('fun-home','home','오락실 목록으로 돌아가기',132,742,456,66).style.zIndex=3;
 button('plaza-start','plaza-start','출동 또는 다음 심부름',127,1046,466,130);
 button('mission-speech','mission-speech','목표 다시 듣기',604,164,62,52);
-for(const [i,slot]of ['head','body','back'].entries())button('tab-'+slot,'tab-'+slot,['머리','몸통','등'][i],40+i*224,450,208,62);
+for(const [i,slot]of ['head','body','back','pet'].entries())button('tab-'+slot,'tab-'+slot,['머리','몸통','등','수호펫'][i],36+i*166,450,150,62);
 for(let i=0;i<4;i++)button('part-'+i,'part-'+i,'파츠 '+(i+1),36+i%2*342,540+Math.floor(i/2)*263,306,238);
 button('buy','buy','선택한 파츠 구매 또는 장착',80,1114,560,94);
 for(let i=0;i<12;i++){const id=i<9?'digit-'+(i+1):['erase','digit-0','confirm'][i-9];button(id,id,i<9?String(i+1):['지우기','0','확인'][i-9],99+i%3*180,648+Math.floor(i/3)*116,162,99);}
@@ -81,8 +82,14 @@ button('cancel','cancel','입력 취소',180,1150,360,75);
 button('bgm','bgm','배경음 켜기 또는 끄기',36,804,208,96);
 button('sfx','sfx','효과음 켜기 또는 끄기',256,804,208,96);
 button('haptics','haptics','진동 켜기 또는 끄기',476,804,208,96);
-button('quick-bgm','quick-bgm','로비 배경음 빠른 전환',34,1216,212,44);
-button('quick-sfx','quick-sfx','로비 효과음 빠른 전환',258,1216,212,44);
+button('quick-bgm','quick-bgm','로비 배경음 빠른 전환',34,1216,206,44);
+button('quick-sfx','quick-sfx','로비 효과음 빠른 전환',250,1216,206,44);
+button('daily-open','daily-open','오늘의 탐험 미션과 보물상자 열기',466,1216,218,44);
+button('daily-banner','daily-open','오늘의 탐험 미션 배너 열기',34,1146,490,60);
+button('daily-close','daily-close','미션 보드 닫기',590,232,52,52).style.zIndex=6;
+button('daily-back','daily-close','오락실로 돌아가기',160,992,400,68).style.zIndex=6;
+for(let i=0;i<3;i++)button('daily-claim-'+i,'daily-claim-'+i,'미션 '+(i+1)+' 보상 받기',446,346+i*150,188,88).style.zIndex=6;
+button('daily-chest','daily-chest','3종 올클리어 황금 보물상자 열기',432,826,202,92).style.zIndex=6;
 button('change-pin','change-pin','보호자 PIN 변경',80,924,560,100);
 AGE_BANDS.forEach((band,i)=>button('age-'+band,'age-'+band,AGE_PRESETS[band].label+' '+AGE_PRESETS[band].badge+' 맞춤 밸런스',52+i*210,618,196,108));
 button('resume-run','resume-run','중단한 작전 이어하기',34,1146,430,60);
@@ -105,6 +112,11 @@ function juiceEvent(e){
 }
 function event(event){
   if(!event)return;
+  if(['jump','merge','explode','armor-break','pickup','word'].includes(event.type))recordDailyEvent(profile,'actions',1);
+  if(['mission-win','sentence','puzzle-win','round-clear','wave-clear'].includes(event.type)||(event.type==='explode'&&event.boss)){
+    recordDailyEvent(profile,'clears',1);
+    if(getActivePet(profile)==='goldbot')profile.credit(5);
+  }
   audio.play(event);haptics.play(event);juiceEvent(event);
   if(arcade.mode==='stairs')renderer.handle(event);
   if(arcade.mode==='battle')battleView.handle(event);
@@ -116,7 +128,18 @@ function events(){
   if(['runner','plaza','merge','breaker','shooter','survivor'].includes(arcade.mode))for(const e of arcade[arcade.mode].takeEvents())event(e);
 }
 function speakPuzzle(){const p=arcade.stairs.state.puzzle;if(p&&!p.solved){const s=SCENARIOS.find(s=>s.id===p.id);audio.speak(s.speech,s.id);}}
-function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();wordBurst.onEnterMode(arcade.mode);if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);guide.onEnter(arcade.mode,arcade);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
+function changed(){
+  lobby.dailyOpen=false;
+  transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();wordBurst.onEnterMode(arcade.mode);
+  const pet=getActivePet(profile);
+  arcade.survivor.petMagnetScale=pet==='coco'?1.35:1;
+  if(['merge','breaker','shooter','survivor','battle','stairs','runner','plaza'].includes(arcade.mode)){
+    recordDailyEvent(profile,'enter_mode',arcade.mode);
+    if(pet==='coco'&&arcade.mode==='shooter'&&arcade.shooter.state.wave===1&&arcade.shooter.state.score===0)arcade.shooter.state.shield=Math.max(arcade.shooter.state.shield,1);
+    if(pet==='coco'&&arcade.mode==='breaker'&&arcade.breaker.state.wave===1&&arcade.breaker.state.score===0)arcade.breaker.state.wideMs=Math.max(arcade.breaker.state.wideMs,6000);
+  }
+  if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);guide.onEnter(arcade.mode,arcade);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();
+}
 function advance(now){
   const delta=timer.tick(now);if(profile.writeProtected){arcade.setPaused(true);audio.pause();return;}if(arcade.paused)return;
   if(wordBurst.isOpen){
@@ -180,6 +203,23 @@ const input=new Input(element,{
       return;
     }
     if(arcade.mode==='lobby'){
+      if(lobby.dailyOpen){
+        if(action==='daily-close'||action==='left'){lobby.dailyOpen=false;audio.play({type:'select'});uiKey='';syncUI();render();return;}
+        if(action?.startsWith('daily-claim-')){
+          const idx=Number(action.slice(12)),won=claimDailyMission(profile,idx);
+          if(won>0){lobby.dailyNotice=`★ 미션 보상 +${won} 코인 획득!`;lobby.dailyNoticeMs=2200;event({type:'power-up',coins:won,x:540,y:390+idx*150});}
+          else audio.play({type:'locked'});
+          uiKey='';syncUI();render();return;
+        }
+        if(action==='daily-chest'){
+          const won=claimDailyChest(profile);
+          if(won>0){lobby.dailyNotice=`★ 황금 보물상자 +${won} 코인 대박!`;lobby.dailyNoticeMs=2600;event({type:'mission-win',coins:won,x:360,y:870});}
+          else audio.play({type:'locked'});
+          uiKey='';syncUI();render();return;
+        }
+        return;
+      }
+      if(action==='daily-open'){lobby.dailyOpen=true;lobby.dailyNotice='';audio.play({type:'select'});uiKey='';syncUI();render();return;}
       lobby.tap(action);
       if(action==='train'){audio.play({type:'train'});return;}
       if(action==='quick-bgm'||action==='quick-sfx'){
@@ -283,14 +323,17 @@ function syncUI(){
   const hasResume=Boolean(profile.data.activeRun);
   const burstOpen=wordBurst.isOpen;
   const burstSig=burstOpen?(wordBurst.card.phase+':'+wordBurst.card.options.join(',')):'';
-  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+burstSig+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
+  const dailyOpen=arcade.mode==='lobby'&&lobby.dailyOpen;
+  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+burstSig+':'+dailyOpen+':'+getActivePet(profile)+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
   if(key!==uiKey){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
-      node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open','quick-bgm','quick-sfx'].includes(id))
-        ||arcade.mode==='lobby'&&hasResume&&(id==='resume-run'||id==='resume-dismiss')
-        ||arcade.mode==='lobby'&&id==='harbor-train'&&!!(rescued&1)
+      node.hidden=!(arcade.mode==='lobby'&&dailyOpen&&(id==='daily-close'||id==='daily-back'||id==='daily-chest'||id.startsWith('daily-claim-'))
+        ||arcade.mode==='lobby'&&!dailyOpen&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open','quick-bgm','quick-sfx','daily-open'].includes(id))
+        ||arcade.mode==='lobby'&&!dailyOpen&&hasResume&&(id==='resume-run'||id==='resume-dismiss')
+        ||arcade.mode==='lobby'&&!dailyOpen&&!hasResume&&id==='daily-banner'
+        ||arcade.mode==='lobby'&&!dailyOpen&&id==='harbor-train'&&!!(rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
         ||burstOpen&&(id==='burst-tts'||id.startsWith('burst-'))
         ||!burstOpen&&arcade.mode==='story'&&(id.startsWith('story-ch-')||['story-prev','story-next'].includes(id))
@@ -361,6 +404,7 @@ function render(force=false){
   else if(arcade.mode==='survivor')funView.renderSurvivor(canHome);
   else if(arcade.mode==='story')story.renderTheater();
   else if(['profile','parents'].includes(arcade.mode))center.render();else lobby.render();
+  drawModeCompanion(ctx,arcade.mode,arcade,{renderer,battleView,adventureView},getActivePet(profile),arcade.clock);
   if(wordBurst.isOpen){
     if(wordBurst.card?.phase==='win'){wordBurst.render();juice.render();}
     else{juice.render();wordBurst.render();}
@@ -406,7 +450,7 @@ if(new URLSearchParams(location.search).has('debug'))Object.defineProperty(windo
   screen:arcade.mode,paused:arcade.paused,clock:arcade.clock,canHome:arcade.canHome(input.hasGameplayInput()),profile:profile.snapshot(),
   stairs:arcade.stairs.snapshot(),battle:arcade.battle.snapshot(),runner:arcade.runner.snapshot(),plaza:arcade.plaza.snapshot(),
   merge:arcade.merge.snapshot(),breaker:arcade.breaker.snapshot(),shooter:arcade.shooter.snapshot(),survivor:arcade.survivor.snapshot(),
-  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},guide:guide.snapshot(),wordBurst:wordBurst.snapshot(),joystick:adventureView.joystick,visual:renderer.snapshot(),
+  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},guide:guide.snapshot(),wordBurst:wordBurst.snapshot(),progression:{activePet:getActivePet(profile),dailyOpen:lobby.dailyOpen,daily:getDailyStatus(profile),mastery:getTotalMasteryStars(profile,arcade)},joystick:adventureView.joystick,visual:renderer.snapshot(),
   battleVisual:{particles:battleView.particles.filter(p=>p.life>0).length,visibleSquad:Math.min(CONFIG.battle.maxVisibleSquad,Math.round(battleView.displaySquad)),spriteFrames:battleView.troopSprites.length,
     impacts:battleView.impacts.filter(p=>p.life>0).length,debris:battleView.debris.filter(p=>p.life>0).length,loot:battleView.loot.filter(p=>p.life>0).length,
     totalImpacts:battleView.totalImpacts,totalBreaks:battleView.totalBreaks,reduced:battleView.reduced},

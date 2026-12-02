@@ -11,15 +11,25 @@ const PREFIX='uju-arcade:'+SCOPE.pathname+':';
 const CACHE=PREFIX+VERSION;
 const FILES=${JSON.stringify(files.map(n=>'./'+n),null,2)};
 self.addEventListener('install',event=>event.waitUntil((async()=>{
-  const entries=await Promise.all(FILES.map(async path=>{
-    const req=new Request(new URL(path,SCOPE),{cache:'reload'});
-    const res=await fetch(req);
-    if(!res.ok)throw Error(path);
-    return [req,await res.arrayBuffer(),res.headers.get('Content-Type')||'application/octet-stream'];
-  }));
+  const ac=new AbortController(),entries=new Array(FILES.length);
+  let cursor=0;
+  async function worker(){
+    while(cursor<FILES.length){
+      const idx=cursor++,path=FILES[idx];
+      const req=new Request(new URL(path,SCOPE),{cache:'reload'});
+      const res=await fetch(req,{signal:ac.signal});
+      if(!res.ok){ac.abort();throw Error(path);}
+      entries[idx]=[req,await res.arrayBuffer(),res.headers.get('Content-Type')||'application/octet-stream'];
+    }
+  }
+  try{await Promise.all(Array.from({length:Math.min(8,FILES.length)},worker));}
+  catch(err){ac.abort();throw err;}
   const cache=await caches.open(CACHE);
-  try{await Promise.all(entries.map(([req,buf,type])=>cache.put(req,new Response(buf,{status:200,headers:{'Content-Type':type}}))));}
-  catch(error){await caches.delete(CACHE);throw error;}
+  try{
+    for(const [req,buf,type]of entries){
+      await cache.put(req,new Response(buf,{status:200,headers:{'Content-Type':type}}));
+    }
+  }catch(error){await caches.delete(CACHE);throw error;}
 })()));
 self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE')self.skipWaiting();});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

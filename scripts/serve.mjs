@@ -23,7 +23,8 @@ const server = createServer(async (request, response) => {
     if (!path.startsWith(root.endsWith(sep) ? root : root + sep)) throw new Error('Invalid path');
     const body = await readFile(path);
     const extension = path.slice(path.lastIndexOf('.'));
-    response.writeHead(200, { 'Content-Type': `${types[extension]}; charset=utf-8`, 'Cache-Control': 'no-store' });
+    const isText = ['.html', '.js', '.css', '.json'].includes(extension);
+    response.writeHead(200, { 'Content-Type': isText ? `${types[extension]}; charset=utf-8` : types[extension], 'Content-Length': body.byteLength, 'Cache-Control': 'no-store' });
     response.end(body);
   } catch {
     response.writeHead(404); response.end('Not found');

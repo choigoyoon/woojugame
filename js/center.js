@@ -1,6 +1,7 @@
 import { Art } from './art.js';
 import { CONFIG, AGE_BANDS, AGE_PRESETS, ageRules } from './config.js';
 import { PARTS, paletteFor } from './catalog.js';
+import { GUARDIAN_PETS, readProgression, buyOrEquipPet, getActivePet, drawCompanionPet } from './progression.js';
 import { drawBg } from './sprites.js';
 import { readFunRecords } from './fun-games.js';
 
@@ -21,9 +22,9 @@ const PERKS = Object.freeze({
 
 export class Center {
   constructor(ctx,profile){this.art=new Art(ctx);this.profile=profile;this.time=0;this.mode='profile';this.stage='shop';this.slot='head';this.selected='pilot';this.digits='';this.message='';this.pending=false;this.sessionUntil=0;this.generation=0;this.secret='';}
-  get parts(){return PARTS.filter(p=>p.slot===this.slot);}
-  get part(){return PARTS.find(p=>p.id===this.selected);}
-  open(mode){this.close();this.mode=mode;this.stage=mode==='parents'?'gate':'shop';this.selected=this.profile.data.equipped[this.slot];if(mode==='parents')this.challenge();}
+  get parts(){return this.slot==='pet'?GUARDIAN_PETS:PARTS.filter(p=>p.slot===this.slot);}
+  get part(){return this.slot==='pet'?(GUARDIAN_PETS.find(p=>p.id===this.selected)??GUARDIAN_PETS[0]):(PARTS.find(p=>p.id===this.selected)??PARTS[0]);}
+  open(mode){this.close();this.mode=mode;this.stage=mode==='parents'?'gate':'shop';if(mode!=='parents'&&this.slot==='pet')this.slot='head';this.selected=this.slot==='pet'?getActivePet(this.profile):this.profile.data.equipped[this.slot];if(mode==='parents')this.challenge();}
   close(){this.generation++;this.pending=false;this.digits='';this.secret='';this.sessionUntil=0;}
   challenge(){this.a=12+Math.floor(Math.random()*18);this.b=2+Math.floor(Math.random()*8);this.digits='';this.message='';}
   update(ms){this.time+=ms;if(['dashboard','pin-new','pin-confirm'].includes(this.stage)&&Date.now()>this.sessionUntil){this.stage='gate';this.challenge();}}
@@ -53,9 +54,14 @@ export class Center {
       const outcome=this.profile.buy(this.selected,true);this.stage='shop';this.message=outcome==='bought'?'전설 파츠 획득!':outcome==='coins'?'코인이 조금 더 필요해':'장착했어!';return{type:outcome==='bought'?'reward':'select'};
     }
     if(this.stage==='shop'){
-      if(action.startsWith('tab-')){this.slot=action.slice(4);this.selected=this.profile.data.equipped[this.slot];this.message='';}
+      if(action.startsWith('tab-')){this.slot=action.slice(4);this.selected=this.slot==='pet'?getActivePet(this.profile):this.profile.data.equipped[this.slot];this.message='';}
       if(action.startsWith('part-')){this.selected=this.parts[Number(action.slice(5))]?.id??this.selected;this.message='';}
       if(action==='buy'){
+        if(this.slot==='pet'){
+          const res=buyOrEquipPet(this.profile,this.selected);
+          this.message=res==='coins'?'코인이 조금 더 필요해':res==='bought'?'새 수호펫 동료 합류!':'수호펫 동행 설정 완료!';
+          return{type:res==='bought'?'reward':res==='coins'?'locked':'select'};
+        }
         const result=this.profile.buy(this.selected);
         if(result==='pin'){this.stage='pin-buy';this.digits='';this.message='';return null;}
         this.message=result==='coins'?'코인이 조금 더 필요해':result==='bought'?'새 파츠 획득!':'장착했어!';return{type:result==='bought'?'reward':result==='coins'?'locked':'select'};
@@ -87,36 +93,48 @@ export class Center {
   render(){
     if(this.keypad){this.renderKeypad();return;}
     if(this.stage==='dashboard'){this.dashboard();return;}
-    this.background('별빛 특공대 커스텀 공방');const a=this.art,p=this.part;
+    this.background('별빛 특공대 커스텀 공방');const a=this.art,p=this.part,isPetSlot=this.slot==='pet',prog=readProgression(this.profile);
+    const previewPet=isPetSlot?p.id:prog.activePet;
     a.ellipse(190,414,132,30,'#fffdf9','#141026',4);
-    a.ellipse(190,412,104,20,p.legendary?'#fde047':'#2dd4bf');
-    if(p.legendary){
+    a.ellipse(190,412,104,20,p.legendary||p.id==='goldbot'?'#fde047':'#2dd4bf');
+    if(p.legendary||p.id==='goldbot'){
       for(let i=0;i<8;i++){const ang=this.time/600+i*Math.PI/4;a.star(190+Math.cos(ang)*115,310+Math.sin(ang)*75,9,'#fde047');}
     }
-    a.toy(188,404,1.38,{time:this.time,run:false,gold:p.legendary,glow:p.legendary?1:.4,palette:paletteFor({...this.profile.equipped,[this.slot]:p.id})});
+    const previewEquip=isPetSlot?this.profile.equipped:{...this.profile.equipped,[this.slot]:p.id};
+    a.toy(178,404,1.35,{time:this.time,run:false,gold:Boolean(p.legendary),glow:p.legendary?1:.4,palette:paletteFor(previewEquip)});
+    if(previewPet&&previewPet!=='none')drawCompanionPet(a.c,previewPet,284,296,this.time,1.26);
     a.rect(356,152,324,78,'#141026dd',24,'#fbbf24',3.2);a.coin(398,191,.82);a.counter(this.profile.coins,442,193,210,32,'#fde047','left');
     a.label(p.name,516,268,32,'#ffffff','#141026');
-    a.rect(356,294,320,36,p.legendary?'#f59e0b':'#0284c7',14,'#141026',2.8);
-    a.text(p.legendary?'★ 전설 코스튬 · 황금 오라 발동':'★ 특공대 파츠 · 인게임 스킨 즉시 반영',516,312,15,'#ffffff');
+    a.rect(356,294,320,36,isPetSlot?'#059669':p.legendary?'#f59e0b':'#0284c7',14,'#141026',2.8);
+    a.text(isPetSlot?'★ 수호펫 동료 · 8구역 동행 & 도우미 버프':p.legendary?'★ 전설 코스튬 · 황금 오라 발동':'★ 특공대 파츠 · 인게임 스킨 즉시 반영',516,312,14.5,'#ffffff');
     a.rect(356,342,320,44,'#fffdf9',14,'#141026',3);
-    a.counter(PERKS[p.id]??'모든 작전에 즉시 반영',516,364,296,15,'#0f172a');
-    for(const [i,slot]of ['head','body','back'].entries()){
-      a.rect(40+i*224,450,208,62,this.slot===slot?'#fbbf24':'#fffdf9',20,'#141026',3.2);
-      a.text(['헤드 기어','특공대 슈트','윙 부스터'][i],144+i*224,481,22,'#141026','center',900);
+    a.counter((isPetSlot?p.perk:PERKS[p.id])??'모든 작전에 즉시 반영',516,364,296,15,'#0f172a');
+    for(const [i,slot]of ['head','body','back','pet'].entries()){
+      const tx=36+i*166,active=this.slot===slot;
+      a.rect(tx,450,150,62,active?'#fbbf24':slot==='pet'?'#e0f2fe':'#fffdf9',20,active?'#141026':slot==='pet'?'#0284c7':'#141026',3.2);
+      a.text(['헤드','슈트','윙팩','★ 수호펫'][i],tx+75,481,20,'#141026','center',900);
     }
     this.parts.forEach((part,i)=>{
-      const x=36+i%2*342,y=540+Math.floor(i/2)*263,selected=part.id===this.selected,owned=this.profile.data.owned.includes(part.id);
+      const x=36+i%2*342,y=540+Math.floor(i/2)*263,selected=part.id===this.selected;
+      const owned=isPetSlot?prog.ownedPets.includes(part.id):this.profile.data.owned.includes(part.id);
+      const equippedNow=isPetSlot?prog.activePet===part.id:this.profile.data.equipped[this.slot]===part.id;
       a.rect(x+3,y+6,306,238,'#14102655',24);
       a.rect(x,y,306,238,selected?'#fef9c3':'#fffdf9',24,selected?'#f59e0b':'#141026',selected?4.5:3.5);
       a.ellipse(x+86,y+178,44,10,'#bae6fd');
-      a.toy(x+86,y+176,.74,{time:this.time,run:selected,gold:part.legendary&&selected,palette:paletteFor({...this.profile.equipped,[this.slot]:part.id})});
-      if(part.legendary){a.star(x+268,y+34,15,'#f59e0b','#141026',2.5);}
+      if(isPetSlot&&part.id!=='none'){
+        drawCompanionPet(a.c,part.id,x+86,y+122,this.time,1.28);
+      }else{
+        a.toy(x+86,y+176,.74,{time:this.time,run:selected,gold:Boolean(part.legendary)&&selected,palette:paletteFor(isPetSlot?this.profile.equipped:{...this.profile.equipped,[this.slot]:part.id})});
+      }
+      if(part.legendary||part.id==='goldbot'){a.star(x+268,y+34,15,'#f59e0b','#141026',2.5);}
       a.text(part.name,x+212,y+72,21,'#141026','center',900);
       a.text(owned?'✓ 보유 중':part.price+' 코인',x+212,y+112,22,owned?'#059669':'#d97706','center',900);
-      a.counter((PERKS[part.id]??'').replace(/^[^\s]+\s/,''),x+212,y+152,158,13.5,'#475569');
-      a.text(this.profile.data.equipped[this.slot]===part.id?'★ 현재 장착 중':part.legendary?'전설 파츠 (보호자 암호)':'탭하여 미리보기',x+153,y+210,15,this.profile.data.equipped[this.slot]===part.id?'#db2777':'#64748b','center',900);
+      a.counter(((isPetSlot?part.perk:PERKS[part.id])??'').replace(/^[^\s]+\s/,''),x+212,y+152,158,13.5,'#475569');
+      a.text(equippedNow?(isPetSlot?'★ 현재 동행 중':'★ 현재 장착 중'):part.legendary?'전설 파츠 (보호자 암호)':'탭하여 미리보기',x+153,y+210,15,equippedNow?'#db2777':'#64748b','center',900);
     });
-    const owned=this.profile.data.owned.includes(p.id);a.rect(80,1114,560,94,this.profile.coins>=p.price||owned?'#fbbf24':'#94a3b8',27,'#141026',4);a.label(owned?'장착하기':p.price+' 코인으로 데려오기',360,1161,30,'#ffffff','#141026');
+    const owned=isPetSlot?prog.ownedPets.includes(p.id):this.profile.data.owned.includes(p.id);
+    a.rect(80,1114,560,94,this.profile.coins>=p.price||owned?'#fbbf24':'#94a3b8',27,'#141026',4);
+    a.label(owned?(isPetSlot?'수호펫 동행하기':'장착하기'):p.price+' 코인으로 데려오기',360,1161,30,'#ffffff','#141026');
     if(this.message)a.label(this.message,360,1079,23,'#fde047','#141026');
   }
   renderKeypad(){

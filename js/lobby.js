@@ -237,6 +237,15 @@ export class Lobby {
     }
     a.rect(538,1146,146,60,'#38bdf8',18,'#141026',3.5);
     a.label('보호자',611,1176,21,'#ffffff','#141026');
+
+    // Quick 1-Tap BGM / SFX Audio Pills on Lobby Footer
+    const bgmOn=this.profile.data.settings.bgm!==false&&this.profile.data.settings.sound!==false;
+    const sfxOn=this.profile.data.settings.sfx!==false&&this.profile.data.settings.sound!==false;
+    a.rect(34,1216,212,44,bgmOn?'#1e3a8a':'#334155',22,bgmOn?'#38bdf8':'#64748b',2.6);
+    a.label(bgmOn?'♪ 배경음 켜짐':'♪ 배경음 꺼짐',140,1238,15.5,bgmOn?'#fde047':'#cbd5e1','#141026');
+    a.rect(258,1216,212,44,sfxOn?'#065f46':'#334155',22,sfxOn?'#2dd4bf':'#64748b',2.6);
+    a.label(sfxOn?'★ 효과음 켜짐':'★ 효과음 꺼짐',364,1238,15.5,sfxOn?'#7effe8':'#cbd5e1','#141026');
+    a.text('원터치 사운드',582,1238,13.5,'#94a3b8','center',800);
   }
 
   describeActiveRun(run){

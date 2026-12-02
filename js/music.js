@@ -19,7 +19,7 @@ export class Sequencer {
   constructor(audio){this.audio=audio;this.mode='lobby';this.step=0;this.next=0;this.calm=false;this.tempoScale=1;this.stems=new Set(['bass','chords','melody','drums']);this.counts={bass:0,chords:0,melody:0,drums:0};}
   reset(mode=this.mode){this.mode=SCORES[mode]?mode:'lobby';this.step=0;this.tempoScale=1;this.next=(this.audio.context?.currentTime??0)+.04;}
   tick(){
-    const a=this.audio,c=a.context;if(!c||a.paused||a.profile?.data.settings.sound===false)return;
+    const a=this.audio,c=a.context;if(!c||a.paused||!a.bgmEnabled)return;
     if(this.next<c.currentTime-.15)this.next=c.currentTime+.025; // no burst of missed notes after a stalled frame
     const s=scoreFor(this.mode),tempo=this.calm?.72:(this.tempoScale??1),beat=60/(s.bpm*tempo),duration=beat/4;
     while(this.next<c.currentTime+.12){this.schedule(s,this.step++,this.next,duration);this.next+=duration;}

@@ -63,7 +63,7 @@ export class Center {
     }else if(this.stage==='dashboard'){
       if(Date.now()>this.sessionUntil){this.stage='gate';this.challenge();return null;}
       if(action==='change-pin'){this.stage='pin-new';this.digits='';this.message='';}
-      if(action==='haptics'||action==='sound'){this.profile.setting(action);return{type:'select'};}
+      if(['haptics','sound','bgm','sfx'].includes(action)){this.profile.setting(action);return{type:'select'};}
       if(action.startsWith('age-')){
         const band=action.slice(4);
         if(this.profile.setAgeBand(band)){
@@ -153,7 +153,17 @@ export class Center {
       a.text(active?'★ 적용 중':'탭하여 선택',x+98,y+91,13.5,active?'#db2777':'#94a3b8','center',900);
     });
     a.counter(ageRules(this.profile).summary,360,754,612,16,'#c1fff0');
-    for(const [i,key]of ['sound','haptics'].entries()){const x=36+i*342;a.rect(x,804,306,96,'#334e70',24,'#a1d2da66');a.text((key==='sound'?'소리':'진동')+'  '+(this.profile.data.settings[key]?'켜짐':'꺼짐'),x+153,852,27,'#d1f7ed');}
+    const toggles=[
+      ['bgm','배경음',this.profile.data.settings.bgm!==false,'#38bdf8'],
+      ['sfx','효과음',this.profile.data.settings.sfx!==false,'#2dd4bf'],
+      ['haptics','진동',Boolean(this.profile.data.settings.haptics),'#a7f3d0'],
+    ];
+    toggles.forEach(([,label,on,col],i)=>{
+      const x=36+i*220;
+      a.rect(x,804,208,96,on?'#274468':'#1e293b',24,on?col:'#475569',on?3:2);
+      a.text(label,x+104,835,21,'#e2e8f0','center',900);
+      a.text(on?'★ 켜짐':'꺼짐',x+104,871,22,on?col:'#94a3b8','center',900);
+    });
     a.rect(80,924,560,100,'#b8c8f3',28);a.text('보호자 암호 변경',360,974,28,'#243756');
     a.text(this.message||(this.profile.data.parent.hash?'이 기기에만 저장 · 결제 기능 없음':'초기 암호 0808 · 변경해서 사용해 주세요'),360,1086,20,'#b6cbe5');
   }

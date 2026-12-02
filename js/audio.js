@@ -26,11 +26,19 @@ export class Audio {
     this.sequencer.reset();this.applySettings();return this;
   }
   unlock(){try{if(!this.context){const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;this.attach(new Context());}this.resume();}catch{/* Optional audio must never block play. */}}
+  get bgmEnabled(){const s=this.profile?.data?.settings;return s?(s.sound!==false&&s.bgm!==false):true;}
+  get sfxEnabled(){const s=this.profile?.data?.settings;return s?(s.sound!==false&&s.sfx!==false):true;}
   ramp(param,value,seconds=.025){if(!param||!this.context)return;const now=this.context.currentTime;param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);param.linearRampToValueAtTime(value,now+seconds);}
-  applySettings(){const enabled=this.profile?.data.settings.sound!==false;this.ramp(this.master?.gain,enabled&&!this.paused?CONFIG.audio.volume:0);if(!enabled){this.stopEffects();this.stopMusic();}}
+  applySettings(){
+    const enabled=this.bgmEnabled||this.sfxEnabled;
+    this.ramp(this.master?.gain,enabled&&!this.paused?CONFIG.audio.volume:0);
+    this.ramp(this.musicBus?.gain,this.bgmEnabled&&!this.paused?(this.sequencer.calm?.46:.65):0);
+    if(!this.bgmEnabled)this.stopMusic();
+    if(!this.sfxEnabled)this.stopEffects();
+  }
   setMode(mode){const next=['stairs','battle','runner','plaza','merge','breaker','shooter','survivor','story'].includes(mode)?mode:'lobby';if(next===this.sequencer.mode)return;this.stopMusic(true);this.sequencer.reset(next);}
   setTempoScale(scale=1){this.sequencer.tempoScale=Math.max(.85,Math.min(1.25,Number.isFinite(scale)?scale:1));}
-  update(ms,playing=false){if(this.paused)return;if(playing)this.activeMs+=ms;const calm=this.activeMs>=CONFIG.audio.calmAfterMs;if(calm!==this.sequencer.calm){this.sequencer.calm=calm;this.ramp(this.musicFilter?.frequency,calm?1600:6500,2);this.ramp(this.musicBus?.gain,calm?.46:.65,2);}this.sequencer.tick();}
+  update(ms,playing=false){if(this.paused)return;if(playing)this.activeMs+=ms;const calm=this.activeMs>=CONFIG.audio.calmAfterMs;if(calm!==this.sequencer.calm){this.sequencer.calm=calm;this.ramp(this.musicFilter?.frequency,calm?1600:6500,2);this.ramp(this.musicBus?.gain,!this.bgmEnabled?0:calm?.46:.65,2);}this.sequencer.tick();}
   resume(){this.paused=false;this.applySettings();if(this.context?.state==='suspended')this.context.resume().catch(()=>{});if(this.context&&this.sequencer.next<this.context.currentTime)this.sequencer.next=this.context.currentTime+.04;}
   pause(){this.paused=true;this.stopEffects();this.stopMusic();for(const v of [...this.tails])this.dispose(v);if(this.master){this.master.gain.cancelScheduledValues(this.context.currentTime);this.master.gain.value=0;}if(this.context?.state==='running')this.context.suspend().catch(()=>{});}
   dispose(v){if(v.dead)return;v.dead=true;v.map.delete(v.source);this.tails.delete(v);for(const n of v.nodes){try{n.stop?.();}catch{}try{n.disconnect();}catch{}}this.ended++;}
@@ -89,7 +97,7 @@ export class Audio {
   diagnostics(){let peak=0,sum=0,finite=true;if(this.analyser){this.analyser.getFloatTimeDomainData(this.samples);for(const v of this.samples){finite&&=Number.isFinite(v);peak=Math.max(peak,Math.abs(v));sum+=v*v;}}return{state:this.context?.state??'locked',voices:this.voices.size,musicVoices:this.musicVoices.size,tails:this.tails.size,nodes:[...this.voices.values(),...this.musicVoices.values(),...this.tails].reduce((n,v)=>n+v.nodes.length,0),created:this.created,ended:this.ended,stolen:this.stolen,dropped:this.dropped,peak,rms:Math.sqrt(sum/2048),finite,mode:this.sequencer.mode,calm:this.sequencer.calm,steps:this.sequencer.step,tracks:{...this.sequencer.counts}};}
 
   play(event) {
-    if (!event||this.profile?.data.settings.sound===false) return;
+    if (!event||!this.sfxEnabled) return;
     const a = CONFIG.audio;
     if (event.type === 'shot') {
       this.synth({from:event.powered?240:175,to:48,seconds:.07,level:.34,type:'triangle',fm:1.4,depth:.7,cutoff:2800});
@@ -178,7 +186,7 @@ export class Audio {
 
   speak(text, cue = 'teacher') {
     if (typeof text !== 'string' || !text.trim()) return false;
-    this.cancelSpeech();if(this.profile?.data.settings.sound===false)return false;
+    this.cancelSpeech();if(!this.sfxEnabled)return false;
     // Every scene has a local synthesized cue, even without a Korean voice or network.
     const notes =
       cue === 'bell' ? [1047, 784, 1047] :

@@ -5,7 +5,8 @@ export function setupPWA(beforeReload = () => {}) {
   if(location.pathname.includes('/dist/'))return;
   let applying=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applying)location.reload();});
-  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(registration=>{
+  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>navigator.serviceWorker.getRegistration('./')).then(registration=>{
+    if(!registration)return;
     function offer(){
       if(!registration.waiting||!navigator.serviceWorker.controller)return;
       let banner=document.querySelector('#app-update');if(banner)return;

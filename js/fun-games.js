@@ -2,8 +2,10 @@ import { CONFIG, ageRules } from './config.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
+const GUIDE_MODES = Object.freeze(['merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza']);
 
 export function readFunRecords(profile) {
+  const emptyGuides = Object.fromEntries(GUIDE_MODES.map(m => [m, false]));
   const empty = {
     merge: { best: 0, maxMerges: 0, maxTier: 0 },
     breaker: { best: 0, maxWave: 1 },
@@ -11,6 +13,7 @@ export function readFunRecords(profile) {
     survivor: { best: 0, maxLevel: 1, eliteKills: 0 },
     stairs: { bestStep: 0 },
     cog: { inhibitWins: 0, inhibitTotal: 0, patternWins: 0, patternTotal: 0, memoryWins: 0, memoryTotal: 0, planWins: 0, planTotal: 0 },
+    guides: emptyGuides,
   };
   if (!profile?.storage || profile.writeProtected) return empty;
   try {
@@ -33,6 +36,7 @@ export function readFunRecords(profile) {
     cog.patternWins = Math.min(cog.patternWins, cog.patternTotal);
     cog.memoryWins = Math.min(cog.memoryWins, cog.memoryTotal);
     cog.planWins = Math.min(cog.planWins, cog.planTotal);
+    const guides = Object.fromEntries(GUIDE_MODES.map(m => [m, parsed.guides?.[m] === true]));
     return {
       merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges), maxTier: safe(parsed.merge?.maxTier) },
       breaker: { best: safe(parsed.breaker?.best), maxWave: Math.max(1, safe(parsed.breaker?.maxWave, 1)) },
@@ -40,9 +44,25 @@ export function readFunRecords(profile) {
       survivor: { best: safe(parsed.survivor?.best), maxLevel: Math.max(1, safe(parsed.survivor?.maxLevel, 1)), eliteKills: safe(parsed.survivor?.eliteKills) },
       stairs: { bestStep: safe(parsed.stairs?.bestStep) },
       cog,
+      guides,
     };
   } catch {
     return empty;
+  }
+}
+
+export function markGuideSeen(profile, mode) {
+  if (!profile?.storage || profile.writeProtected || !GUIDE_MODES.includes(mode)) return false;
+  try {
+    const cur = readFunRecords(profile);
+    if (cur.guides[mode]) return true;
+    cur.guides[mode] = true;
+    const raw = JSON.stringify(cur);
+    profile.storage.setItem(FUN_SAVE_KEY, raw);
+    try { profile.storage.setItem(FUN_SAVE_KEY + '.backup', raw); } catch {}
+    return true;
+  } catch {
+    return false;
   }
 }
 

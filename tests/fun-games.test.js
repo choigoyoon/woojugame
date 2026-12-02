@@ -9,6 +9,7 @@ import { Audio } from '../js/audio.js';
 import { SCENARIOS } from '../js/scenarios.js';
 import { GOODS } from '../js/plaza.js';
 import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords } from '../js/fun-games.js';
+import { TouchGuide, GUIDE_SPECS } from '../js/touch-guide.js';
 
 const memory = () => {
   const data = new Map();
@@ -488,4 +489,95 @@ test('Edge-case audit: consecutive Survivor level-ups keep combat prevCrest, Run
   const appReloaded = new Arcade(p, () => 0.3);
   assert.equal(appReloaded.stairs.restoreCheckpoint(stCp), true);
   assert.equal(appReloaded.stairs.runPuzzleOffset, 0, 'offset accounts for already-cleared step-50 puzzle');
+});
+
+test('Independent BGM/SFX toggles migrate cleanly from legacy sound saves and isolate sequencer vs SFX playback', () => {
+  const store = memory();
+  store.setItem(CONFIG.arcade.storageKey, JSON.stringify({
+    version: 4,
+    coins: 120,
+    owned: ['pilot', 'coral', 'none'],
+    equipped: { head: 'pilot', body: 'coral', back: 'none' },
+    settings: { sound: false, haptics: true },
+  }));
+  const migrated = new Profile(store);
+  assert.equal(migrated.data.settings.bgm, false, 'legacy sound=false migrates to bgm=false');
+  assert.equal(migrated.data.settings.sfx, false, 'legacy sound=false migrates to sfx=false');
+
+  const p = new Profile(memory());
+  const audio = new Audio(p);
+  let sfxTones = 0;
+  audio.tone = () => { sfxTones += 1; };
+  audio.noise = () => {};
+
+  // Mute BGM only -> SFX still plays, BGM disabled
+  p.setting('bgm');
+  assert.equal(audio.bgmEnabled, false);
+  assert.equal(audio.sfxEnabled, true);
+  assert.equal(p.data.settings.sound, true, 'master sound stays true while sfx is active');
+  audio.play({ type: 'jump', noteIndex: 2 });
+  assert.ok(sfxTones >= 2, 'SFX still plays when only BGM is muted');
+
+  // Mute SFX too -> both disabled, master sound becomes false
+  sfxTones = 0;
+  p.setting('sfx');
+  assert.equal(audio.bgmEnabled, false);
+  assert.equal(audio.sfxEnabled, false);
+  assert.equal(p.data.settings.sound, false);
+  audio.play({ type: 'jump', noteIndex: 2 });
+  assert.equal(sfxTones, 0, 'SFX muted when sfx=false');
+  assert.equal(audio.speak('안내', 'bell'), false);
+
+  // Re-enable BGM only -> BGM active, SFX stays muted
+  p.setting('bgm');
+  assert.equal(audio.bgmEnabled, true);
+  assert.equal(audio.sfxEnabled, false);
+  const restored = new Profile(p.storage);
+  assert.equal(restored.data.settings.bgm, true);
+  assert.equal(restored.data.settings.sfx, false);
+});
+
+test('First-play 3-second TouchGuide covers all 8 modes, defers Plaza until active, auto-expires at 3s, and persists seen state', () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기|폭탄/;
+  for (const mode of PLAY_MODES) {
+    assert.ok(GUIDE_SPECS[mode], `GUIDE_SPECS defined for ${mode}`);
+    assert.ok(!forbidden.test(GUIDE_SPECS[mode].badge) && !forbidden.test(GUIDE_SPECS[mode].hint), mode);
+  }
+  const src = fs.readFileSync(path.resolve('js/touch-guide.js'), 'utf8');
+  assert.ok(!forbidden.test(src), 'touch-guide.js contains zero forbidden words');
+
+  const p = new Profile(memory());
+  const app = new Arcade(p, () => 0.3);
+  const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  const guide = new TouchGuide(noopCtx, p);
+
+  // 1. Entering merge starts 3000ms non-blocking guide, expires at 3000ms, and persists seen flag
+  app.enter('merge');
+  assert.equal(guide.onEnter('merge', app), true);
+  assert.equal(guide.snapshot().remainMs, 3000);
+  guide.update(1500, app);
+  assert.equal(guide.snapshot().remainMs, 1500);
+  guide.update(1500, app);
+  assert.equal(guide.snapshot(), null, 'guide auto-expired cleanly after 3000ms');
+  assert.equal(readFunRecords(p).guides.merge, true, 'merge guide persisted as seen');
+  assert.equal(guide.onEnter('merge', app), false, 'does not re-trigger once seen');
+
+  // 2. Performing 2 gameplay actions after 600ms accelerates smooth fade-out
+  app.advance(900); app.home(false);
+  app.enter('runner');
+  assert.equal(guide.onEnter('runner', app), true);
+  guide.update(700, app);
+  guide.onAction('runner');
+  guide.onAction('runner');
+  assert.ok(guide.snapshot().remainMs <= 260, 'active player input triggers quick fade-out');
+  assert.equal(readFunRecords(p).guides.runner, true);
+
+  // 3. Entering plaza in briefing defers guide until plaza.start() enters active phase
+  app.advance(900); app.home(false);
+  app.enter('plaza');
+  assert.equal(guide.onEnter('plaza', app), false, 'deferred during Plaza blueprint briefing');
+  assert.equal(guide.snapshot(), null);
+  app.plaza.start();
+  guide.update(50, app);
+  assert.ok(guide.snapshot() && guide.snapshot().mode === 'plaza', 'activated as soon as Plaza movement begins');
 });

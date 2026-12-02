@@ -31,7 +31,7 @@ const parentDefaults = () => ({ salt:'',hash:'',attempts:0,lockedUntil:0 });
 export class Profile {
   constructor(storage) {
     this.status='saved'; this.storage=storage; this.writeProtected=false; this._palette=null;
-    this.data={version:CONFIG.arcade.storageVersion,coins:0,equipped:{...BASE_AVATAR},owned:Object.values(BASE_AVATAR),progress:normalizeProgress(),activeRun:null,stats:emptyStats(),settings:{haptics:true,sound:true,ageBand:'9-10'},parent:parentDefaults()};
+    this.data={version:CONFIG.arcade.storageVersion,coins:0,equipped:{...BASE_AVATAR},owned:Object.values(BASE_AVATAR),progress:normalizeProgress(),activeRun:null,stats:emptyStats(),settings:{haptics:true,sound:true,bgm:true,sfx:true,ageBand:'9-10'},parent:parentDefaults()};
     try {
       if(storage===undefined)this.storage=globalThis.localStorage;
       if(!this.storage){this.status='memory';return;}
@@ -57,6 +57,9 @@ export class Profile {
     next.activeRun=normalizeActiveRun(saved.activeRun);
     for(const key of Object.keys(next.stats))next.stats[key]=metric(saved.stats?.[key]);
     for(const key of ['haptics','sound'])if(typeof saved.settings?.[key]==='boolean')next.settings[key]=saved.settings[key];
+    next.settings.bgm=typeof saved.settings?.bgm==='boolean'?saved.settings.bgm:next.settings.sound;
+    next.settings.sfx=typeof saved.settings?.sfx==='boolean'?saved.settings.sfx:next.settings.sound;
+    next.settings.sound=Boolean(next.settings.bgm||next.settings.sfx);
     next.settings.ageBand=AGE_BANDS.includes(saved.settings?.ageBand)?saved.settings.ageBand:'9-10';
     next.stats.brakeWins=Math.min(next.stats.brakeWins,next.stats.brakes);next.stats.gateWins=Math.min(next.stats.gateWins,next.stats.gates);next.stats.missionWins=Math.min(next.stats.missionWins,next.stats.missions);
     const p=saved.parent;
@@ -99,7 +102,14 @@ export class Profile {
     if(part.legendary&&!authorized)return 'pin';
     this.data.coins-=part.price;this.data.owned.push(id);this.data.equipped[part.slot]=id;this._palette=null;this.save();return 'bought';
   }
-  setting(key){if(!['haptics','sound'].includes(key))return;this.data.settings[key]=!this.data.settings[key];this.save();}
+  setting(key){
+    if(!['haptics','sound','bgm','sfx'].includes(key))return;
+    const s=this.data.settings;
+    if(key==='sound'){const on=!s.sound;s.sound=on;s.bgm=on;s.sfx=on;}
+    else if(key==='bgm'||key==='sfx'){s[key]=!s[key];s.sound=Boolean(s.bgm||s.sfx);}
+    else s[key]=!s[key];
+    this.save();
+  }
   setAgeBand(band){if(!AGE_BANDS.includes(band))return false;this.data.settings.ageBand=band;this.save();return true;}
   setActiveRun(run,save=true){this.data.activeRun=normalizeActiveRun(run);return save?this.save():true;}
   clearActiveRun(save=true){if(this.data.activeRun===null)return true;this.data.activeRun=null;return save?this.save():true;}

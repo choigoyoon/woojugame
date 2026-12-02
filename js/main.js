@@ -20,6 +20,7 @@ import { Juice } from './juice.js';
 import { materialStats } from './material.js';
 import { FrameBudget, FramePacer } from './frame-budget.js';
 import { ScreenTransition } from './screen-transition.js';
+import { TouchGuide } from './touch-guide.js';
 
 const canvas=document.querySelector('#scene'),element=document.querySelector('#game'),viewport=document.querySelector('#viewport'),score=document.querySelector('#score');
 ensureSprites();
@@ -31,6 +32,7 @@ const battleView=new BattleRenderer(ctx,arcade.battle,profile),puzzleView=new Pu
 const adventureView=new AdventureRenderer(ctx,arcade.runner,arcade.plaza,profile),funView=new FunRenderer(ctx,arcade,profile),story=new StoryDirector(ctx,arcade,profile),center=new Center(ctx,profile);
 const juice=new Juice(canvas,profile);
 const transition=new ScreenTransition(canvas);
+const guide=new TouchGuide(ctx,profile);
 const controls=new Map();
 const timer=new FrameClock(performance.now()),frameBudget=new FrameBudget(),framePacer=new FramePacer();
 let viewWidth=0,viewHeight=0,viewDpr=0,qualityPending=false;
@@ -74,7 +76,11 @@ for(let i=0;i<4;i++)button('part-'+i,'part-'+i,'파츠 '+(i+1),36+i%2*342,540+Ma
 button('buy','buy','선택한 파츠 구매 또는 장착',80,1114,560,94);
 for(let i=0;i<12;i++){const id=i<9?'digit-'+(i+1):['erase','digit-0','confirm'][i-9];button(id,id,i<9?String(i+1):['지우기','0','확인'][i-9],99+i%3*180,648+Math.floor(i/3)*116,162,99);}
 button('cancel','cancel','입력 취소',180,1150,360,75);
-button('sound','sound','소리 켜기 또는 끄기',36,804,306,96);button('haptics','haptics','진동 켜기 또는 끄기',378,804,306,96);
+button('bgm','bgm','배경음 켜기 또는 끄기',36,804,208,96);
+button('sfx','sfx','효과음 켜기 또는 끄기',256,804,208,96);
+button('haptics','haptics','진동 켜기 또는 끄기',476,804,208,96);
+button('quick-bgm','quick-bgm','로비 배경음 빠른 전환',34,1216,212,44);
+button('quick-sfx','quick-sfx','로비 효과음 빠른 전환',258,1216,212,44);
 button('change-pin','change-pin','보호자 PIN 변경',80,924,560,100);
 AGE_BANDS.forEach((band,i)=>button('age-'+band,'age-'+band,AGE_PRESETS[band].label+' '+AGE_PRESETS[band].badge+' 맞춤 밸런스',52+i*210,618,196,108));
 button('resume-run','resume-run','중단한 작전 이어하기',34,1146,430,60);
@@ -106,7 +112,7 @@ function events(){
   if(['runner','plaza','merge','breaker','shooter','survivor'].includes(arcade.mode))for(const e of arcade[arcade.mode].takeEvents())event(e);
 }
 function speakPuzzle(){const p=arcade.stairs.state.puzzle;if(p&&!p.solved){const s=SCENARIOS.find(s=>s.id===p.id);audio.speak(s.speech,s.id);}}
-function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
+function changed(){transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);guide.onEnter(arcade.mode,arcade);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();}
 function advance(now){
   const delta=timer.tick(now);if(profile.writeProtected){arcade.setPaused(true);audio.pause();return;}if(arcade.paused)return;
   if(arcade.mode==='battle')arcade.battle.setAxis(input.axis());
@@ -115,7 +121,7 @@ function advance(now){
   if(arcade.mode==='merge'&&!arcade.merge.state.over&&input.axis())arcade.merge.aim(arcade.merge.state.aimX+input.axis()*delta*.68);
   if(arcade.mode==='survivor'&&!arcade.survivor.state.over&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.survivor.move(x,y);}
   if(arcade.mode==='plaza'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.plaza.move(x+y,y-x);}
-  transition.update(delta);juice.update(delta);arcade.advance(delta);story.update(delta);events();
+  transition.update(delta);juice.update(delta);arcade.advance(delta);story.update(delta);guide.update(delta,arcade);events();
   const funOver=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&arcade[arcade.mode].state.over;
   const survChoosing=arcade.mode==='survivor'&&Boolean(arcade.survivor.state.choices);
   if((funOver||survChoosing)&&(dragId!==null||input.active.size>0)){dragId=null;funView.joystick=null;arcade.survivor.release();input.reset();}
@@ -151,6 +157,10 @@ const input=new Input(element,{
     if(arcade.mode==='lobby'){
       lobby.tap(action);
       if(action==='train'){audio.play({type:'train'});return;}
+      if(action==='quick-bgm'||action==='quick-sfx'){
+        profile.setting(action==='quick-bgm'?'bgm':'sfx');
+        audio.applySettings();audio.play({type:'select'});uiKey='';syncUI();render();return;
+      }
       if(action==='resume-run'){if(arcade.resumeRun())changed();return;}
       if(action==='resume-dismiss'){arcade.dismissActiveRun();audio.play({type:'select'});uiKey='';syncUI();render();return;}
       if(action?.startsWith('story-open-')){pendingChapter=action.slice(11);if(arcade.enter('story'))changed();return;}
@@ -175,7 +185,7 @@ const input=new Input(element,{
         if((g.state.overMs??0)<420)return;
         g.restart();story.onEnterMode(arcade.mode);events();syncUI();render();return;
       }
-      record.gameplay=true;arcade.interact();
+      record.gameplay=true;arcade.interact();guide.onAction(arcade.mode);
       if(arcade.mode==='merge'){
         if(record.point){dragId=record.id;g.aim(record.point.x);}
         else if(['up','down','climb','jump'].includes(action)){g.drop();events();}
@@ -194,12 +204,12 @@ const input=new Input(element,{
       return;
     }
     if(arcade.mode==='runner'){
-      if(['jump','up','climb'].includes(action)){record.gameplay=true;arcade.interact();arcade.runner.press();}return;
+      if(['jump','up','climb'].includes(action)){record.gameplay=true;arcade.interact();guide.onAction('runner');arcade.runner.press();}return;
     }
     if(arcade.mode==='plaza'){
       if(action==='mission-speech'){arcade.plaza.remind();events();return;}
       if(action==='plaza-start'||(['briefing','success'].includes(arcade.plaza.state.phase)&&['up','jump','climb'].includes(action))){if(arcade.plaza.state.phase!=='success'||arcade.plaza.state.resultMs>=CONFIG.plaza.resultMs){arcade.plaza.start();changed();}return;}
-      if(arcade.plaza.state.phase==='active'&&(record.point||['left','right','up','down'].includes(action))){record.gameplay=true;arcade.interact();if(record.point&&dragId===null){dragId=record.id;adventureView.joystick={x:record.point.x,y:record.point.y,knobX:record.point.x,knobY:record.point.y};}}return;
+      if(arcade.plaza.state.phase==='active'&&(record.point||['left','right','up','down'].includes(action))){record.gameplay=true;arcade.interact();guide.onAction('plaza');if(record.point&&dragId===null){dragId=record.id;adventureView.joystick={x:record.point.x,y:record.point.y,knobX:record.point.x,knobY:record.point.y};}}return;
     }
     if(arcade.mode==='stairs'){
       if(arcade.stairs.state.mode===MODE.PUZZLE){
@@ -209,7 +219,7 @@ const input=new Input(element,{
         if(index!==null){record.gameplay=true;arcade.interact();event(arcade.stairs.choose(index));}
       }else{
         const mapped=['turn','left'].includes(action)?ACTION.TURN:['climb','right','up'].includes(action)?ACTION.CLIMB:record.point?actionAt(record.point):null;
-        if(mapped){record.action=mapped;record.gameplay=true;arcade.interact();const e=arcade.stairs.act(mapped);renderer.handle(e,mapped,record.point);audio.play(e);haptics.play(e);juiceEvent(e);events();}
+        if(mapped){record.action=mapped;record.gameplay=true;arcade.interact();guide.onAction('stairs');const e=arcade.stairs.act(mapped);renderer.handle(e,mapped,record.point);audio.play(e);haptics.play(e);juiceEvent(e);events();}
       }
     }else if(arcade.mode==='battle'){
       if(arcade.battle.state.phase!=='combat'){
@@ -218,8 +228,8 @@ const input=new Input(element,{
         const accepted=(action==='weapon-0'||(p==='result'&&action==='left'))?arcade.battle.choose(0):(action==='weapon-1'||(p==='result'&&action==='right'))?arcade.battle.choose(1):(action==='replay'||(p==='complete'&&['up','jump','climb'].includes(action)))?arcade.battle.replay():action?.startsWith('loadout-')?arcade.battle.selectLoadout(action.slice(8)):action?.startsWith('route-')?arcade.battle.selectRoute(Number(action.slice(6))):false;
         if(accepted){arcade.interact();changed();}return;
       }
-      if(['left','right'].includes(action)){record.gameplay=true;arcade.interact();}
-      else if(record.point){record.gameplay=true;arcade.interact();if(dragId===null){dragId=record.id;arcade.battle.steer((record.point.x-360)/300);}}
+      if(['left','right'].includes(action)){record.gameplay=true;arcade.interact();guide.onAction('battle');}
+      else if(record.point){record.gameplay=true;arcade.interact();guide.onAction('battle');if(dragId===null){dragId=record.id;arcade.battle.steer((record.point.x-360)/300);}}
     }
     syncUI();
   },
@@ -251,7 +261,7 @@ function syncUI(){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
-      node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open'].includes(id))
+      node.hidden=!(arcade.mode==='lobby'&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open','quick-bgm','quick-sfx'].includes(id))
         ||arcade.mode==='lobby'&&hasResume&&(id==='resume-run'||id==='resume-dismiss')
         ||arcade.mode==='lobby'&&id==='harbor-train'&&!!(rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
@@ -264,7 +274,16 @@ function syncUI(){
         ||arcade.mode==='runner'&&id==='runner-jump'
         ||arcade.mode==='plaza'&&(id==='mission-speech'||arcade.plaza.state.phase==='active'&&id==='plaza-field'||['briefing','success'].includes(arcade.plaza.state.phase)&&id==='plaza-start')
         ||['merge','breaker','shooter','survivor'].includes(arcade.mode)&&((id==='fun-field'&&!survChoices)||(funOver&&id==='fun-home')||(survChoices&&id.startsWith('perk-')))
-        ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['sound','haptics','change-pin'].includes(id)||id.startsWith('age-'))));
+        ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['bgm','sfx','haptics','change-pin'].includes(id)||id.startsWith('age-'))));
+    }
+    if(arcade.mode==='lobby'){
+      controls.get('quick-bgm')?.setAttribute('aria-pressed',String(audio.bgmEnabled));
+      controls.get('quick-sfx')?.setAttribute('aria-pressed',String(audio.sfxEnabled));
+    }
+    if(arcade.mode==='parents'&&center.stage==='dashboard'){
+      controls.get('bgm')?.setAttribute('aria-pressed',String(audio.bgmEnabled));
+      controls.get('sfx')?.setAttribute('aria-pressed',String(audio.sfxEnabled));
+      controls.get('haptics')?.setAttribute('aria-pressed',String(Boolean(profile.data.settings.haptics)));
     }
     if(survChoices){
       survChoices.forEach((pid,i)=>{
@@ -313,6 +332,7 @@ function render(force=false){
   else if(['profile','parents'].includes(arcade.mode))center.render();else lobby.render();
   juice.render();
   story.renderBubble();
+  guide.render(arcade);
   transition.render(ctx);
   if(profile.writeProtected){lobby.art.rect(0,0,720,1280,'#10203df5');lobby.art.text('새 버전으로 다시 열어 주세요',360,574,32,'#fff0ba');lobby.art.text('저장된 기록은 안전하게 그대로 두었습니다',360,637,23,'#c0ddec');return;}
   if(arcade.paused){lobby.art.rect(0,0,720,1280,'#11234790');lobby.art.rect(300,570,120,120,'#14284ce6',28);lobby.art.rect(333,602,17,53,'#fff3cf',3);lobby.art.rect(372,602,17,53,'#fff3cf',3);}
@@ -350,7 +370,7 @@ if(new URLSearchParams(location.search).has('debug'))Object.defineProperty(windo
   screen:arcade.mode,paused:arcade.paused,clock:arcade.clock,canHome:arcade.canHome(input.hasGameplayInput()),profile:profile.snapshot(),
   stairs:arcade.stairs.snapshot(),battle:arcade.battle.snapshot(),runner:arcade.runner.snapshot(),plaza:arcade.plaza.snapshot(),
   merge:arcade.merge.snapshot(),breaker:arcade.breaker.snapshot(),shooter:arcade.shooter.snapshot(),survivor:arcade.survivor.snapshot(),
-  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},joystick:adventureView.joystick,visual:renderer.snapshot(),
+  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},guide:guide.snapshot(),joystick:adventureView.joystick,visual:renderer.snapshot(),
   battleVisual:{particles:battleView.particles.filter(p=>p.life>0).length,visibleSquad:Math.min(CONFIG.battle.maxVisibleSquad,Math.round(battleView.displaySquad)),spriteFrames:battleView.troopSprites.length,
     impacts:battleView.impacts.filter(p=>p.life>0).length,debris:battleView.debris.filter(p=>p.life>0).length,loot:battleView.loot.filter(p=>p.life>0).length,
     totalImpacts:battleView.totalImpacts,totalBreaks:battleView.totalBreaks,reduced:battleView.reduced},

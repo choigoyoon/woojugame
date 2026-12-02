@@ -1,5 +1,5 @@
 import { Art } from './art.js';
-import { PLANET_TIERS } from './fun-games.js';
+import { PLANET_TIERS, SURVIVOR_PERKS } from './fun-games.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
 import { restorationStatus, SECTOR_STORY } from './story.js';
 
@@ -57,14 +57,13 @@ export class FunRenderer {
   }
 
   // ==========================================================================
-  // Hand-Painted Kawaii Planet Sprites (Suika x Cookie Run Quality!)
+  // Hand-Painted Kawaii Planet Sprites (Suika x Cookie Run Quality + Jelly Squash!)
   // ==========================================================================
-  drawPlanetOrb(x, y, tier, angle = 0, scale = 1) {
+  drawPlanetOrb(x, y, tier, angle = 0, scale = 1, squash = 0) {
     const info = PLANET_TIERS[tier] ?? PLANET_TIERS[0];
     const r = info.r * scale;
     const name = `planet_${tier}`;
     const rect = SPRITE_RECTS[name];
-    // Calibrate sprite outer width so spherical body matches exact physics radius r!
     const mult =
       tier === 4 ? 2.86 :
       tier === 5 ? 2.82 :
@@ -72,14 +71,24 @@ export class FunRenderer {
       tier === 7 ? 2.28 :
       tier === 0 ? 2.22 :
       tier === 3 ? 2.14 : 2.06;
-    if (rect && drawSprite(this.art.c, name, x, y, r * mult, r * mult * (rect.h / rect.w), angle)) {
-      return;
+    const sx = 1 + squash, sy = 1 - squash * 0.78;
+    const c = this.art.c;
+    if (tier >= 5) {
+      this.art.ellipse(x, y, r * 1.16 * sx, r * 1.16 * sy, info.color + '33');
     }
-    this.art.ellipse(x, y, r, r, info.color, '#141026', 3.5);
+    if (rect) {
+      c.save();
+      c.translate(x, y);
+      c.scale(sx, sy);
+      const ok = drawSprite(c, name, 0, 0, r * mult, r * mult * (rect.h / rect.w), angle);
+      c.restore();
+      if (ok) return;
+    }
+    this.art.ellipse(x, y, r * sx, r * sy, info.color, '#141026', 3.5);
   }
 
   // ==========================================================================
-  // 1. 행성 팡팡 머지 — Hand-Painted Cosmic Nebula + UFO Claw Grabber + 8 Planet Sprites!
+  // 1. 행성 팡팡 머지 — Deep Cosmic Crystal Jar + Jelly Bounce + Merge Shockwaves!
   // ==========================================================================
   renderMerge(canHome) {
     const a = this.art, c = a.c, g = this.arcade.merge, s = g.state;
@@ -93,38 +102,51 @@ export class FunRenderer {
     a.text('다음', 72, 122, 17, '#141026', 'center', 900);
     this.drawPlanetOrb(140, 122, s.nextTier, 0, 0.52);
 
-    // Warm Frosted-Ivory Crystal Gravity Jar over Painted Nebula
+    // Sleek Deep-Space Crystal Gravity Chamber (rich cosmic contrast instead of washed-out white!)
     a.rect(38, 1094, 644, 24, '#f59e0b', 12, '#141026', 3.5);
-    a.rect(52, 272, 616, 828, '#fffdf7d8', 28, '#141026', 4.5);
-    a.rect(68, 296, 12, 774, '#ffffffaa', 6);
-    a.rect(44, 262, 632, 18, '#7dd3fc', 9, '#141026', 3.5);
+    a.rect(52, 272, 616, 828, '#0f172a88', 28, '#38bdf8', 4.2);
+    a.rect(56, 276, 608, 820, '#00000000', 25, '#141026', 3);
+    a.rect(68, 298, 12, 768, '#ffffff28', 6);
+    a.rect(640, 320, 7, 720, '#38bdf822', 3.5);
+    a.rect(44, 262, 632, 18, '#38bdf8', 9, '#141026', 3.5);
 
-    // Danger Dashed Line
-    const dangerPulse = s.dangerMs > 0 ? 0.9 : 0.45;
+    // Danger Dashed Line with Warning Glow
+    const dangerPulse = s.dangerMs > 0 ? 0.95 : 0.45 + Math.sin(this.time / 280) * 0.1;
     c.save(); c.globalAlpha = dangerPulse;
+    if (s.dangerMs > 0) a.rect(58, 282, 604, 28, '#f43f5e33', 8);
     for (let lx = 76; lx < 640; lx += 34) {
-      a.line([[lx, 296], [lx + 18, 296]], '#f43f5e', 4);
+      a.line([[lx, 296], [lx + 18, 296]], s.dangerMs > 0 ? '#fda4af' : '#f43f5e', 4);
     }
     c.restore();
 
-    // Hand-Painted UFO Claw Crane & Aim Dotted Line!
+    // Hand-Painted UFO Claw Crane & Aim Laser Guide!
     if (!s.over) {
-      c.save(); c.globalAlpha = 0.5;
-      for (let ly = 258; ly < 1082; ly += 26) {
-        a.line([[s.aimX, ly], [s.aimX, ly + 11]], '#0284c7', 4);
+      const curInfo = PLANET_TIERS[s.currentTier] ?? PLANET_TIERS[0];
+      c.save(); c.globalAlpha = 0.55;
+      for (let ly = 258; ly < 1082; ly += 24) {
+        a.line([[s.aimX, ly], [s.aimX, ly + 11]], '#38bdf8', 3.5);
       }
+      a.ellipse(s.aimX, 1088, curInfo.r * 0.85, 8, '#38bdf844');
       c.restore();
       const cx = s.aimX;
       if (!this.drawSpriteFit('claw', cx, 206, 88)) {
         a.ellipse(cx, 198, 40, 14, '#fde047', '#141026', 3);
       }
       if (s.cooldownMs <= 120) {
-        this.drawPlanetOrb(cx, 248, s.currentTier, 0, 1);
+        this.drawPlanetOrb(cx, 248, s.currentTier, 0, 1, Math.sin(this.time / 180) * 0.04);
       }
     }
 
     for (const o of g.orbs) {
-      this.drawPlanetOrb(o.x, o.y, o.tier, o.angle, 1);
+      a.ellipse(o.x, Math.min(1092, o.y + o.r * 0.92), o.r * 0.68, 7, '#060b1855');
+      this.drawPlanetOrb(o.x, o.y, o.tier, o.angle, 1, o.squash ?? 0);
+    }
+
+    for (const sp of (g.sparks ?? [])) {
+      c.save();
+      c.globalAlpha = Math.min(1, sp.life / 200);
+      a.star(sp.x, sp.y, sp.r, sp.color, '#141026', 1.8);
+      c.restore();
     }
 
     for (const p of g.pops) {
@@ -132,10 +154,17 @@ export class FunRenderer {
       c.save();
       c.globalAlpha = Math.min(1, p.life / 220);
       c.strokeStyle = p.color;
-      c.lineWidth = 6 * (1 - prog) + 2;
-      c.beginPath(); c.arc(p.x, p.y, p.r * (0.7 + prog * 0.9), 0, Math.PI * 2); c.stroke();
-      a.label(p.text, p.x, p.y - 24 - prog * 36, 30, '#fde047', '#141026');
+      c.lineWidth = 7 * (1 - prog) + 2;
+      c.beginPath(); c.arc(p.x, p.y, p.r * (0.65 + prog * 1.05), 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = '#fde047';
+      c.lineWidth = 3 * (1 - prog) + 1;
+      c.beginPath(); c.arc(p.x, p.y, p.r * (0.4 + prog * 0.72), 0, Math.PI * 2); c.stroke();
+      a.label(p.text, p.x, p.y - 24 - prog * 38, 30, '#fde047', '#141026');
       c.restore();
+    }
+    if (s.combo >= 2 && s.comboMs > 0) {
+      a.rect(504, 96, 178, 46, '#f43f5e', 23, '#fde047', 3);
+      a.label(`★ 연쇄 ×${s.combo}!`, 593, 119, 19, '#ffffff', '#141026');
     }
 
     // Illustrated Planet Evolution Guide Card
@@ -204,9 +233,22 @@ export class FunRenderer {
           a.rect(bx + 8, by + 5, bw * 0.44, 5, '#ffffffbb', 2.5);
           c.restore();
         }
-        a.rect(bx, by, bw, bh, '#00000000', 10, '#141026', 3.2);
+        a.rect(bx, by, bw, bh, '#00000000', 10, b.vx ? '#7dd3fc' : '#141026', 3.2);
+        if (b.vx) {
+          a.poly([[b.x - 28, b.y], [b.x - 20, b.y - 5], [b.x - 20, b.y + 5]], '#ffffffbb');
+          a.poly([[b.x + 28, b.y], [b.x + 20, b.y - 5], [b.x + 20, b.y + 5]], '#ffffffbb');
+        }
         if (b.hp > 1) a.label(b.hp, b.x, b.y + 1, 16, '#ffffff', '#141026');
       }
+    }
+
+    for (const sh of (g.shards ?? [])) {
+      c.save();
+      c.globalAlpha = Math.min(1, sh.life / 220);
+      c.translate(sh.x, sh.y);
+      c.rotate(sh.angle);
+      a.rect(-sh.size * 0.5, -sh.size * 0.35, sh.size, sh.size * 0.7, sh.color, 3, '#141026', 2);
+      c.restore();
     }
 
     for (const d of g.drops) {
@@ -216,22 +258,30 @@ export class FunRenderer {
       a.label(txt, d.x, d.y, 14.5, '#ffffff', '#141026');
     }
 
-    // Hover Paddle + Illustrated Star Pilot Uju!
-    const pw = g.paddleWidth, px = s.paddleX;
-    a.rect(px - pw * 0.5, 1075, pw, 26, '#fffdf9', 13, '#141026', 3.5);
-    a.rect(px - pw * 0.5 + 16, 1080, pw - 32, 16, s.fireMs > 0 ? '#ff595e' : '#2dd4bf', 8);
-    a.ellipse(px - pw * 0.5 + 9, 1088, 9, 9, '#f43f5e', '#141026', 2.5);
-    a.ellipse(px + pw * 0.5 - 9, 1088, 9, 9, '#f43f5e', '#141026', 2.5);
-    a.toy(px, 1264, 0.38, { time: this.time, run: Math.abs(s.axis) > 0.1, palette: this.profile.palette });
+    // Hover Paddle with Bounce Squash + Illustrated Star Pilot Uju!
+    const bounce = Math.sin(((s.paddleBounceMs ?? 0) / 180) * Math.PI);
+    const pw = g.paddleWidth * (1 + bounce * 0.08), ph = 26 * (1 - bounce * 0.18), px = s.paddleX;
+    if (bounce > 0.05) a.ellipse(px, 1086, pw * 0.56, 20, '#2dd4bf44');
+    a.rect(px - pw * 0.5, 1075 + bounce * 4, pw, ph, '#fffdf9', 13, '#141026', 3.5);
+    a.rect(px - pw * 0.5 + 16, 1080 + bounce * 3, pw - 32, Math.max(8, ph - 10), s.fireMs > 0 ? '#ff595e' : '#2dd4bf', 8);
+    a.ellipse(px - pw * 0.5 + 9, 1088 + bounce * 2, 9, 9, '#f43f5e', '#141026', 2.5);
+    a.ellipse(px + pw * 0.5 - 9, 1088 + bounce * 2, 9, 9, '#f43f5e', '#141026', 2.5);
+    a.toy(px, 1264, 0.44, { time: this.time, run: Math.abs(s.axis) > 0.1, jump: bounce * 0.4, palette: this.profile.palette });
+    if (s.combo >= 3) {
+      a.rect(214, 122, 184, 40, '#f43f5e', 20, '#fde047', 2.5);
+      a.label(`★ 콤보 ×${s.combo}`, 306, 142, 17, '#ffffff', '#141026');
+    }
 
     for (const ball of g.balls) {
       const col = s.fireMs > 0 ? '#ff595e' : '#fde047';
-      const trailCol = s.fireMs > 0 ? '#fb923c88' : '#7dd3fc88';
-      for (let t = 2; t >= 1; t--) {
-        a.ellipse(ball.x - ball.vx * 0.008 * t, ball.y - ball.vy * 0.008 * t, ball.r * (1 - t * 0.25), ball.r * (1 - t * 0.25), trailCol);
+      const trailCol = s.fireMs > 0 ? '#fb923c77' : '#38bdf877';
+      for (let t = 4; t >= 1; t--) {
+        const sc = 1 - t * 0.18;
+        a.ellipse(ball.x - ball.vx * 0.0065 * t, ball.y - ball.vy * 0.0065 * t, ball.r * sc, ball.r * sc, trailCol);
       }
+      a.ellipse(ball.x, ball.y, ball.r + 3, ball.r + 3, col + '44');
       a.ellipse(ball.x, ball.y, ball.r, ball.r, col, '#141026', 3.2);
-      a.ellipse(ball.x - 3, ball.y - 3, 3.5, 3.5, '#ffffff');
+      a.ellipse(ball.x - 3, ball.y - 3, 4, 4, '#ffffff');
     }
 
     this.hudBar('breaker', '★ 멀티볼 벽돌깨기', `${s.wave}단계`, s.score, canHome, '#fde047');
@@ -263,13 +313,25 @@ export class FunRenderer {
       drawMirroredBg(offset - 1280, true);
       drawMirroredBg(offset - 2560, false);
     }
+    // High-speed 2-layer Parallax Warp Star Streaks!
+    if (!this.reduced) {
+      for (let i = 0; i < 22; i++) {
+        const fast = i % 3 === 0;
+        const sx = (i * 157 + 31) % 696 + 12;
+        const sy = ((i * 211 + this.time * (fast ? 0.58 : 0.26)) % 1340) - 40;
+        a.line([[sx, sy], [sx, sy + (fast ? 28 : 12)]], fast ? '#7dd3fc88' : '#fde04755', fast ? 3 : 2);
+      }
+    }
 
     // Lasers & Homing Star Coins
     for (const b of g.bullets) {
       if (b.homing) {
+        a.ellipse(b.x, b.y + 12, 6, 14, '#fde04755');
         this.drawSpriteFit('star_coin', b.x, b.y, 26, this.time / 90);
       } else {
-        a.rect(b.x - 4.5, b.y - 17, 9, 34, s.power >= 3 ? '#2dd4bf' : '#fde047', 4.5, '#141026', 2.5);
+        const lCol = s.power >= 3 ? '#2dd4bf' : '#fde047';
+        a.ellipse(b.x, b.y, 10, 24, lCol + '38');
+        a.rect(b.x - 4.5, b.y - 17, 9, 34, lCol, 4.5, '#141026', 2.5);
         a.rect(b.x - 1.5, b.y - 12, 3, 22, '#ffffff', 1.5);
       }
     }
@@ -278,45 +340,86 @@ export class FunRenderer {
     for (const it of g.items) {
       const col = it.kind === 'power' ? '#fbbf24' : it.kind === 'shield' ? '#2dd4bf' : '#f43f5e';
       const label = it.kind === 'power' ? '★ 진화' : it.kind === 'shield' ? '★ 실드' : '★ 폭탄';
+      a.ellipse(it.x, it.y, 35, 35, col + '44');
       a.ellipse(it.x, it.y, 29, 29, col, '#141026', 3.5);
       a.label(label, it.x, it.y + 1, 14.5, '#ffffff', '#141026');
     }
 
-    // Hand-Painted UFO Mothership, Alien Vipers & Lava Meteors!
+    // Hand-Painted UFO Mothership (+ Tractor Laser Beam!), Alien Vipers & Lava Meteors!
     for (const e of g.enemies) {
       c.save();
-      if (e.hitMs > 0) c.filter = 'brightness(1.7)';
       if (e.kind === 'boss') {
-        a.poly([[e.x - 42, e.y + 38], [e.x + 42, e.y + 38], [e.x + 82, e.y + 116], [e.x - 82, e.y + 116]], '#2dd4bf28');
+        if ((e.laserWarnMs ?? 0) > 0) {
+          c.save(); c.globalAlpha = 0.55 + Math.sin(this.time / 45) * 0.35;
+          a.rect(e.x - 36, e.y + 52, 72, 1140 - e.y, '#f43f5e33');
+          for (let ly = e.y + 64; ly < 1160; ly += 36) a.line([[e.x, ly], [e.x, ly + 18]], '#fb7185', 5);
+          a.rect(e.x - 74, e.y + 124, 148, 30, '#141026ee', 12, '#fb7185', 2.5);
+          a.label('! 레이저 회피!', e.x, e.y + 139, 14.5, '#fde047', '#141026');
+          c.restore();
+        } else if ((e.laserFireMs ?? 0) > 0) {
+          a.rect(e.x - 42, e.y + 46, 84, 1160 - e.y, '#2dd4bf55');
+          a.rect(e.x - 24, e.y + 46, 48, 1160 - e.y, '#2dd4bf', 12, '#141026', 3);
+          a.rect(e.x - 10, e.y + 46, 20, 1160 - e.y, '#ffffff');
+        } else {
+          a.poly([[e.x - 42, e.y + 38], [e.x + 42, e.y + 38], [e.x + 82, e.y + 116], [e.x - 82, e.y + 116]], '#2dd4bf28');
+        }
+        if (e.hitMs > 0) c.filter = 'brightness(1.7)';
         this.drawSpriteFit('ufo_boss', e.x, e.y, 248);
         c.filter = 'none';
         a.rect(e.x - 94, e.y - 108, 188, 18, '#141026', 9);
         a.rect(e.x - 90, e.y - 104, 180 * Math.max(0, e.hp / e.maxHp), 10, '#2dd4bf', 5);
-      } else if (e.kind === 'meteor') {
-        this.drawSpriteFit('meteor', e.x, e.y, 92, this.time / 420 + (e.phase ?? 0));
-      } else if (e.kind === 'cruiser') {
-        this.drawSpriteFit('viper', e.x, e.y, 112);
       } else {
-        this.drawSpriteFit('viper', e.x, e.y, 82);
+        if (e.hitMs > 0) c.filter = 'brightness(1.7)';
+        if (e.kind === 'meteor') {
+          this.drawSpriteFit('meteor', e.x, e.y, 92, this.time / 420 + (e.phase ?? 0));
+        } else if (e.kind === 'cruiser') {
+          this.drawSpriteFit('viper', e.x, e.y, 112);
+        } else {
+          this.drawSpriteFit('viper', e.x, e.y, 82);
+        }
       }
       c.restore();
     }
 
+    // Visceral Arcade Shockwave Explosions & Score Popups!
+    for (const ex of (g.explosions ?? [])) {
+      const prog = 1 - ex.life / ex.maxLife;
+      const maxR = ex.boss ? 148 : 58;
+      c.save();
+      c.globalAlpha = Math.min(1, ex.life / 180);
+      c.strokeStyle = ex.boss ? '#fde047' : '#fb7185';
+      c.lineWidth = (ex.boss ? 10 : 6) * (1 - prog) + 2;
+      c.beginPath(); c.arc(ex.x, ex.y, maxR * (0.25 + prog * 0.85), 0, Math.PI * 2); c.stroke();
+      for (let k = 0; k < (ex.boss ? 8 : 4); k++) {
+        const ang = (Math.PI * 2 * k) / (ex.boss ? 8 : 4) + prog * 1.4;
+        const r = maxR * (0.3 + prog * 0.8);
+        a.star(ex.x + Math.cos(ang) * r, ex.y + Math.sin(ang) * r, ex.boss ? 12 : 7, k % 2 ? '#fde047' : '#2dd4bf');
+      }
+      if (ex.pts > 0) a.label(`+${ex.pts}`, ex.x, ex.y - 18 - prog * 30, ex.boss ? 30 : 20, '#fde047', '#141026');
+      c.restore();
+    }
+
     for (const b of g.enemyBullets) {
+      a.ellipse(b.x, b.y, 13, 13, '#f43f5e44');
       a.ellipse(b.x, b.y, 10, 10, '#f43f5e', '#141026', 2.8);
       a.ellipse(b.x, b.y, 4, 4, '#fde047');
     }
 
-    // Hand-Painted Open-Cockpit Starfighter Jet + Winged Star-Drone Escorts!
+    // Hand-Painted Open-Cockpit Starfighter Jet + Muzzle Flash + Winged Star-Drone Escorts!
     if (!s.over) {
       c.save();
       if (s.invulnMs > 0 && Math.floor(this.time / 70) % 2 === 0) c.globalAlpha = 0.5;
+      const jetBob = Math.sin(this.time / 120) * 3;
+      if ((s.muzzleMs ?? 0) > 0) {
+        a.star(s.x, s.y - 68 + jetBob, s.power >= 3 ? 22 : 15, '#fde047');
+        a.star(s.x, s.y - 68 + jetBob, 9, '#ffffff');
+      }
       if (s.power >= 2) {
         const bob = Math.sin(this.time / 140) * 5;
         this.drawSpriteFit('buddy_pico', s.x - 82, s.y + 8 + bob, 50);
         this.drawSpriteFit('buddy_pico', s.x + 82, s.y + 8 - bob, 50, 0, true);
       }
-      this.drawSpriteFit('jet', s.x, s.y + Math.sin(this.time / 120) * 3, 158);
+      this.drawSpriteFit('jet', s.x, s.y + jetBob, 158);
       if (s.shield > 0) {
         c.strokeStyle = '#2dd4bfcc'; c.lineWidth = 5;
         c.beginPath(); c.arc(s.x, s.y - 2, 78, 0, Math.PI * 2); c.stroke();
@@ -380,6 +483,20 @@ export class FunRenderer {
       c.restore();
     }
 
+    // Solar Nova Shockwave Rings
+    for (const nv of (g.novas ?? [])) {
+      const prog = 1 - nv.life / nv.maxLife;
+      c.save();
+      c.globalAlpha = Math.min(0.85, nv.life / 220);
+      c.strokeStyle = '#fb923c';
+      c.lineWidth = 9 * (1 - prog) + 2;
+      c.beginPath(); c.arc(nv.x, nv.y, nv.r * (0.25 + prog * 0.85), 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = '#fde047';
+      c.lineWidth = 4 * (1 - prog) + 1;
+      c.beginPath(); c.arc(nv.x, nv.y, nv.r * (0.15 + prog * 0.72), 0, Math.PI * 2); c.stroke();
+      c.restore();
+    }
+
     // Chain Lightning Arcs
     for (const b of g.bolts) {
       const mx = (b.x1 + b.x2) * 0.5 + Math.sin(this.time) * 18;
@@ -390,12 +507,22 @@ export class FunRenderer {
     }
 
     for (const sh of g.shots) {
+      a.ellipse(sh.x, sh.y, 14, 14, '#fde04744');
       this.drawSpriteFit('star_coin', sh.x, sh.y, 24, this.time / 70);
     }
 
+    // Floating Arcade Damage Numbers
+    for (const dn of (g.dmgNums ?? [])) {
+      c.save();
+      c.globalAlpha = Math.min(1, dn.life / 180);
+      a.label(dn.val, dn.x, dn.y, dn.crit ? 22 : 17, dn.crit ? '#fde047' : '#ffffff', '#141026');
+      c.restore();
+    }
+
     // Spinning Hand-Painted 6-Bladed Mecha Chakram Sawblades!
-    const bladeCount = Math.min(5, 2 + Math.floor(s.level / 2));
-    const bladeRadius = 102 + (s.level >= 5 ? 18 : 0);
+    const perks = s.perks ?? {};
+    const bladeCount = Math.min(7, 2 + Math.floor(s.level / 2) + (perks.chakram ?? 0));
+    const bladeRadius = 102 + (s.level >= 5 ? 18 : 0) + (perks.chakram ?? 0) * 10;
     c.save(); c.strokeStyle = '#ffffff77'; c.lineWidth = 3;
     c.beginPath(); c.arc(s.x, s.y - 18, bladeRadius, 0, Math.PI * 2); c.stroke(); c.restore();
     for (let b = 0; b < bladeCount; b++) {
@@ -417,14 +544,36 @@ export class FunRenderer {
     a.rect(s.x - 34, s.y + 28, 68, 11, '#141026', 5.5);
     a.rect(s.x - 31, s.y + 30.5, 62 * Math.max(0, s.hp / s.maxHp), 6, '#fde047', 3);
 
-    const joy = this.joystick;
-    const jx = joy ? joy.x : 360, jy = joy ? joy.y : 1138;
-    a.ellipse(jx, jy, 42, 42, '#14102655');
-    a.ellipse(joy ? joy.knobX : jx, joy ? joy.knobY : jy, 19, 19, '#fbbf24', '#141026', 3);
-    a.rect(136, 1204, 448, 42, '#141026dd', 21, '#fbbf24', 2.5);
-    a.label('드래그하여 360° 이동 · 무기 자동 진화!', 360, 1225, 16.5, '#ffffff', '#141026');
+    if (!s.choices) {
+      const joy = this.joystick;
+      const jx = joy ? joy.x : 360, jy = joy ? joy.y : 1138;
+      a.ellipse(jx, jy, 42, 42, '#14102655');
+      a.ellipse(joy ? joy.knobX : jx, joy ? joy.knobY : jy, 19, 19, '#fbbf24', '#141026', 3);
+      a.rect(136, 1204, 448, 42, '#141026dd', 21, '#fbbf24', 2.5);
+      a.label('드래그하여 360° 이동 · 레벨업 스킬 진화!', 360, 1225, 16.5, '#ffffff', '#141026');
+    }
 
     this.hudBar('survivor', '★ 스타 서바이벌', `Lv.${s.level}`, s.score, canHome, '#fde047');
+
+    // Roguelite 3-Card Skill Evolution Selection Overlay!
+    if (s.choices && !s.over) {
+      a.rect(0, 126, 720, 1154, '#0f172abb');
+      a.rect(72, 316, 576, 78, '#141026f5', 26, '#fde047', 3.5);
+      a.label(`★ Lv.${s.level} 무기 진화! 카드 1장을 선택하세요`, 360, 355, 22, '#fde047', '#141026');
+      s.choices.forEach((pid, idx) => {
+        const info = SURVIVOR_PERKS.find(p => p.id === pid) ?? SURVIVOR_PERKS[0];
+        const curRank = perks[pid] ?? 0;
+        const cy = 412 + idx * 162;
+        a.rect(88, cy + 6, 552, 142, '#14102666', 26);
+        a.rect(84, cy, 552, 142, '#fffdf9', 26, info.color, 4);
+        a.rect(104, cy + 21, 100, 100, info.color + '28', 22, '#141026', 2.8);
+        this.drawSpriteFit(info.sprite, 154, cy + 71, 74);
+        a.rect(224, cy + 20, 116, 26, info.color, 13, '#141026', 2.2);
+        a.label(curRank === 0 ? '★ 신규 진화' : `Lv.${curRank} → ${curRank + 1}`, 282, cy + 33, 13, '#ffffff', '#141026');
+        a.text(info.name, 224, cy + 72, 24, '#141026', 'left', 900);
+        a.counter(info.desc, 224, cy + 108, 386, 15.5, '#334155', 'left');
+      });
+    }
     if (s.over) this.gameOverOverlay('survivor', '포위망 돌파 종료! 다시 도전!', s.score, Math.max(g.best, s.best), canHome);
   }
 }

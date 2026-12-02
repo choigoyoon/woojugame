@@ -3,7 +3,7 @@ import { CONFIG, ageRules } from './config.js';
 import { SYMBOLS, SENTENCES } from './sentences.js';
 import { GOODS } from './plaza.js';
 import { train, wagon, picoToy, cocoToy, trainParts } from './harbor-art.js';
-import { drawSpriteFit, drawBg, ensureSprites } from './sprites.js';
+import { drawSpriteFit, drawBg, ensureSprites, spritesReady } from './sprites.js';
 
 export class AdventureRenderer {
   constructor(ctx,runner,plaza,profile){
@@ -171,9 +171,7 @@ export class AdventureRenderer {
     }
     if(hitReaction>0){c.globalAlpha=hitReaction;a.star(-24,-32,34,'#fff7c4');}
     c.restore();
-    cocoToy(a,wagonX-6,818-hitReaction*14,.46,t);
-    a.rect(wagonX-108,734,200,34,'#0b132bf0',12,hitReaction>0?'#00f5d4':'#ffbe0b');
-    a.label(s.goldMs?'★ 도킹 완료! 황금 질주!':`폭주 객차 ${Math.max(10,(3-s.slot)*40)}m · 부스터 ${s.slot}/3`,wagonX-8,751,14,'#fff3bd','#0b132b');
+    cocoToy(a,wagonX-6,804-hitReaction*14,.44,t);
     if(s.goldMs||s.slot>0||hitReaction>0){
       c.save();c.globalAlpha=s.goldMs?.9:Math.max(.35+s.slot*.2,hitReaction);
       a.line([[CONFIG.runner.playerX+35,795],[wagonX-45,825]],s.goldMs||hitReaction>0?'#fff39e':'#7effe7',s.goldMs||hitReaction>0?7:3+s.slot);
@@ -181,16 +179,19 @@ export class AdventureRenderer {
     }
     for(const item of this.runner.items.active){
       if(item.kind==='word'){
-        const stageIdx=(item.slot??s.slot)%3,title=['★ 1단 연결기','★ 2단 부스터','★ 3단 스타제트'][stageIdx];
-        // Commercial 2D Cel-Shaded Hover Booster Capsule with glowing thruster wings and bold ink outline!
+        const stageIdx=(item.slot??s.slot)%3,stageTag=['★ 1단 연결기','★ 2단 부스터','★ 3단 스타제트'][stageIdx];
+        const wordText=SENTENCES[item.sentence]?.[item.slot]??stageTag;
+        // Commercial 2D Cel-Shaded Hover Booster Capsule displaying BOTH Stage Tag & Korean Rescue Action Word!
         const bob=this.reduced?0:Math.sin(t/140+item.x*.02)*6;
         const iy=item.y+bob;
-        a.poly([[item.x-64,iy+12],[item.x-88,iy-6],[item.x-64,iy+28]],'#00f5d4','#0b132b',3);
-        a.poly([[item.x+64,iy+12],[item.x+88,iy-6],[item.x+64,iy+28]],'#00f5d4','#0b132b',3);
-        a.rect(item.x-70,iy-12,140,68,'#0b132b',20);
-        a.rect(item.x-66,iy-10,132,62,a.gradient(item.x-66,iy-10,item.x-66,iy+52,['#ffe66d','#ff9f1c']),18,'#0b132b');
-        a.rect(item.x-56,iy,112,44,'#0b132bf2',12,'#00f5d4');
-        a.label(title,item.x,iy+23,19.5,'#fff8d6','#0b132b');
+        a.poly([[item.x-72,iy+12],[item.x-98,iy-6],[item.x-72,iy+30]],'#00f5d4','#0b132b',3);
+        a.poly([[item.x+72,iy+12],[item.x+98,iy-6],[item.x+72,iy+30]],'#00f5d4','#0b132b',3);
+        a.rect(item.x-78,iy-16,156,74,'#0b132b',22);
+        a.rect(item.x-74,iy-13,148,68,a.gradient(item.x-74,iy-13,item.x-74,iy+55,['#ffe66d','#ff9f1c']),19,'#0b132b');
+        a.rect(item.x-64,iy+4,128,44,'#0b132bf2',13,'#00f5d4');
+        a.rect(item.x-50,iy-24,100,22,'#1e3a8a',11,'#ffbe0b',2.5);
+        a.text(stageTag,item.x,iy-13,11.5,'#fde047','center',900);
+        a.counter(wordText,item.x,iy+26,118,22,'#ffffff');
       }else if(item.kind==='coin')a.coin(item.x,item.y+Math.sin(t/180+item.x)*5,.65);
       else{
         ensureSprites();
@@ -206,6 +207,8 @@ export class AdventureRenderer {
         a.ellipse(item.x,799,15,4.5,'#00f5d4');
       }
     }
+    a.rect(wagonX-108,718,200,34,'#0b132bf0',12,hitReaction>0?'#00f5d4':'#ffbe0b');
+    a.label(s.goldMs?'★ 도킹 완료! 황금 질주!':`폭주 객차 ${Math.max(10,(3-s.slot)*40)}m · 부스터 ${s.slot}/3`,wagonX-8,735,14,'#fff3bd','#0b132b');
     // Render spent/transformed solid blocks that were headbutted (hide once they approach the player or left edge so no cut-off grey box photobombs!)
     for(const b of this.spentBlocks){
       if(b.life<=0||b.x<340)continue;
@@ -222,15 +225,16 @@ export class AdventureRenderer {
       a.star(u.x,u.y,21,'#0b132b');
       a.star(u.x,u.y,18,'#ffbe0b');
     }
-    // Render stomped / flattened enemy mechs tumbling off the track!
+    // Render stomped / flattened 2D slime raiders tumbling off the track!
     for(const m of this.crushedMechs){
       if(m.life<=0)continue;
       c.save();c.globalAlpha=Math.min(1,m.life/220);
       c.translate(m.x,m.y);c.rotate(m.angle);
       c.scale(m.stomp?1.35:1,m.stomp?.48:.85);
-      a.ellipse(0,0,34,18,'#281d3d');
-      a.line([[-16,-6],[-6,4]],'#ff4f79',3);a.line([[-6,-6],[-16,4]],'#ff4f79',3);
-      a.line([[6,-6],[16,4]],'#ff4f79',3);a.line([[16,-6],[6,4]],'#ff4f79',3);
+      if(!drawSpriteFit(c,'slime',0,0,68)){
+        a.ellipse(0,0,34,18,'#281d3d');
+        a.line([[-16,-6],[-6,4]],'#ff4f79',3);a.line([[-6,-6],[-16,4]],'#ff4f79',3);
+      }
       c.restore();
     }
     const squash=s.squashMs?Math.sin(s.squashMs/200*Math.PI):0,scale=s.goldMs?1.38:.86;
@@ -255,13 +259,14 @@ export class AdventureRenderer {
     a.toy(0,0,scale,{time:t,run:s.y<=0,jump:jumpFactor,pitch,squash,gold:s.goldMs>0,glow:s.slot/3,palette:this.profile.palette});
     c.restore();
     this.effects();this.header('작전 3 · 폭주 기차칸 추격',canHome);
-    // Cookie Run Minimalist Open-Sky Booster Progress Pills
-    const labels=['★ 1단 범퍼','★ 2단 윙','★ 3단 제트'];
+    // Cookie Run Minimalist Open-Sky Rescue Sentence + Booster Progress Pills
+    const sent=this.runner.sentence;
     for(let i=0;i<3;i++){
-      const x=136+i*126,filled=i<s.slot||s.goldMs>0,active=i===s.slot&&!s.goldMs;
-      a.rect(x-2,32,116,44,'#0b132b',22);
-      a.rect(x,34,112,40,filled?'#ffbe0b':active?'#1d4ed8':'#1e293b',20,filled?'#0b132b':active?'#00f5d4':'#475569');
-      a.label(labels[i],x+56,54,15,filled?'#ffffff':active?'#00f5d4':'#94a3b8','#0b132b');
+      const x=132+i*128,filled=i<s.slot||s.goldMs>0,active=i===s.slot&&!s.goldMs;
+      const pillLabel=filled?'✓ '+sent[i]:active?'★ '+sent[i]:(i+1)+'단 '+sent[i];
+      a.rect(x-2,32,120,44,'#0b132b',22);
+      a.rect(x,34,116,40,filled?'#ffbe0b':active?'#1d4ed8':'#1e293b',20,filled?'#0b132b':active?'#00f5d4':'#475569');
+      a.counter(pillLabel,x+58,54,104,14.5,filled?'#141026':active?'#00f5d4':'#94a3b8');
     }
     if(s.goldMs){
       a.rect(180,88,360,14,'#0b132b',7);
@@ -341,7 +346,7 @@ export class AdventureRenderer {
     // Brawl Stars Spacious Isometric Arena + Top Orbital Train Docking Pier (Zero overlap with Speech Bubble!)
     const a=this.art,c=a.c,s=this.plaza.state,t=this.reduced?0:this.time;
     const dock={x:360,y:232},collectedTotal=s.collectedA+s.collectedB;
-    a.cached('plaza-ground',[0,0,720,1280],()=>{
+    a.cached('plaza-ground:'+spritesReady(),[0,0,720,1280],()=>{
       if(!drawBg(a.c,'bgSpace',0,0,720,1280)){
         a.c.fillStyle=a.gradient(0,0,720,1280,['#172554','#1d4ed8','#0f172a']);a.c.fillRect(0,0,720,1280);
       }else{
@@ -349,7 +354,7 @@ export class AdventureRenderer {
       }
       for(let i=0;i<24;i++)a.star((i*173+19)%720,104+(i*67)%1120,3+i%3,'#fff0bb44');
       // Subtle Orbital Station Radar Rings framing the top dock & bottom joystick deck
-      a.c.save();a.c.strokeStyle='#38bdf826';a.c.lineWidth=2.5;
+      a.c.save();a.c.strokeStyle='#38bdf833';a.c.lineWidth=2.5;
       a.c.beginPath();a.c.ellipse(360,234,255,44,0,0,Math.PI*2);a.c.stroke();
       a.c.beginPath();a.c.ellipse(360,1130,220,54,0,0,Math.PI*2);a.c.stroke();
       a.c.restore();
@@ -361,13 +366,16 @@ export class AdventureRenderer {
       a.rect(344,252,32,86,'#0b132b',8);
       a.rect(348,254,24,82,'#1e293b',6,'#38bdf8');
       const corners=[this.iso(-4,-4),this.iso(4,-4),this.iso(4,4),this.iso(-4,4)];
-      a.poly([corners[0],[corners[1].x,corners[1].y],[corners[2].x,corners[2].y+42],[corners[3].x,corners[3].y+42]].map(p=>Array.isArray(p)?p:[p.x,p.y+32]),'#1e293b','#0b132b',6);
+      a.poly([corners[0],[corners[1].x,corners[1].y],[corners[2].x,corners[2].y+44],[corners[3].x,corners[3].y+44]].map(p=>Array.isArray(p)?p:[p.x,p.y+34]),'#0f172a','#0b132b',6);
       for(let x=-4;x<4;x++)for(let z=-4;z<4;z++){
         const points=[this.iso(x,z),this.iso(x+1,z),this.iso(x+1,z+1),this.iso(x,z+1)];
         const border=x===-4||x===3||z===-4||z===3;
-        a.poly(points.map(p=>[p.x,p.y]),border?'#38bdf8':(x+z)%2?'#bae6fd':'#e0f2fe','#0284c7',2);
+        const fill=border?'#1d4ed8':(x+z)%2?'#93c5fd':'#dbeafe';
+        a.poly(points.map(p=>[p.x,p.y]),fill,'#0b132b',2.2);
+        const inset=[this.iso(x+.14,z+.14),this.iso(x+.86,z+.14),this.iso(x+.86,z+.86),this.iso(x+.14,z+.86)];
+        a.poly(inset.map(p=>[p.x,p.y]),border?'#2563eb':(x+z)%2?'#bae6fd':'#eff6ff');
         const center=this.iso(x+.5,z+.5);
-        a.ellipse(center.x,center.y-2,8.5,4,border?'#fff2b277':'#ffffff77');
+        a.ellipse(center.x,center.y-1,border?6.5:5,border?3:2.4,border?'#00f5d4aa':'#ffffffaa');
       }
       // 4 Corner Cel-Shaded Holo-Beacon Pylons framing the workshop arena
       for(const [cx,cz]of[[-3.8,-3.8],[3.8,-3.8],[3.8,3.8],[-3.8,3.8]]){

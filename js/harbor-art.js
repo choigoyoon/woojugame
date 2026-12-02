@@ -1,4 +1,4 @@
-import { drawSpriteFit } from './sprites.js';
+import { drawSpriteFit, ensureSprites } from './sprites.js';
 
 export function trainParts(data={}){
   const p=data?.progress??data??{},b=p.battle??{},rescued=b.harbor?.rescued??0,battleCleared=b.cleared??0;
@@ -89,78 +89,84 @@ export function cocoToy(a,x,y,scale=1,time=0){
 }
 
 export function wagon(a,x,y,scale=1,time=0,last=false){
-  // Sleek Aerodynamic Galaxy-Liner Booster Coach with Bold #0b132b Cel-Shaded Ink Contours
+  // 2D Hand-Illustrated Starlight Express Booster Coach ('블루') withProcedural Fallback
+  ensureSprites();
   const c=a.c;c.save();c.translate(x,y);c.scale(scale,scale);
-  a.line([[-70,-14],[69,-14]],'#0b132b',11);
-  a.line([[-70,-14],[69,-14]],'#00f5d4',6);
-  a.rect(-55,-71,110,64,'#0b132b',20);
-  a.rect(-51,-67,102,56,'#1d4ed8',17,'#4cc9f0');
-  a.rect(-44,-58,88,28,'#0b132b',12,'#00f5d4');
-  // Glowing Plasma Windows
-  for(const wx of[-26,0,26])a.rect(wx-9,-52,18,16,'#00f5d4',5);
-  a.rect(-48,-24,96,9,'#ffbe0b',4,'#0b132b');
-  for(const wx of[-30,28]){
-    a.ellipse(wx,-2,18,18,'#0b132b');
-    a.ellipse(wx,-2,12,12,'#00f5d4');
-    a.ellipse(wx,-2,5.5,5.5,'#ffffff');
-  }
+  a.line([[-72,-16],[70,-16]],'#0b132b',10);
+  a.line([[-72,-16],[70,-16]],'#00f5d4',5);
+  a.ellipse(0,4,66,11,'#07183244');
   if(last){
-    a.poly([[48,-58],[76,-74],[64,-34]],'#ffbe0b','#0b132b',3.5);
+    const pulse=Math.sin(time/65)*6;
+    a.poly([[-64,-42],[-96-pulse,-54],[-84,-30],[-98-pulse,-14],[-64,-20]],'#00f5d4','#0b132b',3);
+    a.poly([[-64,-38],[-82-pulse*.6,-38],[-64,-24]],'#fff9d2');
+  }
+  if(!drawSpriteFit(c,'train',0,-46,142)){
+    a.rect(-55,-71,110,64,'#0b132b',20);
+    a.rect(-51,-67,102,56,'#1d4ed8',17,'#4cc9f0');
+    a.rect(-44,-58,88,28,'#0b132b',12,'#00f5d4');
+    for(const wx of[-26,0,26])a.rect(wx-9,-52,18,16,'#00f5d4',5);
+    a.rect(-48,-24,96,9,'#ffbe0b',4,'#0b132b');
+    for(const wx of[-30,28]){
+      a.ellipse(wx,-2,18,18,'#0b132b');
+      a.ellipse(wx,-2,12,12,'#00f5d4');
+      a.ellipse(wx,-2,5.5,5.5,'#ffffff');
+    }
   }
   c.restore();
 }
 
-// Shared Chibi Capsule Bullet-Locomotive ("별빛특급 갤럭시 라이너") — Smooth Rounded Capsule Body (No angular MS-Paint polygons!)
+// 2D Hand-Illustrated Starlight Express Galaxy-Liner ("별빛특급 갤럭시 라이너") with Live Upgrade Attachments & Procedural Fallback
 export function train(a,x,y,scale=1,{time=0,cars=0,held=false,beacon=false,coach=false,reactor=false,complete=false}={}){
+  ensureSprites();
   const c=a.c;c.save();c.translate(x,y);c.scale(scale,scale);
   const bob=held?Math.sin(time/420)*4:Math.sin(time/95)*2;c.translate(0,bob);
   const totalCars=Math.max(cars,coach?1:0);
-  a.ellipse(-8,10,136+totalCars*48,16,'#07183244');
+  a.ellipse(-8,10,136+totalCars*52,16,'#07183244');
   for(let i=totalCars;i>0;i--){
-    const wx=-108-i*112;
-    wagon(a,wx,0,1,time,i===2||complete);
+    const wx=-112-i*118;
+    wagon(a,wx,0,.84,time,i===totalCars&&(reactor||complete));
   }
   if(reactor){
     // Rear Plasma Afterburner Jet Flame
-    a.poly([[-108,-64],[-162-Math.sin(time/55)*16,-78],[-144,-46],[-166-Math.cos(time/50)*14,-22],[-108,-28]],'#00f5d4','#0b132b',4);
-    a.poly([[-108,-56],[-138-Math.sin(time/45)*10,-58],[-108,-36]],'#fff9d2');
+    a.poly([[-104,-66],[-164-Math.sin(time/55)*16,-80],[-144,-48],[-168-Math.cos(time/50)*14,-24],[-104,-30]],'#00f5d4','#0b132b',4);
+    a.poly([[-104,-58],[-138-Math.sin(time/45)*10,-60],[-104,-38]],'#fff9d2');
   }
-  // Smooth Rounded Capsule Bullet-Train Body (Cute Chibi Shinkansen Silhouette!)
-  a.rect(-114,-112,244,104,'#0b132b',52);
-  a.rect(-109,-107,234,94,'#2563eb',47);
-  a.rect(-102,-102,216,38,'#60a5fa',22);
-  a.ellipse(-20,-94,54,8,'#ffffff66');
-  // Golden Express Waist Stripe
-  a.rect(-108,-42,232,18,'#ffbe0b',9,'#0b132b');
-  // Rounded Panoramic Cyan Cockpit Windshield
-  a.rect(12,-96,98,46,'#0b132b',23);
-  a.rect(16,-92,90,38,'#0f172a',19,'#00f5d4');
-  a.ellipse(58,-80,24,7,'#00f5d488');
-  a.ellipse(46,-83,12,4,'#ffffffaa');
-  // Side Passenger Cabin Windows
-  for(const wx of[-74,-30]){
-    a.rect(wx-16,-88,32,28,'#0b132b',10);
-    a.rect(wx-13,-85,26,22,'#00f5d4',8);
-    a.ellipse(wx-4,-79,6,3,'#ffffffaa');
-  }
-  // Glowing Star Reactor Emblem on Side
-  a.ellipse(-6,-48,22,22,'#0b132b');
-  a.ellipse(-6,-48,16,16,reactor?'#00f5d4':'#ffbe0b');
-  a.star(-6,-48,11,'#ffffff');
   if(beacon){
-    a.rect(-24,-128,36,16,'#ffbe0b',8,'#0b132b');
-    a.ellipse(-6,-132,10,10,'#0b132b');
-    a.ellipse(-6,-132,6.5,6.5,'#00f5d4');
+    // Golden Cloud-Lighthouse Searchlight Cone projecting ahead of the locomotive
+    c.save();c.globalAlpha=.42;
+    a.poly([[96,-64],[210,-108+Math.sin(time/260)*8],[210,-20+Math.sin(time/260)*8]],'#fde047');
+    c.restore();
+  }
+  if(!drawSpriteFit(c,'train',6,-64,236)){
+    a.rect(-114,-112,244,104,'#0b132b',52);
+    a.rect(-109,-107,234,94,'#2563eb',47);
+    a.rect(-102,-102,216,38,'#60a5fa',22);
+    a.ellipse(-20,-94,54,8,'#ffffff66');
+    a.rect(-108,-42,232,18,'#ffbe0b',9,'#0b132b');
+    a.rect(12,-96,98,46,'#0b132b',23);
+    a.rect(16,-92,90,38,'#0f172a',19,'#00f5d4');
+    for(const wx of[-74,-30]){
+      a.rect(wx-16,-88,32,28,'#0b132b',10);
+      a.rect(wx-13,-85,26,22,'#00f5d4',8);
+    }
+    a.ellipse(-6,-48,22,22,'#0b132b');
+    a.ellipse(-6,-48,16,16,reactor?'#00f5d4':'#ffbe0b');
+    a.star(-6,-48,11,'#ffffff');
+    for(const wx of[-74,-8,62]){
+      a.ellipse(wx,-2,22,22,'#0b132b');
+      a.ellipse(wx,-2,15,15,'#00f5d4');
+      a.ellipse(wx,-2,6.5,6.5,'#ffffff');
+    }
+  }
+  if(beacon){
+    a.ellipse(18,-132,13,13,'#0b132b');
+    a.ellipse(18,-132,9,9,'#ffbe0b');
+    a.ellipse(18,-132,4.5,4.5,'#ffffff');
   }
   if(complete){
-    a.star(46,-126,20,'#0b132b');
-    a.star(46,-126,16,'#ffbe0b');
-  }
-  // Cute Chibi Hover-Wheel Pods
-  for(const wx of[-74,-8,62]){
-    a.ellipse(wx,-2,22,22,'#0b132b');
-    a.ellipse(wx,-2,15,15,'#00f5d4');
-    a.ellipse(wx,-2,6.5,6.5,'#ffffff');
+    a.star(52,-138,22,'#0b132b');
+    a.star(52,-138,17,'#ffbe0b');
+    a.star(52,-138,8,'#ffffff');
   }
   c.restore();
 }

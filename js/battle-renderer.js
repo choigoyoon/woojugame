@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { Art } from './art.js';
 import { train, wagon, lockToy, cargoToy, picoToy, cocoToy, trainParts } from './harbor-art.js';
+import { drawSpriteFit, drawBg, ensureSprites, spritesReady } from './sprites.js';
 
 export class BattleRenderer {
   constructor(ctx,battle,profile) {
@@ -101,30 +102,43 @@ export class BattleRenderer {
     }
   }
   ocean() {
-    this.art.cached('ocean',[0,0,720,1280],()=>this.paintOcean(),this.game.round?.theme+':'+Math.floor(this.time/50));
+    this.art.cached('ocean',[0,0,720,1280],()=>this.paintOcean(),this.game.round?.theme+':'+spritesReady()+':'+Math.floor(this.time/50));
   }
   paintOcean() {
+    ensureSprites();
     const a=this.art,c=a.c;
     const theme=this.game.campaign?this.game.round.theme:0;
-    c.fillStyle=a.gradient(0,0,0,650,[['#348fd2','#a3ebf1','#d4faf2'],['#6455a1','#ffbba7','#ffdfb0'],['#152e67','#5061b3','#c29fe1']][theme]);c.fillRect(0,0,720,1280);
-    a.ellipse(596,267,48,48,'#fff4ba');a.ellipse(596,267,64,64,'#fff9d224');
-    for(let i=0;i<5;i++){
-      const x=(i*197+(this.reduced?0:this.time/1000*5))%920-100,y=210+i%3*45;
-      a.rect(x,y,134,25,'#f1ffff98',16);a.rect(x+23,y-16,47,30,'#fff9',15);a.rect(x+62,y-8,47,24,'#fff9',13);
+    const hasPaintedSky=drawBg(c,theme===2?'bgSpace':'bgLobby',0,-38,720,560);
+    if(!hasPaintedSky){
+      c.fillStyle=a.gradient(0,0,0,650,[['#348fd2','#a3ebf1','#d4faf2'],['#6455a1','#ffbba7','#ffdfb0'],['#152e67','#5061b3','#c29fe1']][theme]);c.fillRect(0,0,720,1280);
+      a.ellipse(596,267,48,48,'#fff4ba');a.ellipse(596,267,64,64,'#fff9d224');
+      for(let i=0;i<5;i++){
+        const x=(i*197+(this.reduced?0:this.time/1000*5))%920-100,y=210+i%3*45;
+        a.rect(x,y,134,25,'#f1ffff98',16);a.rect(x+23,y-16,47,30,'#fff9',15);a.rect(x+62,y-8,47,24,'#fff9',13);
+      }
+    }else{
+      c.fillStyle=['#0ea5e916','#fb71852c','#1e1b4b3e'][theme]??'#0ea5e916';
+      c.fillRect(0,0,720,420);
+      c.fillStyle=a.gradient(0,305,0,395,['#00000000',['#54c9e2','#8da8cb','#486fb0'][theme]??'#54c9e2']);
+      c.fillRect(0,305,720,90);
     }
-    c.fillStyle=a.gradient(0,353,0,1280,[['#54c9e2','#198fb6','#12668d'],['#8da8cb','#4d7db0','#2b5186'],['#486fb0','#284d8b','#18355f']][theme]);c.fillRect(0,353,720,927);
+    c.fillStyle=a.gradient(0,365,0,1280,[['#54c9e2','#198fb6','#0f4c75'],['#8da8cb','#4d7db0','#1e3a6e'],['#486fb0','#284d8b','#112244']][theme]);c.fillRect(0,365,720,915);
     for(let i=0;i<30;i++){
-      const phase=(i*91+this.time*.015)%930,y=365+phase,x=(i*157+Math.sin(this.time/1100+i)*18)%800-40;
+      const phase=(i*91+this.time*.015)%910,y=375+phase,x=(i*157+Math.sin(this.time/1100+i)*18)%800-40;
       a.line([[x,y],[x+24+phase*.05,y]],i%3?'#b1f5eb32':'#d5ffff69',2+phase*.001);
     }
-    a.poly([[0,373],[58,337],[117,362],[167,379]],'#3ea5ab');a.poly([[567,378],[633,344],[720,368],[720,395]],'#58b7bc');
-    a.poly([[0,395],[84,369],[148,395]],'#7ed8c5');
-    // Cloud Lighthouse from Operation 2 (Stairs) on the harbor headland; lights up once 50F bridge is cleared!
+    a.poly([[0,378],[58,342],[117,366],[167,383]],'#3ea5ab');a.poly([[567,382],[633,348],[720,372],[720,398]],'#58b7bc');
+    a.poly([[0,398],[84,373],[148,398]],'#7ed8c5');
     const parts=trainParts(this.profile?.data);
-    a.rect(70,290,22,62,'#0b132b',4);
-    a.rect(72,292,18,58,'#ffffff',2);a.rect(72,306,18,11,'#ff2a6d',1);a.rect(72,328,18,11,'#ff2a6d',1);
-    a.ellipse(81,289,8,4,'#ffbe0b');
-    if(parts.beacon)a.poly([[81,290],[210,255+Math.sin(this.time/700)*15],[210,310+Math.sin(this.time/700)*15]],'#fff6b538');
+    if(!hasPaintedSky){
+      a.rect(70,290,22,62,'#0b132b',4);
+      a.rect(72,292,18,58,'#ffffff',2);a.rect(72,306,18,11,'#ff2a6d',1);a.rect(72,328,18,11,'#ff2a6d',1);
+      a.ellipse(81,289,8,4,'#ffbe0b');
+    }
+    if(parts.beacon){
+      const lx=hasPaintedSky?198:81,ly=hasPaintedSky?214:290;
+      a.poly([[lx,ly],[lx+165,ly-34+Math.sin(this.time/700)*15],[lx+165,ly+26+Math.sin(this.time/700)*15]],'#fff6b544');
+    }
     // Harbor Escort Speedboats & Floating Signal Buoys skimming across the ocean beside the bridge!
     for(const [side,by,spd]of[[-1,540,22],[1,660,18],[-1,820,26]]){
       const bx=side<0?48+Math.sin(this.time/900+by)*18:672+Math.cos(this.time/850+by)*18;
@@ -314,92 +328,37 @@ export class BattleRenderer {
       ],36,18,hull,-side,true,broken);
     }
 
-    // 3. Giant Squid Arrowhead / Spear-Tip Torpedo Mantle & Diamond Tail Fins (오징어 특유의 삼각 화살촉 지느러미 + 원뿔형 몸통!)
-    const finFlap=Math.sin(t/165)*7;
-    // Wide Diamond/Triangular Squid Rhomboid Fins at the top apex (-578..-390)
-    a.poly([
-      [0,-578-lift],
-      [194,-462+finFlap-lift],
-      [126,-398+finFlap*.5-lift],
-      [0,-422-lift],
-      [-126,-398+finFlap*.5-lift],
-      [-194,-462+finFlap-lift]
-    ],hullLight,'#0b132b',6);
-    // Inner fin membrane accent lines
-    for(const side of[-1,1]){
-      a.poly([
-        [side*32,-532-lift],
-        [side*162,-462+finFlap-lift],
-        [side*114,-414+finFlap*.5-lift],
-        [side*52,-444-lift]
-      ],suckerCol);
-    }
-
-    // Tapered Conical Torpedo Squid Mantle Body (-564..-316)
-    a.poly([
-      [0,-568-lift],
-      [78,-496-lift],
-      [118,-396-lift],
-      [98,-318-lift],
-      [-98,-318-lift],
-      [-118,-396-lift],
-      [-78,-496-lift]
-    ],hull,'#0b132b',6);
-    // Squid Dorsal Ridge & Bioluminescent Chevron Stripes on Torpedo Mantle
-    a.poly([[0,-548-lift],[18,-470-lift],[12,-332-lift],[-12,-332-lift],[-18,-470-lift]],hullLight);
-    for(const sy of[-472,-424,-376]){
+    // 3. 2D Hand-Illustrated Giant Kraken Boss ('kraken' sprite) with Boss Aura, Hit Flash & Crown HP Pill (Procedural Fallback preserved)
+    const auraCol=['#f43f5e44','#a855f752','#fb923c52'][round]??'#f43f5e44';
+    a.ellipse(0,-372-lift,168+Math.sin(t/180)*8,192,auraCol);
+    const drewKrakenSprite=drawSpriteFit(c,'kraken',0,-374-lift,404);
+    if(!drewKrakenSprite){
+      const finFlap=Math.sin(t/165)*7;
+      a.poly([[0,-578-lift],[194,-462+finFlap-lift],[126,-398+finFlap*.5-lift],[0,-422-lift],[-126,-398+finFlap*.5-lift],[-194,-462+finFlap-lift]],hullLight,'#0b132b',6);
+      a.poly([[0,-568-lift],[78,-496-lift],[118,-396-lift],[98,-318-lift],[-98,-318-lift],[-118,-396-lift],[-78,-496-lift]],hull,'#0b132b',6);
+      a.poly([[-118,-312-lift],[118,-312-lift],[132,-256-lift],[88,-226-lift],[-88,-226-lift],[-132,-256-lift]],hull,'#0b132b',6);
       for(const side of[-1,1]){
-        a.line([[side*26,sy-10-lift],[side*74,sy+8-lift]],suckerCol,6.5);
+        const ex=side*62,ey=-274-lift,eyeColor=m.weakMs?'#00f5d4':warning||impact>.35?'#ffbe0b':coreCol;
+        a.ellipse(ex,ey,34,29,'#0b132b');a.ellipse(ex,ey,23,19,eyeColor);a.ellipse(ex-side*3,ey,7.5,16,'#0b132b');
       }
+      a.poly([[-46,-558-lift],[-58,-598-lift],[-18,-576-lift],[0,-610-lift],[18,-576-lift],[58,-598-lift],[46,-558-lift]],'#ffbe0b','#0b132b',4.5);
+    }else if(round>0){
+      // Subtle round-specific Abyssal Violet / Magma Gold energy crest ring around the Kraken Boss
+      c.save();c.strokeStyle=coreCol;c.lineWidth=4.5;c.globalAlpha=.68;
+      c.beginPath();c.ellipse(0,-374-lift,146,174,0,0,Math.PI*2);c.stroke();c.restore();
     }
-    a.line([[-34,-512-lift],[-68,-430-lift]],'#ffffff66',8);
-
-    // Flared Squid Mantle Collar Rim (오징어 몸통과 머리 사이의 칼라 테두리: y=-332..-304)
-    a.poly([
-      [-114,-334-lift],[114,-334-lift],
-      [134,-306-lift],[0,-294-lift],[-134,-306-lift]
-    ],hullLight,'#0b132b',5.5);
-
-    // 4. Muscular Lower Squid Head & Fierce Giant Squid Slit Eyes (y=-312..-228)
-    a.poly([
-      [-118,-312-lift],[118,-312-lift],
-      [132,-256-lift],[88,-226-lift],[-88,-226-lift],[-132,-256-lift]
-    ],hull,'#0b132b',6);
-
-    for(const side of[-1,1]){
-      const ex=side*62,ey=-274-lift;
-      const eyeColor=m.weakMs?'#00f5d4':warning||impact>.35?'#ffbe0b':coreCol;
-      a.ellipse(ex,ey,34,29,'#0b132b');
-      a.ellipse(ex,ey,27,22,'#0f172a');
-      if(ratio<.18){
-        a.line([[ex-16,ey-14],[ex+16,ey+14]],'#ff2a6d',7.5);
-        a.line([[ex+16,ey-14],[ex-16,ey+14]],'#ff2a6d',7.5);
-      }else{
-        a.ellipse(ex,ey,23,19,eyeColor);
-        // Vertical Cephalopod Slit Pupil
-        a.ellipse(ex-side*3,ey,impact>.3?5:7.5,16,'#0b132b');
-        a.ellipse(ex-side*9,ey-6,5.5,5.5,'#ffffff');
-        // Heavy Angry Squid Brow Ridge
-        a.poly([[side*18,ey-10],[side*98,ey-28],[side*92,ey-40],[side*14,ey-22]],'#0b132b');
-        a.poly([[side*20,ey-13],[side*94,ey-29],[side*90,ey-36],[side*18,ey-20]],hullLight);
-      }
+    if(m.weakMs>0){
+      c.save();c.strokeStyle='#00f5d4';c.lineWidth=6;c.globalAlpha=.8;
+      c.beginPath();c.arc(0,-372-lift,142+Math.sin(t/70)*8,0,Math.PI*2);c.stroke();c.restore();
+    }
+    if(impact>.15){
+      a.star((Math.sin(t)*45),-350-lift,34*impact,'#fff3b0');
+      a.star(-(Math.cos(t)*38),-410-lift,22*impact,'#ffffff');
     }
 
-    // 5. Sharp Hooked Parrot-Like Kraken Squid Beak (날카로운 오징어 부리 + 이빨) at Center-Bottom (-244)
-    const by=-240-lift;
-    a.ellipse(0,by,36,24,'#0b132b');
-    a.ellipse(0,by,29,18,hullLight);
-    // Upper & Lower Hooked Black/Gold Squid Beak Mandibles
-    a.poly([[-20,by-4],[0,by-18],[20,by-4],[0,by+16]],'#0b132b');
-    a.poly([[-13,by-4],[0,by-13],[13,by-4],[0,by+9]],'#ffbe0b');
-    a.poly([[-7,by-2],[0,by-8],[7,by-2],[0,by+12]],'#0b132b');
-
-    if(impact>.15)a.star((Math.sin(t)*45),-290-lift,26*impact,'#fff3b0');
-
-    // Kraken King Crown & Boss HP Pill mounted cleanly above the Squid Spearhead Apex (-572) so the Mantle & Collar are 100% unobstructed!
-    a.poly([[-46,-558-lift],[-58,-598-lift],[-18,-576-lift],[0,-610-lift],[18,-576-lift],[58,-598-lift],[46,-558-lift]],'#ffbe0b','#0b132b',4.5);
-    a.rect(-62,-574-lift,124,38,'#0b132b',19,coreCol);
-    a.label(Math.ceil(entity.hp),0,-555-lift,26,'#ffffff','#0b132b');
+    // Boss HP Pill mounted cleanly above the Kraken's Golden Crown (-596) so the 2D art stays 100% unobstructed!
+    a.rect(-66,-610-lift,132,40,'#0b132b',20,coreCol);
+    a.label(Math.ceil(entity.hp),0,-590-lift,26,'#ffffff','#0b132b');
 
     // 6. Captured Starlight Express Train & Coiling Squid Arms wrapping the train!
     const trainY=-52+Math.sin(t/350)*5;
@@ -461,52 +420,36 @@ export class BattleRenderer {
     c.restore();
   }
   enemy(entity) {
-    // Pirate Spider-Walker Mech Drone with Bold #0b132b Cel-Shaded Ink Contours
+    // 2D Hand-Illustrated Raiders ('viper' / 'slime' / 'bat' sprites) with Recoil Squash, Hit Sparks & Procedural Fallback
+    ensureSprites();
     const a=this.art,c=a.c,p=this.project(entity.x,entity.z),s=p.s;
     const impact=(entity.hitMs??0)/CONFIG.battle.hitMs;
     const ratio=Math.max(0,Math.min(1,entity.hp/Math.max(1,entity.maxHp)));
     const damaged=ratio<.55;
     const bounce=Math.sin(this.time/95+entity.id)*3.5*s-(this.reduced?0:Math.sin(impact*Math.PI)*20*s);
     const walk=this.reduced?0:Math.sin(this.time/80+entity.id)*10;
+    const monKey=['viper','slime','bat'][(entity.id+(this.game.state.round??0))%3];
     c.save();c.translate(p.x,p.y+bounce);c.scale(s*(1+impact*.18),s*(1-impact*.14));
     a.ellipse(0,4,46,13,'#08182e55');
-    // 4 Articulated Mechanical Spider-Walker Legs with #0b132b Ink Outlines
-    for(const side of[-1,1]){
-      const liftA=side>0?walk:-walk,liftB=side>0?-walk:walk;
-      a.line([[side*22,-26],[side*46,-38+liftA],[side*52,-4+liftA*.5]],'#0b132b',11);
-      a.line([[side*22,-26],[side*46,-38+liftA],[side*52,-4+liftA*.5]],'#4a356b',6);
-      a.line([[side*18,-18],[side*38,-22+liftB],[side*42,4+liftB*.5]],'#0b132b',10);
-      a.line([[side*18,-18],[side*38,-22+liftB],[side*42,4+liftB*.5]],'#ff2a6d',5);
+    if(!drawSpriteFit(c,monKey,0,-52,108,walk*.012)){
+      for(const side of[-1,1]){
+        const liftA=side>0?walk:-walk,liftB=side>0?-walk:walk;
+        a.line([[side*22,-26],[side*46,-38+liftA],[side*52,-4+liftA*.5]],'#0b132b',11);
+        a.line([[side*22,-26],[side*46,-38+liftA],[side*52,-4+liftA*.5]],'#4a356b',6);
+        a.line([[side*18,-18],[side*38,-22+liftB],[side*42,4+liftB*.5]],'#0b132b',10);
+        a.line([[side*18,-18],[side*38,-22+liftB],[side*42,4+liftB*.5]],'#ff2a6d',5);
+      }
+      a.ellipse(0,-42,43,37,'#0b132b');
+      a.ellipse(0,-42,38,32,'#281e3d');
+      a.rect(-28,-54,56,20,'#0b132b',10,'#ff2a6d');
     }
-    // Spider-Drone Main Armored Pod with Bold #0b132b Silhouette
-    a.ellipse(0,-42,43,37,'#0b132b');
-    a.ellipse(0,-42,38,32,'#281e3d');
-    if(!damaged){
-      // Upper Crimson Armor Cowl & Spiked Horns (shatters below 55% HP!)
-      a.poly([[-38,-46],[-24,-78],[24,-78],[38,-46]],'#ff2a6d','#0b132b',3.5);
-      a.poly([[-24,-74],[-36,-98],[-12,-78]],'#ffbe0b','#0b132b',3);
-      a.poly([[24,-74],[36,-98],[12,-78]],'#ffbe0b','#0b132b',3);
-    }else{
-      // Armor Broken! Exposed Sparking Reactor Coil on Top!
-      a.ellipse(0,-72,20,11,'#0b132b');
-      a.ellipse(0,-72,17,8,'#fb5607');
-      a.ellipse(0,-78,12,12,'#ffbe0b');
-      a.star(0,-78,9,'#ffffff');
-    }
-    // Cyclops Laser Visor Slit & Tracking Glowing Red Optic
-    a.rect(-28,-54,56,20,'#0b132b',10,'#ff2a6d');
-    const scanX=Math.sin(this.time/180+entity.id)*11;
-    if(impact>.15||damaged){
-      a.star(scanX,-44,12,'#ffbe0b');
-      a.ellipse(scanX,-44,5,5,'#ff2a6d');
-    }else{
-      a.ellipse(scanX,-44,9,9,'#ff2a6d');
-      a.ellipse(scanX,-44,4,4,'#ffbe0b');
-      a.ellipse(scanX-2,-46,2,2,'#ffffff');
+    if(impact>.15){
+      a.star(0,-52,24*impact,'#fff3b0');
+      a.star(0,-52,12*impact,'#ffffff');
     }
     // HP Bar
-    a.rect(-32,-113,64,11,'#0b132b',5);
-    a.rect(-30,-111,60*ratio,7,damaged?'#ff2a6d':'#ffbe0b',3.5);
+    a.rect(-34,-116,68,12,'#0b132b',6);
+    a.rect(-31,-113,62*ratio,6,damaged?'#ff2a6d':'#ffbe0b',3);
     c.restore();
   }
   squad() {
@@ -694,8 +637,13 @@ export class BattleRenderer {
     for(let i=0;i<rank;i++)a.star(-10+i*23,10,11,'#ffbe0b');c.restore();
   }
   result(canHome) {
+    ensureSprites();
     const a=this.art,c=a.c,s=this.game.state,complete=s.phase==='complete';
-    c.fillStyle=a.gradient(0,0,720,1280,['#112c51','#352e6e','#142744']);c.fillRect(0,0,720,1280);
+    if(!drawBg(c,'bgSpace',0,0,720,1280)){
+      c.fillStyle=a.gradient(0,0,720,1280,['#112c51','#352e6e','#142744']);c.fillRect(0,0,720,1280);
+    }else{
+      a.rect(0,0,720,1280,'#0f172a88');
+    }
     for(let i=0;i<25;i++)a.star((i*173+30)%720,(i*227+this.time*.015)%1280,3+i%4,'#d6d4ff44');
     a.home(canHome);a.label('하늘 항구',390,52,31,'#fff1be','#0b132b');
     a.line([[155,189],[565,189]],'#0b132b',11);

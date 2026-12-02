@@ -1,6 +1,7 @@
 import { ACTION, CONFIG, MODE } from './config.js';
 import { Art } from './art.js';
 import { AVATAR_PALETTE } from './profile.js';
+import { drawBg, ensureSprites, spritesReady } from './sprites.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -79,9 +80,9 @@ export class Renderer {
   resize(width, height, dpr = window.devicePixelRatio || 1) {
     const pixelRatio = Math.min(dpr, CONFIG.view.maxDpr);
     const w=Math.max(1,Math.round(width*pixelRatio)),h=Math.max(1,Math.round(height*pixelRatio));
+    this.ratio = w / CONFIG.view.width;
     if(this.canvas.width===w&&this.canvas.height===h)return false;
     this.canvas.width=w;this.canvas.height=h;
-    this.ratio = this.canvas.width / CONFIG.view.width;
     return true;
   }
 
@@ -242,40 +243,62 @@ export class Renderer {
   background() {
     if(typeof OffscreenCanvas!=='function'){this.paintBackground();return;}
     // Slow parallax moves less than half a logical pixel per sample. Composite at full RAF rate.
+    const ready=spritesReady();
     const changed=!this.backdrop||this.backdrop.width!==this.canvas.width||this.backdrop.height!==this.canvas.height;
     if(changed){this.backdrop=new OffscreenCanvas(this.canvas.width,this.canvas.height);this.backdropAt=-Infinity;}
-    if(this.time-this.backdropAt>=1000/20){
+    if(this.time-this.backdropAt>=1000/20||this.backdropSprites!==ready||Math.abs(this.cameraY-(this.backdropCamY??Infinity))>40){
       const previous=this.ctx,art=this.art;this.ctx=this.backdrop.getContext('2d',{alpha:false});this.art=new Art(this.ctx);
       this.ctx.setTransform(this.canvas.width/720,0,0,this.canvas.height/1280,0,0);
       try{this.paintBackground();}finally{this.ctx=previous;this.art=art;}
-      this.backdropAt=this.time;
+      this.backdropAt=this.time;this.backdropSprites=ready;this.backdropCamY=this.cameraY;
     }
     this.ctx.globalCompositeOperation='copy';this.ctx.drawImage(this.backdrop,0,0,720,1280);this.ctx.globalCompositeOperation='source-over';
   }
 
   paintBackground() {
+    ensureSprites();
     const c = this.ctx;
     const sky = skyForStep(-this.cameraY / CONFIG.stairs.stepY);
     const gradient = c.createLinearGradient(0, 0, 0, CONFIG.view.height);
     sky.colors.forEach((color, i) => gradient.addColorStop(i / 2, color));
     c.fillStyle = gradient; c.fillRect(0, 0, 720, 1280);
+    const panY = clamp(-this.cameraY * 0.02, 0, 72);
+    let hasPaintedDay = false;
+    if (1 - sky.night > 0.01) {
+      c.save(); c.globalAlpha = (1 - sky.night) * 0.86;
+      hasPaintedDay = drawBg(c, 'bgLobby', 0, panY * 0.6 - 42, 720, 1340);
+      c.restore();
+    }
+    let hasPaintedNight = false;
+    if (sky.night > 0.01) {
+      c.save(); c.globalAlpha = sky.night * 0.9;
+      hasPaintedNight = drawBg(c, 'bgSpace', 0, panY * 0.4 - 30, 720, 1320);
+      c.restore();
+    }
+    if (hasPaintedDay || hasPaintedNight) {
+      c.save(); c.globalAlpha = 0.24; c.fillStyle = gradient; c.fillRect(0, 0, 720, 1280); c.restore();
+    }
     this.cachedLayer('glow:'+(sky.night>0.5),0,0,[0,0,720,1000],()=>{
     const c=this.ctx;const glow = c.createRadialGradient(570, 340, 0, 570, 340, 420);
     glow.addColorStop(0, sky.night > 0.5 ? '#d190ff24' : '#fffab54d'); glow.addColorStop(1, '#ffffff00');
     c.fillStyle = glow; c.fillRect(0, 0, 720, 1000);
     });
-    c.save(); c.globalAlpha = 1 - sky.night;
-    this.ellipse(574, 320, 69, 69, '#fff4bb29'); this.ellipse(574, 320, 48, 48, '#fff8d4');
-    c.restore();
-    if (sky.night > 0) {
-      c.save(); c.globalAlpha = sky.night;
-      c.translate(576, 333); c.rotate(-0.35);
-      c.strokeStyle = '#c8a9f659'; c.lineWidth = 13; c.beginPath(); c.ellipse(0, 0, 89, 23, 0, 0, Math.PI); c.stroke();
-      const planet = c.createLinearGradient(-45, -45, 45, 45);
-      planet.addColorStop(0, '#e4cbff'); planet.addColorStop(0.45, '#a699ed'); planet.addColorStop(1, '#6059a7');
-      this.ellipse(0, 0, 49, 49, planet);
-      c.strokeStyle = '#e6c4ff'; c.beginPath(); c.ellipse(0, 0, 89, 23, 0, Math.PI, TAU); c.stroke();
+    if (!hasPaintedDay) {
+      c.save(); c.globalAlpha = 1 - sky.night;
+      this.ellipse(574, 320, 69, 69, '#fff4bb29'); this.ellipse(574, 320, 48, 48, '#fff8d4');
       c.restore();
+    }
+    if (sky.night > 0) {
+      if (!hasPaintedNight) {
+        c.save(); c.globalAlpha = sky.night;
+        c.translate(576, 333); c.rotate(-0.35);
+        c.strokeStyle = '#c8a9f659'; c.lineWidth = 13; c.beginPath(); c.ellipse(0, 0, 89, 23, 0, 0, Math.PI); c.stroke();
+        const planet = c.createLinearGradient(-45, -45, 45, 45);
+        planet.addColorStop(0, '#e4cbff'); planet.addColorStop(0.45, '#a699ed'); planet.addColorStop(1, '#6059a7');
+        this.ellipse(0, 0, 49, 49, planet);
+        c.strokeStyle = '#e6c4ff'; c.beginPath(); c.ellipse(0, 0, 89, 23, 0, Math.PI, TAU); c.stroke();
+        c.restore();
+      }
       for (let i = 0; i < this.stars.length; i += 1) {
         const star = this.stars[i];
         const y = (star.y - this.cameraY * 0.025) % 1120;
@@ -289,7 +312,7 @@ export class Renderer {
       const x = ((cloud.x + (this.reducedMotion ? 0 : this.time / 1000 * cloud.speed) + 180) % 1080) - 180;
       const y = ((cloud.y - this.cameraY * cloud.depth + 150) % 1250) - 150;
       c.save(); c.translate(x, y); c.scale(cloud.scale, cloud.scale);
-      c.globalAlpha = (1 - sky.night * 0.91) * (0.25 + cloud.depth);
+      c.globalAlpha = (1 - sky.night * 0.91) * (hasPaintedDay ? 0.18 : 0.25 + cloud.depth);
       this.cachedLayer('cloud',0,0,[-112,-40,224,90],()=>{
       this.rect(-99, 3, 202, 41, '#9fc4e8', 20);
       this.rect(-106, -5, 202, 36, '#f6ffff', 18);
@@ -299,29 +322,31 @@ export class Renderer {
       });
       c.restore();
     }
-    for (let i = 0; i < 4; i += 1) {
-      const x = (i * 239 + 73) % 790 - 30;
-      const y = (740 + i * 147 - this.cameraY * 0.12) % 1300;
-      c.save(); c.globalAlpha = 0.14; c.translate(x, y);
-      this.polygon([[-90, 0], [0, 34], [90, 0], [28, 113], [-29, 77]], '#3c377d');
-      this.polygon([[-90, 0], [0, -35], [90, 0], [0, 34]], '#dbfff7');
+    if (hasPaintedDay) {
+      // Sweeping Golden Searchlight Beam radiating from the 2D Painted Sky Harbor Lighthouse!
+      if (1 - sky.night > 0.15) {
+        const sweep = this.reducedMotion ? 0.08 : Math.sin(this.time / 900) * 0.22;
+        const ly = 466 + panY * 0.6;
+        c.save(); c.globalAlpha = (1 - sky.night) * 0.3;
+        this.polygon([[204, ly], [496, ly - 76 + sweep * 80], [496, ly + 44 + sweep * 80]], '#fff6b5');
+        c.restore();
+      }
+    } else {
+      const lhY = 660 - clamp(-this.cameraY * 0.035, 0, 260);
+      c.save(); c.globalAlpha = 0.78; c.translate(108, lhY);
+      const sweep = this.reducedMotion ? 0.2 : Math.sin(this.time / 900) * 0.28;
+      this.polygon([[0, -138], [290, -220 + sweep * 90], [290, -85 + sweep * 90]], '#fff6b546');
+      this.rect(-36, -2, 72, 22, '#0b132b', 6);
+      this.rect(-33, 0, 66, 18, '#475569', 4);
+      this.rect(-27, -113, 54, 114, '#0b132b', 6);
+      this.rect(-24, -110, 48, 110, '#ffffff', 4);
+      this.rect(-24, -92, 48, 22, '#ff2a6d', 2);
+      this.rect(-24, -48, 48, 22, '#ff2a6d', 2);
+      this.rect(-32, -122, 64, 14, '#0b132b', 5);
+      this.rect(-20, -146, 40, 26, '#ffbe0b', 6, '#0b132b');
+      this.ellipse(0, -148, 13, 6, '#fff5bd');
       c.restore();
     }
-    // Distant Cel-Shaded Cloud Lighthouse Tower guiding the Starlight Express (no translucent center ghost box!)
-    const lhY = 660 - clamp(-this.cameraY * 0.035, 0, 260);
-    c.save(); c.globalAlpha = 0.78; c.translate(108, lhY);
-    const sweep = this.reducedMotion ? 0.2 : Math.sin(this.time / 900) * 0.28;
-    this.polygon([[0, -138], [290, -220 + sweep * 90], [290, -85 + sweep * 90]], '#fff6b546');
-    this.rect(-36, -2, 72, 22, '#0b132b', 6);
-    this.rect(-33, 0, 66, 18, '#475569', 4);
-    this.rect(-27, -113, 54, 114, '#0b132b', 6);
-    this.rect(-24, -110, 48, 110, '#ffffff', 4);
-    this.rect(-24, -92, 48, 22, '#ff2a6d', 2);
-    this.rect(-24, -48, 48, 22, '#ff2a6d', 2);
-    this.rect(-32, -122, 64, 14, '#0b132b', 5);
-    this.rect(-20, -146, 40, 26, '#ffbe0b', 6, '#0b132b');
-    this.ellipse(0, -148, 13, 6, '#fff5bd');
-    c.restore();
   }
 
   platform(step) {

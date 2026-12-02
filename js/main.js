@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 import { SCENARIOS } from './scenarios.js';
 import { AdventureRenderer } from './adventure-renderer.js';
 import { FunRenderer } from './fun-renderer.js';
+import { SURVIVOR_PERKS } from './fun-games.js';
 import { StoryDirector, restorationStatus, CHAPTER_TABS } from './story.js';
 import { ensureSprites } from './sprites.js';
 import { Center } from './center.js';
@@ -78,6 +79,7 @@ button('change-pin','change-pin','보호자 PIN 변경',80,924,560,100);
 AGE_BANDS.forEach((band,i)=>button('age-'+band,'age-'+band,AGE_PRESETS[band].label+' '+AGE_PRESETS[band].badge+' 맞춤 밸런스',52+i*210,618,196,108));
 button('resume-run','resume-run','중단한 작전 이어하기',34,1146,430,60);
 button('resume-dismiss','resume-dismiss','이어하기 배너 닫기',472,1146,52,60);
+for(let i=0;i<3;i++)button('perk-'+i,'perk-'+i,'스킬 선택 '+(i+1),84,412+i*162,552,142).style.zIndex=4;
 
 
 document.documentElement.style.setProperty('--safe-min',CONFIG.view.safeMinPx+'px');
@@ -115,7 +117,8 @@ function advance(now){
   if(arcade.mode==='plaza'&&dragId===null){const x=input.axis(),y=(input.isPressed('down')?1:0)-(input.isPressed('up')?1:0);if(x||y)arcade.interact();arcade.plaza.move(x+y,y-x);}
   transition.update(delta);juice.update(delta);arcade.advance(delta);story.update(delta);events();
   const funOver=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&arcade[arcade.mode].state.over;
-  if(funOver&&(dragId!==null||input.active.size>0)){dragId=null;funView.joystick=null;arcade.survivor.release();input.reset();}
+  const survChoosing=arcade.mode==='survivor'&&Boolean(arcade.survivor.state.choices);
+  if((funOver||survChoosing)&&(dragId!==null||input.active.size>0)){dragId=null;funView.joystick=null;arcade.survivor.release();input.reset();}
   const funPlaying=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&!funOver;
   const playing=arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;audio.update(delta,playing);
   if(arcade.mode==='stairs'){
@@ -170,6 +173,11 @@ const input=new Input(element,{
       }else if(arcade.mode==='shooter'){
         if(record.point&&dragId===null){dragId=record.id;g.moveTo(record.point.x,record.point.y);}
       }else if(arcade.mode==='survivor'){
+        if(g.state.choices){
+          const idx=action?.startsWith('perk-')?Number(action.slice(5)):action==='left'?0:['up','jump','climb'].includes(action)?1:action==='right'?2:-1;
+          if(idx>=0&&g.choosePerk(idx)){events();uiKey='';syncUI();render();}
+          return;
+        }
         if(record.point&&dragId===null){dragId=record.id;funView.joystick={x:record.point.x,y:record.point.y,knobX:record.point.x,knobY:record.point.y};}
       }
       return;
@@ -224,9 +232,10 @@ function syncUI(){
   const puzzle=arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE;
   const phase=arcade.battle.state.phase;
   const funOver=['merge','breaker','shooter','survivor'].includes(arcade.mode)&&Boolean(arcade[arcade.mode].state.over);
+  const survChoices=arcade.mode==='survivor'&&!funOver?arcade.survivor.state.choices:null;
   const rescued=profile.data.progress.battle.harbor?.rescued??0;
   const hasResume=Boolean(profile.data.activeRun);
-  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
+  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
   if(key!==uiKey){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
@@ -243,8 +252,14 @@ function syncUI(){
         ||puzzle&&['choice-0','choice-1','speech'].includes(id)
         ||arcade.mode==='runner'&&id==='runner-jump'
         ||arcade.mode==='plaza'&&(id==='mission-speech'||arcade.plaza.state.phase==='active'&&id==='plaza-field'||['briefing','success'].includes(arcade.plaza.state.phase)&&id==='plaza-start')
-        ||['merge','breaker','shooter','survivor'].includes(arcade.mode)&&(id==='fun-field'||(funOver&&id==='fun-home'))
+        ||['merge','breaker','shooter','survivor'].includes(arcade.mode)&&((id==='fun-field'&&!survChoices)||(funOver&&id==='fun-home')||(survChoices&&id.startsWith('perk-')))
         ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['sound','haptics','change-pin'].includes(id)||id.startsWith('age-'))));
+    }
+    if(survChoices){
+      survChoices.forEach((pid,i)=>{
+        const info=SURVIVOR_PERKS.find(p=>p.id===pid);
+        if(info)controls.get('perk-'+i)?.setAttribute('aria-label',`${info.name} · ${info.desc}`);
+      });
     }
     if(arcade.mode==='parents'&&center.stage==='dashboard'){
       for(const band of AGE_BANDS)controls.get('age-'+band)?.setAttribute('aria-pressed',String(profile.ageBand===band));

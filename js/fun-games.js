@@ -62,6 +62,7 @@ export class PlanetMerge {
     this.events = [];
     this.orbs = [];
     this.pops = [];
+    this.sparks = [];
     const rec = readFunRecords(profile).merge;
     this.best = rec.best;
     this.maxMerges = rec.maxMerges;
@@ -71,6 +72,7 @@ export class PlanetMerge {
   reset() {
     this.orbs.length = 0;
     this.pops.length = 0;
+    this.sparks.length = 0;
     this.events.length = 0;
     this.state = {
       paused: true,
@@ -117,6 +119,8 @@ export class PlanetMerge {
       r: info.r,
       ageMs: 0,
       angle: 0,
+      squash: -0.18,
+      squashVel: 0,
       merged: false,
     });
     this.state.currentTier = this.state.nextTier;
@@ -135,10 +139,14 @@ export class PlanetMerge {
       o.x += o.vx * dt;
       o.y += o.vy * dt;
       o.angle += (o.vx / Math.max(24, o.r)) * dt;
-      if (o.x - o.r < left) { o.x = left + o.r; o.vx = Math.abs(o.vx) * 0.35; }
-      if (o.x + o.r > right) { o.x = right - o.r; o.vx = -Math.abs(o.vx) * 0.35; }
+      o.squash = o.squash ?? 0;
+      o.squashVel = ((o.squashVel ?? 0) - o.squash * 220 * dt) * Math.exp(-12 * dt);
+      o.squash = clamp(o.squash + o.squashVel * dt, -0.28, 0.34);
+      if (o.x - o.r < left) { o.x = left + o.r; if (o.vx < -90) o.squash = -0.14; o.vx = Math.abs(o.vx) * 0.35; }
+      if (o.x + o.r > right) { o.x = right - o.r; if (o.vx > 90) o.squash = -0.14; o.vx = -Math.abs(o.vx) * 0.35; }
       if (o.y + o.r > bottom) {
         o.y = bottom - o.r;
+        if (o.vy > 140) o.squash = Math.min(0.26, o.vy / 2600);
         if (o.vy > 0) o.vy = -o.vy * 0.24;
         o.vx *= 0.94;
       }
@@ -200,7 +208,14 @@ export class PlanetMerge {
           r: info.r,
           ageMs: 400,
           angle: 0,
+          squash: 0.32,
+          squashVel: -1.4,
         });
+      }
+      for (let k = 0; k < 12 && this.sparks.length < 72; k++) {
+        const ang = (Math.PI * 2 * k) / 12 + (this.random() - 0.5) * 0.3;
+        const spd = 160 + this.random() * 220;
+        this.sparks.push({ x: mx, y: my, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60, r: 5 + (k % 3) * 3, color: k % 2 ? '#fde047' : info.rim, life: 440 });
       }
       // Gentle radial pop impulse to nudge nearby orbs into chain reactions!
       for (const other of this.orbs) {
@@ -291,6 +306,14 @@ export class PlanetMerge {
       this.pops[i].life -= clamped;
       if (this.pops[i].life <= 0) this.pops.splice(i, 1);
     }
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.life -= clamped;
+      sp.x += sp.vx * (clamped / 1000);
+      sp.y += sp.vy * (clamped / 1000);
+      sp.vy += 420 * (clamped / 1000);
+      if (sp.life <= 0) this.sparks.splice(i, 1);
+    }
     s.substepMs += clamped;
     while (s.substepMs + 1e-8 >= CONFIG.engine.stepMs) {
       s.substepMs = Math.max(0, s.substepMs - CONFIG.engine.stepMs);
@@ -314,6 +337,7 @@ export class NeonBreaker {
     this.balls = [];
     this.bricks = [];
     this.drops = [];
+    this.shards = [];
     const rec = readFunRecords(profile).breaker;
     this.best = rec.best;
     this.maxWave = rec.maxWave;
@@ -323,6 +347,7 @@ export class NeonBreaker {
     this.balls.length = 0;
     this.bricks.length = 0;
     this.drops.length = 0;
+    this.shards.length = 0;
     this.events.length = 0;
     this.state = {
       paused: true,
@@ -337,6 +362,7 @@ export class NeonBreaker {
       axis: 0,
       wideMs: 0,
       fireMs: 0,
+      paddleBounceMs: 0,
       combo: 0,
       substepMs: 0,
       elapsedMs: 0,
@@ -357,19 +383,26 @@ export class NeonBreaker {
       this.state.targetX = clamp(x, 42 + hw, 678 - hw);
     }
   }
-  buildWave(wave) {
+  buildWave(wave = this.state.wave) {
     this.bricks.length = 0;
+    const archetype = (wave - 1) % 4;
     const rows = Math.min(7, 5 + Math.floor((wave - 1) / 2)), cols = 7;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
+        if (archetype === 1 && ((r === 0 && (c === 0 || c === 6)) || (r === 3 && c === 3))) continue;
+        if (archetype === 2 && r === rows - 1 && (c === 0 || c === 6)) continue;
         const x = 52 + c * 89 + 42, y = 212 + r * 52;
-        const bomb = (r === 2 && (c === 1 || c === 5)) || (wave > 1 && r === 4 && c === 3);
-        const bossCore = r === 0 && c === 3;
-        const hp = bossCore ? 3 + wave : bomb ? 1 : r < 2 ? 2 : 1;
+        const bomb =
+          archetype === 2 ? ((r === 1 && (c === 1 || c === 5)) || (r === 2 && c === 3)) :
+          ((r === 2 && (c === 1 || c === 5)) || (wave > 1 && r === 4 && c === 3));
+        const bossCore = (r === 0 && c === 3) || (archetype === 3 && r === 1 && (c === 2 || c === 4));
+        const patrol = (archetype === 1 && r === rows - 1) || (archetype === 3 && r === rows - 1 && c % 2 === 1);
+        const hp = bossCore ? 3 + wave : bomb ? 1 : patrol ? 2 + Math.floor(wave / 2) : r < 2 ? 2 : 1;
         this.bricks.push({
           x, y, w: 82, h: 44, hp, maxHp: hp,
+          vx: patrol ? (r % 2 === 0 ? 96 : -96) : 0,
           kind: bossCore ? 'core' : bomb ? 'bomb' : 'normal',
-          color: bossCore ? '#ffbe0b' : bomb ? '#ff2a6d' : BRICK_COLORS[(r + wave) % BRICK_COLORS.length],
+          color: bossCore ? '#ffbe0b' : bomb ? '#ff2a6d' : patrol ? '#38bdf8' : BRICK_COLORS[(r + c * (archetype === 3 ? 1 : 0) + wave) % BRICK_COLORS.length],
           hitMs: 0,
         });
       }
@@ -390,6 +423,11 @@ export class NeonBreaker {
     }
     const s = this.state;
     s.combo += 1;
+    for (let k = 0; k < 6 && this.shards.length < 64; k++) {
+      const ang = (Math.PI * 2 * k) / 6 + (this.random() - 0.5) * 0.4;
+      const spd = 130 + this.random() * 190;
+      this.shards.push({ x: brick.x, y: brick.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 90, size: 9 + (k % 3) * 4, angle: ang, spin: (k % 2 ? 1 : -1) * 9, color: brick.color, life: 480 });
+    }
     const pts = (brick.kind === 'core' ? 120 : brick.kind === 'bomb' ? 50 : 20) + Math.min(50, s.combo * 5);
     const coins = brick.kind === 'core' ? 8 : brick.kind === 'bomb' ? 3 : 1;
     s.score += pts;
@@ -414,10 +452,24 @@ export class NeonBreaker {
   }
   tick(dt) {
     const s = this.state, hw = this.paddleWidth * 0.5;
+    s.paddleBounceMs = Math.max(0, (s.paddleBounceMs ?? 0) - dt * 1000);
     if (s.axis) s.targetX = clamp(s.targetX + s.axis * 680 * dt, 42 + hw, 678 - hw);
     s.paddleX += (s.targetX - s.paddleX) * Math.min(1, dt * 26);
     s.paddleX = clamp(s.paddleX, 42 + hw, 678 - hw);
-    for (const b of this.bricks) if (b.hitMs > 0) b.hitMs = Math.max(0, b.hitMs - dt * 1000);
+    for (const b of this.bricks) {
+      if (b.hitMs > 0) b.hitMs = Math.max(0, b.hitMs - dt * 1000);
+      if (b.hp > 0 && b.vx) {
+        b.x += b.vx * dt;
+        if (b.x - b.w * 0.5 < 46) { b.x = 46 + b.w * 0.5; b.vx = Math.abs(b.vx); }
+        if (b.x + b.w * 0.5 > 674) { b.x = 674 - b.w * 0.5; b.vx = -Math.abs(b.vx); }
+      }
+    }
+    for (let i = this.shards.length - 1; i >= 0; i--) {
+      const sh = this.shards[i];
+      sh.life -= dt * 1000;
+      sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.vy += 520 * dt; sh.angle += sh.spin * dt;
+      if (sh.life <= 0) this.shards.splice(i, 1);
+    }
 
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
@@ -469,6 +521,7 @@ export class NeonBreaker {
         ball.vx = Math.sin(angle) * speed;
         ball.vy = -Math.cos(angle) * speed;
         ball.y = 1076 - ball.r;
+        s.paddleBounceMs = 180;
         s.combo = 0;
         this.emit({ type: 'jump', noteIndex: 3, x: ball.x, y: 1076 });
       }
@@ -569,6 +622,7 @@ export class GalaxyShooter {
     this.enemyBullets = [];
     this.enemies = [];
     this.items = [];
+    this.explosions = [];
     const rec = readFunRecords(profile).shooter;
     this.best = rec.best;
     this.maxWave = rec.maxWave;
@@ -579,6 +633,7 @@ export class GalaxyShooter {
     this.enemyBullets.length = 0;
     this.enemies.length = 0;
     this.items.length = 0;
+    this.explosions.length = 0;
     this.events.length = 0;
     this.state = {
       paused: true,
@@ -595,6 +650,7 @@ export class GalaxyShooter {
       shield: 1,
       power: 1,
       invulnMs: 0,
+      muzzleMs: 0,
       shotMs: 0,
       spawnMs: 500,
       bossTimerMs: 12000,
@@ -637,7 +693,12 @@ export class GalaxyShooter {
         this.bullets.push({ x: s.x + side * 34, y: s.y - 18, vx: side * 260, vy: -720, dmg: 18, homing: true });
       }
     }
+    this.state.muzzleMs = 70;
     this.emit({ type: 'shot', powered: p >= 3, x: s.x, y: s.y - 40 });
+  }
+  addExplosion(x, y, boss = false, pts = 0) {
+    if (this.explosions.length >= 24) this.explosions.shift();
+    this.explosions.push({ x, y, boss, pts, life: boss ? 620 : 380, maxLife: boss ? 620 : 380 });
   }
   spawnSquadron() {
     const s = this.state, roll = this.random(), spdScale = ageRules(this.profile).speedScale;
@@ -671,12 +732,17 @@ export class GalaxyShooter {
     const hp = Math.round((480 + this.state.wave * 160) * age.bossScale);
     this.enemies.push({
       kind: 'boss', x: 360, y: -90, vx: 115 * age.speedScale, vy: 90, hp, maxHp: hp,
-      r: 96, shootMs: 850, hitMs: 0, phase: 0,
+      r: 96, shootMs: 850, hitMs: 0, phase: 0, cycle: 0, laserWarnMs: 0, laserFireMs: 0,
     });
     this.emit({ type: 'boss', x: 360, y: 220 });
   }
   tick(dt) {
     const s = this.state, ms = dt * 1000;
+    s.muzzleMs = Math.max(0, (s.muzzleMs ?? 0) - ms);
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      this.explosions[i].life -= ms;
+      if (this.explosions[i].life <= 0) this.explosions.splice(i, 1);
+    }
     if (s.axisX || s.axisY) {
       s.targetX = clamp(s.targetX + s.axisX * 560 * dt, 64, 656);
       s.targetY = clamp(s.targetY + s.axisY * 560 * dt, 220, 1140);
@@ -737,6 +803,7 @@ export class GalaxyShooter {
               const boss = e.kind === 'boss';
               const coins = boss ? 35 : e.kind === 'cruiser' ? 5 : 2;
               const pts = boss ? 1000 : e.kind === 'cruiser' ? 150 : 40;
+              this.addExplosion(e.x, e.y, boss, pts);
               s.score += pts;
               this.best = s.best = Math.max(this.best, s.score);
               this.profile?.credit(coins);
@@ -767,8 +834,19 @@ export class GalaxyShooter {
       e.phase += dt * 3;
       if (e.kind === 'boss') {
         if (e.y < 282) e.y += e.vy * dt;
-        e.x += e.vx * dt;
-        if (e.x < 150 || e.x > 570) e.vx = -e.vx;
+        if ((e.laserWarnMs ?? 0) > 0) {
+          e.laserWarnMs = Math.max(0, e.laserWarnMs - ms);
+          if (e.laserWarnMs === 0) {
+            e.laserFireMs = 680;
+            this.emit({ type: 'boss-slam', x: e.x, y: 640, callout: false });
+          }
+        } else if ((e.laserFireMs ?? 0) > 0) {
+          e.laserFireMs = Math.max(0, e.laserFireMs - ms);
+          if (Math.abs(s.x - e.x) < 42 && s.y > e.y + 40) this.hurtPlayer();
+        } else {
+          e.x += e.vx * dt;
+          if (e.x < 150 || e.x > 570) e.vx = -e.vx;
+        }
       } else if (e.kind === 'fighter') {
         e.y += e.vy * dt;
         e.x += Math.sin(e.phase) * 90 * dt;
@@ -779,11 +857,20 @@ export class GalaxyShooter {
       e.shootMs -= ms;
       if (e.shootMs <= 0 && e.y > 60 && e.y < 820 && this.enemyBullets.length < 48) {
         if (e.kind === 'boss') {
-          for (let k = 0; k < 7; k++) {
-            const ang = Math.PI * 0.2 + (k / 6) * Math.PI * 0.6 + Math.sin(e.phase) * 0.15;
-            this.enemyBullets.push({ x: e.x, y: e.y + 52, vx: Math.cos(ang) * 280, vy: Math.sin(ang) * 280 });
+          e.cycle = (e.cycle ?? 0) + 1;
+          if (s.wave >= 2 && e.cycle % 3 === 0) {
+            e.laserWarnMs = Math.round(950 * ageRules(this.profile).bossWarningScale);
+            e.shootMs = 2100;
+            this.emit({ type: 'boss-warning', x: e.x, y: e.y + 80, callout: false });
+          } else {
+            const count = e.cycle % 2 === 0 ? 9 : 7;
+            for (let k = 0; k < count; k++) {
+              const ang = Math.PI * 0.18 + (k / (count - 1)) * Math.PI * 0.64 + Math.sin(e.phase) * 0.14;
+              const bSpd = 280 * ageRules(this.profile).speedScale;
+              this.enemyBullets.push({ x: e.x, y: e.y + 52, vx: Math.cos(ang) * bSpd, vy: Math.sin(ang) * bSpd });
+            }
+            e.shootMs = 1350;
           }
-          e.shootMs = 1350;
         } else {
           const ang = Math.atan2(s.y - e.y, s.x - e.x);
           this.enemyBullets.push({ x: e.x, y: e.y + 24, vx: Math.cos(ang) * 310, vy: Math.sin(ang) * 310 });
@@ -911,8 +998,17 @@ export class GalaxyShooter {
 }
 
 // ============================================================================
-// 4. 스타 서바이벌 (StarSurvivor — 360° Vampire-Survivors Action Swarm!)
+// 4. 스타 서바이벌 (StarSurvivor — 360° Vampire-Survivors Action Swarm + Roguelite Skill Evolution!)
 // ============================================================================
+export const SURVIVOR_PERKS = Object.freeze([
+  { id: 'chakram', name: '회전 차크람 증설', desc: '주변 회전 톱날 +1개 · 회전 반경 확대', color: '#fbbf24', sprite: 'sawblade' },
+  { id: 'blaster', name: '스타 연사포 진화', desc: '유도 광탄 발사 수 +1 · 연사 속도 상승', color: '#38bdf8', sprite: 'star_coin' },
+  { id: 'thunder', name: '번개 사슬 증폭', desc: '자동 낙뢰 표적 +1 · 번개 위력 대폭 증가', color: '#2dd4bf', sprite: 'xp_gem' },
+  { id: 'nova', name: '태양광 충격파', desc: '주기적 원형 파동으로 주변 몬스터 밀침·타격', color: '#f97316', sprite: 'planet_6' },
+  { id: 'haste', name: '제트 부츠 & 자석', desc: '이동 속도 +18% · 보석 흡수 반경 확대', color: '#a855f7', sprite: 'jet' },
+  { id: 'vital', name: '성운 아머 & 회복', desc: '최대 체력 +1 · 즉시 체력 2칸 회복', color: '#10b981', sprite: 'buddy_pico' },
+]);
+
 export class StarSurvivor {
   constructor(profile, random = Math.random) {
     this.profile = profile;
@@ -922,6 +1018,8 @@ export class StarSurvivor {
     this.shots = [];
     this.gems = [];
     this.bolts = [];
+    this.novas = [];
+    this.dmgNums = [];
     const rec = readFunRecords(profile).survivor;
     this.best = rec.best;
     this.maxLevel = rec.maxLevel;
@@ -933,6 +1031,8 @@ export class StarSurvivor {
     this.shots.length = 0;
     this.gems.length = 0;
     this.bolts.length = 0;
+    this.novas.length = 0;
+    this.dmgNums.length = 0;
     this.events.length = 0;
     this.nextEliteAt = 10;
     this.state = {
@@ -955,9 +1055,14 @@ export class StarSurvivor {
       best: this.best,
       bladeAngle: 0,
       shotMs: 0,
-      lightningMs: 1800,
+      lightningMs: 1650,
+      novaMs: 2200,
       spawnMs: 400,
       magnetMs: 0,
+      choices: null,
+      pendingChoices: 0,
+      choiceMs: 0,
+      perks: { chakram: 0, blaster: 0, thunder: 0, nova: 0, haste: 0, vital: 0 },
       substepMs: 0,
       elapsedMs: 0,
     };
@@ -1025,6 +1130,45 @@ export class StarSurvivor {
     }
     this.emit({ type: m.elite ? 'explode' : 'hit', boss: m.elite, coins, x: m.x, y: m.y, callout: m.elite ? ['★ 수호골렘 정화! ★', '#fde047'] : false });
   }
+  rollChoices() {
+    const pool = SURVIVOR_PERKS.map(p => p.id);
+    const picked = [];
+    while (picked.length < 3 && pool.length > 0) {
+      const idx = Math.floor(this.random() * pool.length);
+      picked.push(pool.splice(idx, 1)[0]);
+    }
+    return picked;
+  }
+  choosePerk(index) {
+    const s = this.state;
+    if (!Array.isArray(s.choices) || index < 0 || index >= s.choices.length) return false;
+    const id = s.choices[index];
+    const info = SURVIVOR_PERKS.find(p => p.id === id);
+    if (!info) return false;
+    s.perks[id] = (s.perks[id] ?? 0) + 1;
+    if (id === 'vital') {
+      s.maxHp = Math.min(10, s.maxHp + 1);
+      s.hp = Math.min(s.maxHp, s.hp + 2);
+    } else if (id === 'haste') {
+      s.magnetMs = Math.max(s.magnetMs, 2500);
+    } else if (id === 'nova') {
+      s.novaMs = 150;
+    }
+    s.invulnMs = Math.max(s.invulnMs, 800);
+    s.choiceMs = 0;
+    if (s.pendingChoices > 0) {
+      s.pendingChoices -= 1;
+      s.choices = this.rollChoices();
+    } else {
+      s.choices = null;
+    }
+    this.emit({ type: 'power-up', x: s.x, y: s.y - 46, callout: [`★ ${info.name}!`, info.color] });
+    return true;
+  }
+  pushDamage(x, y, dmg, crit = false) {
+    if (this.dmgNums.length >= 28) this.dmgNums.shift();
+    this.dmgNums.push({ x: x + (this.random() - 0.5) * 20, y: y - 18, val: Math.round(dmg), crit, life: 420 });
+  }
   gainXp(amount) {
     const s = this.state;
     s.xp += amount;
@@ -1036,21 +1180,42 @@ export class StarSurvivor {
       s.xpNeeded = Math.min(28, 6 + s.level * 3);
       s.hp = Math.min(s.maxHp, s.hp + 1);
       this.profile?.credit(5);
-      this.emit({ type: 'power-up', coins: 5, x: s.x, y: s.y - 50, callout: [`★ Lv.${s.level} 무기 진화!`, '#fde047'] });
+      if (!s.choices) {
+        s.choices = this.rollChoices();
+        s.choiceMs = 0;
+        this.release();
+      } else {
+        s.pendingChoices = Math.min(5, (s.pendingChoices ?? 0) + 1);
+      }
+      this.emit({ type: 'power-up', coins: 5, x: s.x, y: s.y - 50, callout: [`★ Lv.${s.level} 스킬 선택!`, '#fde047'] });
     }
   }
   tick(dt) {
-    const s = this.state, ms = dt * 1000;
-    s.x = clamp(s.x + s.vx * 305 * dt, 58, 662);
-    s.y = clamp(s.y + s.vz * 305 * dt, 168, 1175);
-    s.invulnMs = Math.max(0, s.invulnMs - ms);
-    s.magnetMs = Math.max(0, s.magnetMs - ms);
-    s.bladeAngle += dt * (3.6 + Math.min(3, s.level * 0.35));
-
+    const s = this.state, ms = dt * 1000, perks = s.perks ?? {};
     for (let i = this.bolts.length - 1; i >= 0; i--) {
       this.bolts[i].life -= ms;
       if (this.bolts[i].life <= 0) this.bolts.splice(i, 1);
     }
+    for (let i = this.novas.length - 1; i >= 0; i--) {
+      this.novas[i].life -= ms;
+      if (this.novas[i].life <= 0) this.novas.splice(i, 1);
+    }
+    for (let i = this.dmgNums.length - 1; i >= 0; i--) {
+      this.dmgNums[i].life -= ms;
+      this.dmgNums[i].y -= 38 * dt;
+      if (this.dmgNums[i].life <= 0) this.dmgNums.splice(i, 1);
+    }
+    s.bladeAngle += dt * (3.6 + Math.min(3.5, s.level * 0.32 + (perks.chakram ?? 0) * 0.45));
+    if (s.choices) {
+      s.choiceMs = (s.choiceMs ?? 0) + ms;
+      if (s.choiceMs >= 10000) this.choosePerk(0);
+      return;
+    }
+    const moveSpd = 305 * (1 + Math.min(0.54, (perks.haste ?? 0) * 0.18));
+    s.x = clamp(s.x + s.vx * moveSpd * dt, 58, 662);
+    s.y = clamp(s.y + s.vz * moveSpd * dt, 168, 1175);
+    s.invulnMs = Math.max(0, s.invulnMs - ms);
+    s.magnetMs = Math.max(0, s.magnetMs - ms);
 
     // Spawn swarm
     s.spawnMs -= ms;
@@ -1058,6 +1223,30 @@ export class StarSurvivor {
       const batch = s.level >= 4 ? 3 : 2;
       for (let i = 0; i < batch; i++) this.spawnMob();
       s.spawnMs = Math.max(380, 920 - s.level * 55);
+    }
+
+    // Periodic Solar Nova Shockwave Ring (unlocked via 'nova' perk or Lv.6+)
+    const novaRank = (perks.nova ?? 0) + (s.level >= 6 ? 1 : 0);
+    if (novaRank > 0) {
+      s.novaMs = (s.novaMs ?? 2000) - ms;
+      if (s.novaMs <= 0 && this.mobs.length > 0) {
+        s.novaMs = Math.max(1250, 2300 - novaRank * 220);
+        const radius = 155 + novaRank * 26;
+        this.novas.push({ x: s.x, y: s.y - 16, r: radius, life: 360, maxLife: 360 });
+        for (let j = this.mobs.length - 1; j >= 0; j--) {
+          const m = this.mobs[j];
+          const dx = m.x - s.x, dy = m.y - (s.y - 16), d = Math.hypot(dx, dy) || 1;
+          if (d <= radius + m.r) {
+            const dmg = 24 + novaRank * 10 + s.level * 3;
+            m.hp -= dmg;
+            m.hitMs = 140;
+            m.knockX = (dx / d) * 260;
+            m.knockY = (dy / d) * 260;
+            this.pushDamage(m.x, m.y, dmg, true);
+            if (m.hp <= 0) this.killMob(j);
+          }
+        }
+      }
     }
 
     // Auto-target Star Blaster + Nova Ring at Lv.4+
@@ -1069,11 +1258,11 @@ export class StarSurvivor {
         if (d < bestDist) { bestDist = d; nearest = m; }
       }
       const baseAng = Math.atan2(nearest.y - s.y, nearest.x - s.x);
-      const count = s.level >= 5 ? 3 : s.level >= 2 ? 2 : 1;
+      const count = Math.min(6, (s.level >= 5 ? 3 : s.level >= 2 ? 2 : 1) + (perks.blaster ?? 0));
       for (let k = 0; k < count; k++) {
-        const ang = baseAng + (k - (count - 1) * 0.5) * 0.2;
+        const ang = baseAng + (k - (count - 1) * 0.5) * 0.19;
         if (this.shots.length < 64) {
-          this.shots.push({ x: s.x, y: s.y - 24, vx: Math.cos(ang) * 740, vy: Math.sin(ang) * 740, dmg: 16 + s.level * 4, life: 950 });
+          this.shots.push({ x: s.x, y: s.y - 24, vx: Math.cos(ang) * 740, vy: Math.sin(ang) * 740, dmg: 16 + s.level * 4 + (perks.blaster ?? 0) * 5, life: 950 });
         }
       }
       if (s.level >= 4) {
@@ -1084,20 +1273,23 @@ export class StarSurvivor {
           }
         }
       }
-      s.shotMs = Math.max(220, 420 - s.level * 24);
-      this.emit({ type: 'shot', powered: s.level >= 3, x: s.x, y: s.y });
+      s.shotMs = Math.max(175, 420 - s.level * 22 - (perks.blaster ?? 0) * 32);
+      this.emit({ type: 'shot', powered: s.level >= 3 || (perks.blaster ?? 0) > 0, x: s.x, y: s.y });
     }
 
-    // Lv.3+ Chain Lightning Strike!
-    if (s.level >= 3) {
+    // Chain Lightning Strike (unlocked at Lv.3+ or immediately with 'thunder' perk!)
+    const thunderRank = (perks.thunder ?? 0) + (s.level >= 3 ? 1 : 0);
+    if (thunderRank > 0) {
       s.lightningMs -= ms;
       if (s.lightningMs <= 0 && this.mobs.length > 0) {
-        s.lightningMs = 1550;
-        const targets = this.mobs.slice(0, Math.min(3, this.mobs.length));
+        s.lightningMs = Math.max(950, 1550 - thunderRank * 140);
+        const targets = this.mobs.slice(0, Math.min(2 + thunderRank, this.mobs.length));
         for (const t of targets) {
           this.bolts.push({ x1: s.x, y1: s.y - 30, x2: t.x, y2: t.y, life: 220 });
-          t.hp -= 32 + s.level * 6;
+          const dmg = 30 + s.level * 6 + thunderRank * 12;
+          t.hp -= dmg;
           t.hitMs = 120;
+          this.pushDamage(t.x, t.y, dmg, true);
         }
         for (let j = this.mobs.length - 1; j >= 0; j--) {
           if (this.mobs[j].hp <= 0) this.killMob(j);
@@ -1120,6 +1312,7 @@ export class StarSurvivor {
             m.hitMs = 100;
             m.knockX = (sh.vx / 740) * 140;
             m.knockY = (sh.vy / 740) * 140;
+            this.pushDamage(m.x, m.y, sh.dmg, false);
             if (m.hp <= 0) this.killMob(j);
             break;
           }
@@ -1129,8 +1322,8 @@ export class StarSurvivor {
     }
 
     // Orbiting Star Sawblades collision!
-    const bladeCount = Math.min(5, 2 + Math.floor(s.level / 2));
-    const bladeRadius = 96 + (s.level >= 5 ? 18 : 0);
+    const bladeCount = Math.min(7, 2 + Math.floor(s.level / 2) + (perks.chakram ?? 0));
+    const bladeRadius = 96 + (s.level >= 5 ? 18 : 0) + (perks.chakram ?? 0) * 10;
     for (let j = this.mobs.length - 1; j >= 0; j--) {
       const m = this.mobs[j];
       m.hitMs = Math.max(0, m.hitMs - ms);
@@ -1145,10 +1338,12 @@ export class StarSurvivor {
           const ang = s.bladeAngle + (b * Math.PI * 2) / bladeCount;
           const bx = s.x + Math.cos(ang) * bladeRadius, by = s.y - 20 + Math.sin(ang) * bladeRadius;
           if (Math.hypot(bx - m.x, by - m.y) <= m.r + 20) {
-            m.hp -= 18 + s.level * 4;
+            const dmg = 18 + s.level * 4 + (perks.chakram ?? 0) * 6;
+            m.hp -= dmg;
             m.hitMs = 160;
             m.knockX = -(dx / dist) * 210;
             m.knockY = -(dy / dist) * 210;
+            this.pushDamage(m.x, m.y, dmg, false);
             if (m.hp <= 0) { this.killMob(j); break; }
           }
         }
@@ -1166,10 +1361,11 @@ export class StarSurvivor {
     }
 
     // Magnetic XP Gems & Pickups
+    const magRange = 145 + (perks.haste ?? 0) * 48;
     for (let i = this.gems.length - 1; i >= 0; i--) {
       const g = this.gems[i];
       const dx = s.x - g.x, dy = (s.y - 20) - g.y, dist = Math.hypot(dx, dy) || 1;
-      if (s.magnetMs > 0 || dist < 145) {
+      if (s.magnetMs > 0 || dist < magRange) {
         const pull = s.magnetMs > 0 ? 780 : 480;
         g.x += (dx / dist) * pull * dt;
         g.y += (dy / dist) * pull * dt;
@@ -1206,17 +1402,23 @@ export class StarSurvivor {
   snapshot() { return { ...this.state, mobs: this.mobs.length, gems: this.gems.length }; }
   exportCheckpoint() {
     const s = this.state;
-    return { level: s.level, xp: s.xp, xpNeeded: s.xpNeeded, hp: s.hp, kills: s.kills, eliteKills: s.eliteKills, score: s.score, x: Math.round(s.x), y: Math.round(s.y) };
+    return { level: s.level, xp: s.xp, xpNeeded: s.xpNeeded, hp: s.hp, maxHp: s.maxHp, kills: s.kills, eliteKills: s.eliteKills, score: s.score, x: Math.round(s.x), y: Math.round(s.y), perks: { ...s.perks } };
   }
   restoreCheckpoint(cp) {
-    if (!cp || !Number.isSafeInteger(cp.level) || cp.level < 1 || cp.level > 999 || !Number.isSafeInteger(cp.hp) || cp.hp < 1 || cp.hp > 5 || !Number.isSafeInteger(cp.score) || cp.score < 0) return false;
+    if (!cp || !Number.isSafeInteger(cp.level) || cp.level < 1 || cp.level > 999 || !Number.isSafeInteger(cp.hp) || cp.hp < 1 || cp.hp > 10 || !Number.isSafeInteger(cp.score) || cp.score < 0) return false;
     this.reset();
     this.state.level = cp.level;
     this.state.xp = Number.isSafeInteger(cp.xp) && cp.xp >= 0 ? cp.xp : 0;
     this.state.xpNeeded = Number.isSafeInteger(cp.xpNeeded) && cp.xpNeeded >= 4 ? cp.xpNeeded : Math.min(28, 6 + cp.level * 3);
-    this.state.hp = cp.hp;
+    this.state.maxHp = Number.isSafeInteger(cp.maxHp) && cp.maxHp >= 5 && cp.maxHp <= 10 ? cp.maxHp : 5;
+    this.state.hp = Math.min(this.state.maxHp, cp.hp);
     this.state.kills = Number.isSafeInteger(cp.kills) && cp.kills >= 0 ? cp.kills : 0;
     this.state.eliteKills = Number.isSafeInteger(cp.eliteKills) && cp.eliteKills >= 0 ? cp.eliteKills : 0;
+    if (cp.perks && typeof cp.perks === 'object') {
+      for (const p of SURVIVOR_PERKS) {
+        if (Number.isSafeInteger(cp.perks[p.id]) && cp.perks[p.id] >= 0 && cp.perks[p.id] <= 99) this.state.perks[p.id] = cp.perks[p.id];
+      }
+    }
     this.nextEliteAt = this.state.kills + 10;
     this.state.score = cp.score;
     this.state.best = Math.max(this.best, cp.score);

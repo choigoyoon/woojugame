@@ -2,6 +2,7 @@ import { Art } from './art.js';
 import { CONFIG } from './config.js';
 import { SCENARIOS } from './scenarios.js';
 import { picoToy, cocoToy } from './harbor-art.js';
+import { drawBg, ensureSprites } from './sprites.js';
 
 export class PuzzleRenderer {
   constructor(ctx,game,profile){this.art=new Art(ctx);this.game=game;this.profile=profile;this.time=0;}
@@ -101,22 +102,30 @@ export class PuzzleRenderer {
     c.restore();
   }
   render(canHome){
+    ensureSprites();
     const a=this.art,c=a.c,p=this.game.state.puzzle;if(!p)return;
     const scenario=SCENARIOS.find(s=>s.id===p.id)??SCENARIOS[0];
-    c.fillStyle=a.gradient(0,0,0,1280,['#261b50','#6b3461','#dc624f']);c.fillRect(0,0,720,1280);
-    for(let i=0;i<18;i++){const x=(i*137+12)%720,y=574+(i*97+this.time*.025)%680;a.ellipse(x,y,33+i%4*12,8,'#ffcf7533');}
+    if(!drawBg(c,'bgSpace',0,0,720,1280)){
+      c.fillStyle=a.gradient(0,0,0,1280,['#261b50','#6b3461','#dc624f']);c.fillRect(0,0,720,1280);
+    }else{
+      c.fillStyle=a.gradient(0,0,0,1280,['#1e1b4b88','#31104278','#0f172aa8']);
+      c.fillRect(0,0,720,1280);
+    }
+    for(let i=0;i<18;i++){const x=(i*137+12)%720,y=540+(i*97+this.time*.025)%680;a.star(x,y,3+i%4,'#fde04755');}
     a.home(canHome);a.label('구름 등대 스타 브릿지',320,56,27,'#ffebaf','#0b132b');
     a.rect(532,26,164,58,'#0b132b',29);a.rect(535,29,158,52,'#1e293b',26,'#ffbe0b');
     a.coin(566,55,.58);a.counter(this.profile.coins,634,56,92,26,'#ffe9ac');
     a.counter(scenario.speech,360,136,640,19,'#ffe6b5');
-    a.rect(46,185,628,351,'#251d4280',32);a.rect(46,173,628,351,a.gradient(0,173,0,524,['#eef5e7','#b9dce0']),32,'#fff4cf');
+    a.rect(46,185,628,351,'#0b132b99',32);a.rect(46,173,628,351,a.gradient(0,173,0,524,['#fffbeb','#dbeafe']),32,'#fde047',3.5);
     this.picture(p.id,360,353,1.07);
     a.rect(584,196,59,58,'#55699835',18);a.poly([[598,220],[607,220],[617,210],[617,241],[607,232],[598,232]],'#4a6387');a.line([[625,215],[631,225],[625,235]],'#4a6387',3);
-    a.rect(74,194,46,46,'#ffffff8c',16);a.text('?',97,217,32,'#746392');
+    a.rect(74,194,46,46,'#ffffffaa',16);a.text('?',97,217,32,'#746392');
     const elapsed=p.solved?CONFIG.puzzle.celebrationMs-p.celebrationMs:0;
     const island=(x)=>{
-      a.poly([[x-110,716],[x,755],[x+110,716],[x+90,779],[x,813],[x-88,777]],'#3b1d6e','#0b132b',3.5);
-      a.poly([[x-110,716],[x,678],[x+110,716],[x,755]],'#a8dadc','#0b132b',3.5);
+      a.ellipse(x,812,92,16,'#090d1f66');
+      a.poly([[x-114,716],[x,758],[x+114,716],[x+92,782],[x,816],[x-90,780]],'#312e81','#0b132b',4);
+      a.poly([[x-114,716],[x,676],[x+114,716],[x,758]],'#bae6fd','#0b132b',4);
+      a.poly([[x-84,716],[x,688],[x+84,716],[x,744]],'#e0f2fe');
     };
     island(123);island(596);
     picoToy(a,68,706,.48,this.time);

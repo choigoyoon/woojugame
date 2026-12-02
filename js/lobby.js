@@ -75,7 +75,7 @@ export class Lobby {
     const bob = Math.sin(t / 320) * 3;
     c.save();c.translate(x,y);
     if(mode==='merge'){
-      a.rect(-108,-42,216,102,'#fffbebcc',18,'#141026',3);
+      a.rect(-108,-42,216,102,'#0f172acc',18,'#38bdf8',3);
       this.drawSpriteFit('planet_3', -48, 18, 56);
       this.drawSpriteFit('planet_4', 30, 16, 78);
       this.drawSpriteFit('planet_1', -8, -16 + bob * 0.6, 42);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Profile } from '../js/profile.js';
 import { Arcade, PLAY_MODES } from '../js/arcade.js';
-import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor } from '../js/fun-games.js';
+import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS } from '../js/fun-games.js';
 
 const memory = () => {
   const data = new Map();
@@ -172,4 +172,81 @@ test('PlanetMerge Tier-7 Supernova awards jackpot once without spawning duplicat
   shooter.bullets.push({ x: 360, y: 900, vx: 0, vy: -720, dmg: 18, homing: true });
   shooter.advance(20);
   assert.ok(shooter.bullets[0].vy < -700, 'homing missile must not U-turn toward enemies already behind player');
+});
+
+test('StarSurvivor roguelite 3-card skill selection evolves perks, fires Solar Nova, and auto-picks on timeout', () => {
+  const p = new Profile(memory());
+  let s = 0.11;
+  const g = new StarSurvivor(p, () => ((s = (s + 0.29) % 1)));
+  g.setPaused(false);
+  assert.equal(SURVIVOR_PERKS.length, 6);
+  g.gainXp(8);
+  assert.equal(g.state.level, 2);
+  assert.ok(Array.isArray(g.state.choices) && g.state.choices.length === 3, 'rolled 3 unique skill cards');
+  assert.equal(new Set(g.state.choices).size, 3, 'all 3 offered perks are distinct');
+  // Force choices to ['nova', 'vital', 'haste'] and select 'nova'
+  g.state.choices = ['nova', 'vital', 'haste'];
+  assert.equal(g.choosePerk(0), true);
+  assert.equal(g.state.choices, null);
+  assert.equal(g.state.perks.nova, 1);
+  g.mobs.push({ x: g.state.x + 145, y: g.state.y, r: 22, hp: 20, maxHp: 20, speed: 50, elite: false, speeder: false, hitMs: 0, knockX: 0, knockY: 0 });
+  g.state.shotMs = 500;
+  g.state.novaMs = 5;
+  g.advance(20);
+  assert.ok(g.novas.length >= 1, 'Solar Nova emitted expanding shockwave ring');
+  assert.equal(g.mobs.length, 0, 'Solar Nova vaporized nearby slime');
+  assert.ok(g.dmgNums.length >= 1, 'floating damage number recorded');
+  // Verify 10s unattended timeout auto-picks slot 0 cleanly
+  g.gainXp(15);
+  assert.ok(g.state.choices);
+  for (let i = 0; i < 210; i++) g.advance(50);
+  assert.equal(g.state.choices, null, 'unattended choice modal auto-picked after 10s');
+});
+
+test('NeonBreaker waves 1-4 build distinct archetypes with patrolling bricks and shatter shards', () => {
+  const p = new Profile(memory());
+  const g = new NeonBreaker(p, () => 0.25);
+  g.setPaused(false);
+  const waveCounts = [];
+  for (let w = 1; w <= 4; w++) {
+    g.state.wave = w;
+    g.buildWave();
+    waveCounts.push(g.bricks.length);
+  }
+  assert.ok(new Set(waveCounts).size >= 3, 'waves 1-4 have distinct geometric layouts');
+  const movers = g.bricks.filter(b => b.vx !== 0);
+  assert.ok(movers.length > 0, 'wave 4 includes horizontally patrolling bricks');
+  const x0 = movers[0].x;
+  for (let i = 0; i < 20; i++) g.advance(40);
+  assert.notEqual(movers[0].x, x0, 'patrolling bricks move across the arena');
+  assert.ok(movers.every(b => b.x - b.w * 0.5 >= 39 && b.x + b.w * 0.5 <= 681), 'patrolling bricks stay inside chamber walls');
+  const target = g.bricks.find(b => b.hp === 1) ?? g.bricks[0];
+  target.hp = 1;
+  g.damageBrick(target, target.x, target.y);
+  assert.ok(g.shards.length >= 4, 'brick break spawns shatter shards');
+});
+
+test('GalaxyShooter Wave 2+ UFO Boss telegraphs laser warning before firing beam and PlanetMerge animates jelly squash', () => {
+  const p = new Profile(memory());
+  const shooter = new GalaxyShooter(p, () => 0.35);
+  shooter.setPaused(false);
+  shooter.state.wave = 2;
+  shooter.spawnBoss();
+  const boss = shooter.enemies.find(e => e.kind === 'boss');
+  assert.ok(boss);
+  boss.y = 220;
+  boss.cycle = 2;
+  boss.shootMs = 10;
+  shooter.state.x = 120; // safe from center beam
+  shooter.advance(25);
+  assert.ok(boss.laserWarnMs > 0 && boss.laserFireMs === 0, 'UFO boss enters laser warning telegraph first');
+  for (let i = 0; i < 28; i++) shooter.advance(45);
+  assert.ok(boss.laserFireMs > 0, 'UFO boss transitions from warning to active plasma beam');
+
+  const merge = new PlanetMerge(p, () => 0.2);
+  merge.setPaused(false);
+  merge.drop(360);
+  assert.ok(Math.abs(merge.orbs[0].squash) > 0, 'dropped planet starts with elastic squash');
+  for (let i = 0; i < 80; i++) merge.advance(25);
+  assert.ok(merge.sparks.length >= 0 && merge.orbs[0].y > 500, 'planet settles with jelly spring physics');
 });

@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.choigoyoon.woojugame'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "io.github.choigoyoon.woojugame"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("UJU_KEYSTORE_PATH") ?: project.findProperty("UJU_KEYSTORE_PATH")
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword(System.getenv("UJU_KEYSTORE_PASS") ?: project.findProperty("UJU_KEYSTORE_PASS") ?: "ujustar2026")
+                keyAlias(System.getenv("UJU_KEY_ALIAS") ?: project.findProperty("UJU_KEY_ALIAS") ?: "ujustar")
+                keyPassword(System.getenv("UJU_KEY_PASS") ?: project.findProperty("UJU_KEY_PASS") ?: "ujustar2026")
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if ((System.getenv("UJU_KEYSTORE_PATH") ?: project.findProperty("UJU_KEYSTORE_PATH")) != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix ".debug"
+        }
+    }
+
+    androidResources {
+        noCompress 'webp', 'png', 'ttf', 'woff2'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.activity:activity:1.9.1'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

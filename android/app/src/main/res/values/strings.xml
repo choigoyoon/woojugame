@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">우주 스타 특급 오락실</string>
+    <color name="cosmic_bg">#121C39</color>
+</resources>

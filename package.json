@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/pwa.mjs && node scripts/build.mjs",
+    "stage:android": "npm run build && node scripts/stage-android.mjs",
     "test": "node --test",
     "test:browser": "npm run build && python3 tests/browser_check.py",
     "test:visual": "npm run build && python3 tests/visual_check.py",

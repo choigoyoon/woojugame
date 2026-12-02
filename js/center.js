@@ -1,6 +1,7 @@
 import { Art } from './art.js';
 import { CONFIG, AGE_BANDS, AGE_PRESETS, ageRules } from './config.js';
 import { PARTS, paletteFor } from './catalog.js';
+import { SUBJECT_META, getCurriculumSummary, setSubjectFilter } from './curriculum.js';
 import { GUARDIAN_PETS, readProgression, buyOrEquipPet, getActivePet, drawCompanionPet } from './progression.js';
 import { drawBg } from './sprites.js';
 import { readFunRecords } from './fun-games.js';
@@ -78,6 +79,14 @@ export class Center {
           return{type:'select',ageChanged:true};
         }
       }
+      if(action.startsWith('subj-')){
+        const subj=action.slice(5);
+        if(setSubjectFilter(this.profile,subj)){
+          const meta=SUBJECT_META[subj]??SUBJECT_META.all;
+          this.message=`출제 과목이 [${meta.name}] 모드로 설정됐어요`;
+          return{type:'select'};
+        }
+      }
     }
     return null;
   }
@@ -148,9 +157,10 @@ export class Center {
     a.text('취소',360,1188,25,'#bdc9e5');
   }
   dashboard(){
-    this.background('보호자 센터');const a=this.art,s=this.profile.data.stats,rec=readFunRecords(this.profile),cog=rec.cog,lit=rec.literacy;
-    const litSummary=lit.total?`국어 어휘·문해력 찬스 ${Math.round(lit.wins/lit.total*100)}% (${lit.wins}/${lit.total})`:'국어 어휘·문해력 찬스 집계 대기';
-    a.counter(`누적 ${Math.floor(s.playMs/60000)}분 · ★ ${litSummary}`,360,136,644,19.5,'#fde047');
+    this.background('보호자 센터');const a=this.art,s=this.profile.data.stats,rec=readFunRecords(this.profile),cog=rec.cog,cur=getCurriculumSummary(this.profile);
+    const fmtPct=st=>st.total?`${Math.round(st.wins/st.total*100)}%`:'—';
+    a.counter(`누적 ${Math.floor(s.playMs/60000)}분 · ★ 도감 ${cur.totalMastered}/270 마스터 · 오답노트 ${cur.wrongCount}개 (극복 ${cur.reviewClears}회)`,360,124,648,18,'#fde047');
+    a.counter(`과목별 정답률 — 국어 ${fmtPct(cur.bySubject.korean)} · 수리 ${fmtPct(cur.bySubject.math)} · 과학 ${fmtPct(cur.bySubject.science)}`,360,152,648,15.5,'#bae6fd');
     const inhibitW=s.brakeWins+cog.inhibitWins,inhibitT=s.brakes+cog.inhibitTotal;
     const patternW=s.gateWins+cog.patternWins,patternT=s.gates+cog.patternTotal;
     const memoryW=s.missionWins+cog.memoryWins,memoryT=s.missions+cog.memoryTotal;
@@ -161,8 +171,8 @@ export class Center {
       ['작업 기억 유지',memoryW,memoryT,'#d5b7fb'],
       ['전방 계획·조합',planCount,null,'#ffd997'],
     ];
-    cards.forEach(([label,win,total,color],i)=>{const x=36+i%2*342,y=172+Math.floor(i/2)*194;a.rect(x,y,306,176,'#213958',24,color+'88');a.text(label,x+153,y+34,21,'#dce9f4');a.counter(total===null?win+'회':total?Math.round(win/total*100)+'%':'—',x+153,y+90,260,44,color);a.text(total===null?'공명·문맥 완성 누적':'성공 '+win+' / 시도 '+total,x+153,y+144,16.5,'#adc7d9');});
-    a.rect(36,564,648,218,'#1a2e4b',24,'#fbbf2488',2.5);
+    cards.forEach(([label,win,total,color],i)=>{const x=36+i%2*342,y=176+Math.floor(i/2)*190;a.rect(x,y,306,172,'#213958',24,color+'88');a.text(label,x+153,y+33,21,'#dce9f4');a.counter(total===null?win+'회':total?Math.round(win/total*100)+'%':'—',x+153,y+88,260,42,color);a.text(total===null?'공명·문맥 완성 누적':'성공 '+win+' / 시도 '+total,x+153,y+141,16,'#adc7d9');});
+    a.rect(36,564,648,216,'#1a2e4b',24,'#fbbf2488',2.5);
     a.text('맞춤 난이도 프리셋 (6축 밸런스 자동 적용)',360,594,20,'#fde047');
     AGE_BANDS.forEach((band,i)=>{
       const preset=AGE_PRESETS[band],active=this.profile.ageBand===band,x=52+i*210,y=618;
@@ -179,11 +189,20 @@ export class Center {
     ];
     toggles.forEach(([,label,on,col],i)=>{
       const x=36+i*220;
-      a.rect(x,804,208,96,on?'#274468':'#1e293b',24,on?col:'#475569',on?3:2);
-      a.text(label,x+104,835,21,'#e2e8f0','center',900);
-      a.text(on?'★ 켜짐':'꺼짐',x+104,871,22,on?col:'#94a3b8','center',900);
+      a.rect(x,794,208,80,on?'#274468':'#1e293b',22,on?col:'#475569',on?3:2);
+      a.text(label,x+104,821,19.5,'#e2e8f0','center',900);
+      a.text(on?'★ 켜짐':'꺼짐',x+104,852,20,on?col:'#94a3b8','center',900);
     });
-    a.rect(80,924,560,100,'#b8c8f3',28);a.text('보호자 암호 변경',360,974,28,'#243756');
-    a.text(this.message||(this.profile.data.parent.hash?'이 기기에만 저장 · 결제 기능 없음':'초기 암호 0808 · 변경해서 사용해 주세요'),360,1086,20,'#b6cbe5');
+    // Subject Focus Selector Row (#subj-all, #subj-korean, #subj-math, #subj-science at y=888, h=86)
+    const subjects=['all','korean','math','science'];
+    subjects.forEach((sid,i)=>{
+      const meta=SUBJECT_META[sid],active=cur.subjectFilter===sid,x=36+i*166;
+      a.rect(x,888,150,86,active?'#fef9c3':'#1e293b',20,active?'#fbbf24':meta.color,active?3.8:2.2);
+      a.text(meta.name,x+75,918,18,active?'#141026':'#f8fafc','center',900);
+      const subTxt=sid==='all'?'3과목 골고루':`${cur.bySubject[sid].masteredBand}/30 마스터`;
+      a.text(active?'★ 출제 중':subTxt,x+75,950,13,active?'#db2777':'#94a3b8','center',800);
+    });
+    a.rect(80,990,560,84,'#b8c8f3',26);a.text('보호자 암호 변경',360,1032,26,'#243756');
+    a.text(this.message||(this.profile.data.parent.hash?'이 기기에만 저장 · 결제 기능 없음':'초기 암호 0808 · 변경해서 사용해 주세요'),360,1112,19,'#b6cbe5');
   }
 }

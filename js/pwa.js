@@ -5,7 +5,7 @@ export function setupPWA(beforeReload = () => {}) {
   if(!('serviceWorker' in navigator)||!['https:','http:'].includes(location.protocol))return;
   // The optional standalone export has no service-worker files; Pages serves the root app.
   if(location.pathname.includes('/dist/'))return;
-  let applying=false;
+  let applying=false,recoveryBudget=3;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applying)location.reload();});
   function offer(registration){
     if(!registration?.waiting||!navigator.serviceWorker.controller)return;
@@ -21,13 +21,24 @@ export function setupPWA(beforeReload = () => {}) {
     if(!registration||retained.has(registration))return;
     retained.add(registration);
     function checkOffer(){offer(registration);queueMicrotask(()=>offer(registration));}
+    function scheduleRecovery(){
+      if(recoveryBudget<=0)return;
+      recoveryBudget-=1;
+      setTimeout(()=>{
+        if(!registration.waiting&&!registration.installing&&navigator.onLine!==false){
+          registration.update().catch(()=>{});
+        }
+      },2300);
+    }
     function track(worker){
       if(!worker)return;
       retained.add(worker);
       if(worker.state==='installed'){retained.delete(worker);checkOffer();return;}
+      if(worker.state==='redundant'){retained.delete(worker);scheduleRecovery();return;}
       worker.addEventListener('statechange',()=>{
         if(worker.state==='installed'||worker.state==='redundant')retained.delete(worker);
         if(worker.state==='installed')checkOffer();
+        else if(worker.state==='redundant')scheduleRecovery();
       });
     }
     checkOffer();

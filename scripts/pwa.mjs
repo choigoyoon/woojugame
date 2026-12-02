@@ -17,7 +17,9 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
     while(cursor<FILES.length){
       const idx=cursor++,path=FILES[idx];
       const req=new Request(new URL(path,SCOPE),{cache:'reload'});
-      const res=await fetch(req,{signal:ac.signal});
+      let res;
+      try{res=await fetch(req,{signal:ac.signal});}
+      catch(e){if(ac.signal.aborted)throw e;res=await fetch(new Request(new URL(path,SCOPE),{cache:'reload'}),{signal:ac.signal});}
       if(!res.ok){ac.abort();throw Error(path);}
       entries[idx]=[req,await res.arrayBuffer(),res.headers.get('Content-Type')||'application/octet-stream'];
     }

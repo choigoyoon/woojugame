@@ -38,7 +38,7 @@ export class Arcade {
     return this.clock - this.lastInputAt >= CONFIG.arcade.homeIdleMs;
   }
   enter(mode) {
-    if (this.mode !== 'lobby' || ![...PLAY_MODES,'profile','parents','story'].includes(mode)) return false;
+    if (this.mode !== 'lobby' || ![...PLAY_MODES,'profile','parents','story','codex'].includes(mode)) return false;
     this.mode = mode; this.interact();
     if (mode === 'runner' && !this.runner.state.goldMs) {
       this.runner.briefMs = ageRules(this.profile).id === '7-8' ? 3600 : 2400;
@@ -116,7 +116,7 @@ export class Arcade {
     }
   }
   home(held = false) {
-    if (this.mode === 'lobby' || (!['profile','parents','story'].includes(this.mode) && !this.canHome(held))) return false;
+    if (this.mode === 'lobby' || (!['profile','parents','story','codex'].includes(this.mode) && !this.canHome(held))) return false;
     if (this.mode === 'stairs' && this.stairs.state.best > 0) writeFunRecord(this.profile, 'stairs', { bestStep: this.stairs.state.best });
     this.flushActiveRun(false);
     this.mode = 'lobby'; this.syncPaused(); this.profile.save(); return true;

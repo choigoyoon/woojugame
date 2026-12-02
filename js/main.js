@@ -22,6 +22,8 @@ import { FrameBudget, FramePacer } from './frame-budget.js';
 import { ScreenTransition } from './screen-transition.js';
 import { TouchGuide } from './touch-guide.js';
 import { WordBurstDirector } from './word-burst.js';
+import { CodexDirector } from './codex.js';
+import { getCurriculumSummary } from './curriculum.js';
 import { getActivePet, recordDailyEvent, getDailyStatus, claimDailyMission, claimDailyChest, getTotalMasteryStars, drawModeCompanion } from './progression.js';
 
 const canvas=document.querySelector('#scene'),element=document.querySelector('#game'),viewport=document.querySelector('#viewport'),score=document.querySelector('#score');
@@ -36,6 +38,7 @@ const juice=new Juice(canvas,profile);
 const transition=new ScreenTransition(canvas);
 const guide=new TouchGuide(ctx,profile);
 const wordBurst=new WordBurstDirector(ctx,arcade,profile,audio);
+const codex=new CodexDirector(ctx,profile,audio);
 const controls=new Map();
 const timer=new FrameClock(performance.now()),frameBudget=new FrameBudget(),framePacer=new FramePacer();
 let viewWidth=0,viewHeight=0,viewDpr=0,qualityPending=false;
@@ -55,7 +58,14 @@ Object.keys(CONFIG.campaign.weapons).forEach((id,i)=>button('loadout-'+id,'loado
 CONFIG.harbor.routes.forEach((name,i)=>button('route-'+i,'route-'+i,name+' 선택',60+i*310,943,290,74));
 for(const card of CARTRIDGES){const b=button('mode-'+card.id,card.id,card.title+(card.locked?' · 준비 중':''),card.x,card.y,card.w??312,card.h??212);if(card.locked)b.setAttribute('aria-disabled','true');button('story-open-'+card.id,'story-open-'+card.id,card.title+' 전용 스토리 보기',card.x+10,card.y+9,130,30).style.zIndex=2;}
 button('avatar','profile','내 아바타와 파츠 상점',37,113,646,112);
-button('story-open','story','은하계 재건 동화 극장 열기',250,48,192,42);
+button('story-open','story','은하계 재건 동화 극장 열기',246,18,198,36);
+button('codex-open','codex','별빛 지식 도감과 오답 노트 열기',246,60,198,38);
+for(const [i,tid]of ['review','korean','math','science'].entries())button('codex-tab-'+tid,'codex-tab-'+tid,['오답 노트','국어 도감','수리 도감','과학 도감'][i],36+i*166,236,150,58);
+for(let i=0;i<4;i++)button('codex-card-'+i,'codex-card-'+i,'도감 개념 카드 '+(i+1)+' 음성 듣기',36,310+i*180,648,166);
+button('codex-prev','codex-prev','도감 이전 페이지',48,1040,164,62);
+button('codex-next','codex-next','도감 다음 페이지',508,1040,164,62);
+button('codex-practice','codex-practice','오답 복습 또는 새 개념 퀴즈 도전',76,1122,568,92);
+button('codex-quiz-close','codex-quiz-close','도감 목록으로 돌아가기',220,908,280,48).style.zIndex=6;
 CHAPTER_TABS.forEach((tab,i)=>button('story-ch-'+tab.id,'story-ch-'+tab.id,tab.name+' 보기',28+(i%5)*134.5,88+Math.floor(i/5)*48,126,42));
 button('story-prev','story-prev','이전 스토리 장면',36,1084,196,92);
 button('story-next','story-next','다음 스토리 장면 또는 출동',248,1084,436,92);
@@ -79,9 +89,10 @@ for(let i=0;i<4;i++)button('part-'+i,'part-'+i,'파츠 '+(i+1),36+i%2*342,540+Ma
 button('buy','buy','선택한 파츠 구매 또는 장착',80,1114,560,94);
 for(let i=0;i<12;i++){const id=i<9?'digit-'+(i+1):['erase','digit-0','confirm'][i-9];button(id,id,i<9?String(i+1):['지우기','0','확인'][i-9],99+i%3*180,648+Math.floor(i/3)*116,162,99);}
 button('cancel','cancel','입력 취소',180,1150,360,75);
-button('bgm','bgm','배경음 켜기 또는 끄기',36,804,208,96);
-button('sfx','sfx','효과음 켜기 또는 끄기',256,804,208,96);
-button('haptics','haptics','진동 켜기 또는 끄기',476,804,208,96);
+button('bgm','bgm','배경음 켜기 또는 끄기',36,794,208,80);
+button('sfx','sfx','효과음 켜기 또는 끄기',256,794,208,80);
+button('haptics','haptics','진동 켜기 또는 끄기',476,794,208,80);
+for(const [i,sid]of ['all','korean','math','science'].entries())button('subj-'+sid,'subj-'+sid,['전체 통합','국어 문해','수리 사고','과학 탐구'][i]+' 출제 모드',36+i*166,888,150,86);
 button('quick-bgm','quick-bgm','로비 배경음 빠른 전환',34,1216,206,44);
 button('quick-sfx','quick-sfx','로비 효과음 빠른 전환',250,1216,206,44);
 button('daily-open','daily-open','오늘의 탐험 미션과 보물상자 열기',466,1216,218,44);
@@ -90,7 +101,7 @@ button('daily-close','daily-close','미션 보드 닫기',590,232,52,52).style.z
 button('daily-back','daily-close','오락실로 돌아가기',160,992,400,68).style.zIndex=6;
 for(let i=0;i<3;i++)button('daily-claim-'+i,'daily-claim-'+i,'미션 '+(i+1)+' 보상 받기',446,346+i*150,188,88).style.zIndex=6;
 button('daily-chest','daily-chest','3종 올클리어 황금 보물상자 열기',432,826,202,92).style.zIndex=6;
-button('change-pin','change-pin','보호자 PIN 변경',80,924,560,100);
+button('change-pin','change-pin','보호자 PIN 변경',80,990,560,84);
 AGE_BANDS.forEach((band,i)=>button('age-'+band,'age-'+band,AGE_PRESETS[band].label+' '+AGE_PRESETS[band].badge+' 맞춤 밸런스',52+i*210,618,196,108));
 button('resume-run','resume-run','중단한 작전 이어하기',34,1146,430,60);
 button('resume-dismiss','resume-dismiss','이어하기 배너 닫기',472,1146,52,60);
@@ -130,7 +141,7 @@ function events(){
 function speakPuzzle(){const p=arcade.stairs.state.puzzle;if(p&&!p.solved){const s=SCENARIOS.find(s=>s.id===p.id);audio.speak(s.speech,s.id);}}
 function changed(){
   lobby.dailyOpen=false;
-  transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();wordBurst.onEnterMode(arcade.mode);
+  transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode==='codex'?'story':arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();wordBurst.onEnterMode(arcade.mode);
   const pet=getActivePet(profile);
   arcade.survivor.petMagnetScale=pet==='coco'?1.35:1;
   if(['merge','breaker','shooter','survivor','battle','stairs','runner','plaza'].includes(arcade.mode)){
@@ -138,7 +149,7 @@ function changed(){
     if(pet==='coco'&&arcade.mode==='shooter'&&arcade.shooter.state.wave===1&&arcade.shooter.state.score===0)arcade.shooter.state.shield=Math.max(arcade.shooter.state.shield,1);
     if(pet==='coco'&&arcade.mode==='breaker'&&arcade.breaker.state.wave===1&&arcade.breaker.state.score===0)arcade.breaker.state.wideMs=Math.max(arcade.breaker.state.wideMs,6000);
   }
-  if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}story.onEnterMode(arcade.mode);guide.onEnter(arcade.mode,arcade);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();
+  if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}if(arcade.mode==='codex')codex.open();story.onEnterMode(arcade.mode);guide.onEnter(arcade.mode,arcade);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();
 }
 function advance(now){
   const delta=timer.tick(now);if(profile.writeProtected){arcade.setPaused(true);audio.pause();return;}if(arcade.paused)return;
@@ -180,6 +191,7 @@ function advance(now){
   }else if(arcade.mode==='battle'){battleView.update(delta);const p=battleView.project(arcade.battle.state.x,CONFIG.battle.playerZ);juice.trail(delta,p.x,p.y,.5,arcade.battle.state.powerMs>0);}
   else if(['runner','plaza'].includes(arcade.mode)){adventureView.update(delta);const s=arcade[arcade.mode].state,p=arcade.mode==='runner'?{x:CONFIG.runner.playerX-26,y:870-s.y}:adventureView.iso(s.x,s.z);juice.trail(delta,p.x,p.y,arcade.mode==='runner'?(s.goldMs?1.38:.86):.72,arcade.mode==='runner'?(s.y>0||s.goldMs>0):!!(s.vx||s.vz));}
   else if(['merge','breaker','shooter','survivor'].includes(arcade.mode)){funView.update(delta);if(arcade.mode==='survivor'){const s=arcade.survivor.state;juice.trail(delta,s.x,s.y+16,.68,!!(s.vx||s.vz));}}
+  else if(arcade.mode==='codex'){const prevQ=codex.isQuizOpen;codex.update(delta);if(prevQ!==codex.isQuizOpen){uiKey='';syncUI();}}
   else if(['profile','parents'].includes(arcade.mode))center.update(delta);else lobby.update(delta);
 }
 const input=new Input(element,{
@@ -242,6 +254,21 @@ const input=new Input(element,{
       if(res?.type==='launch-mode'){if(arcade.home(false)&&arcade.enter(res.mode))changed();}
       else if(res?.type==='close-story'){if(arcade.home(false))changed();}
       else if(res){event(res);syncUI();render();}
+      return;
+    }
+    if(arcade.mode==='codex'){
+      let mapped=action;
+      if(codex.isQuizOpen){
+        if(action==='left'||action==='turn')mapped='burst-0';
+        else if(['up','jump','climb'].includes(action))mapped='burst-1';
+        else if(action==='right')mapped='burst-2';
+      }else{
+        if(action==='left'||action==='turn')mapped='codex-prev';
+        else if(action==='right')mapped='codex-next';
+      }
+      const res=codex.act(mapped??'');
+      if(res)event(res);
+      uiKey='';syncUI();render();
       return;
     }
     if(['merge','breaker','shooter','survivor'].includes(arcade.mode)){
@@ -322,20 +349,24 @@ function syncUI(){
   const rescued=profile.data.progress.battle.harbor?.rescued??0;
   const hasResume=Boolean(profile.data.activeRun);
   const burstOpen=wordBurst.isOpen;
-  const burstSig=burstOpen?(wordBurst.card.phase+':'+wordBurst.card.options.join(',')):'';
+  const codexQuiz=arcade.mode==='codex'&&codex.isQuizOpen;
+  const burstSig=burstOpen?(wordBurst.card.phase+':'+wordBurst.card.options.join(',')):codexQuiz?(codex.quiz.phase+':'+codex.quiz.options.join(',')):'';
   const dailyOpen=arcade.mode==='lobby'&&lobby.dailyOpen;
-  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+burstSig+':'+dailyOpen+':'+getActivePet(profile)+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
+  const curSubj=getCurriculumSummary(profile).subjectFilter;
+  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+codex.tab+':'+codex.page+':'+codexQuiz+':'+curSubj+':'+burstSig+':'+dailyOpen+':'+getActivePet(profile)+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
   if(key!==uiKey){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
       node.hidden=!(arcade.mode==='lobby'&&dailyOpen&&(id==='daily-close'||id==='daily-back'||id==='daily-chest'||id.startsWith('daily-claim-'))
-        ||arcade.mode==='lobby'&&!dailyOpen&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open','quick-bgm','quick-sfx','daily-open'].includes(id))
+        ||arcade.mode==='lobby'&&!dailyOpen&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open','codex-open','quick-bgm','quick-sfx','daily-open'].includes(id))
         ||arcade.mode==='lobby'&&!dailyOpen&&hasResume&&(id==='resume-run'||id==='resume-dismiss')
         ||arcade.mode==='lobby'&&!dailyOpen&&!hasResume&&id==='daily-banner'
         ||arcade.mode==='lobby'&&!dailyOpen&&id==='harbor-train'&&!!(rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
-        ||burstOpen&&(id==='burst-tts'||id.startsWith('burst-'))
+        ||(burstOpen||codexQuiz)&&(id==='burst-tts'||id.startsWith('burst-'))
+        ||codexQuiz&&id==='codex-quiz-close'
+        ||arcade.mode==='codex'&&!codexQuiz&&(id.startsWith('codex-tab-')||id.startsWith('codex-card-')||['codex-prev','codex-next','codex-practice'].includes(id))
         ||!burstOpen&&arcade.mode==='story'&&(id.startsWith('story-ch-')||['story-prev','story-next'].includes(id))
         ||!burstOpen&&arcade.mode==='battle'&&phase==='combat'&&id==='battle-field'
         ||!burstOpen&&arcade.mode==='battle'&&phase==='result'&&id.startsWith('weapon-')
@@ -345,10 +376,11 @@ function syncUI(){
         ||!burstOpen&&arcade.mode==='runner'&&id==='runner-jump'
         ||!burstOpen&&arcade.mode==='plaza'&&(id==='mission-speech'||arcade.plaza.state.phase==='active'&&id==='plaza-field'||['briefing','success'].includes(arcade.plaza.state.phase)&&id==='plaza-start')
         ||!burstOpen&&['merge','breaker','shooter','survivor'].includes(arcade.mode)&&((id==='fun-field'&&!survChoices)||(funOver&&id==='fun-home')||(survChoices&&id.startsWith('perk-')))
-        ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['bgm','sfx','haptics','change-pin'].includes(id)||id.startsWith('age-'))));
+        ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['bgm','sfx','haptics','change-pin'].includes(id)||id.startsWith('age-')||id.startsWith('subj-'))));
     }
-    if(burstOpen){
-      wordBurst.card.options.forEach((opt,i)=>controls.get('burst-'+i)?.setAttribute('aria-label',`${i+1}번 선택지: ${opt}`));
+    if(burstOpen||codexQuiz){
+      const opts=burstOpen?wordBurst.card.options:codex.quiz.options;
+      opts.forEach((opt,i)=>controls.get('burst-'+i)?.setAttribute('aria-label',`${i+1}번 선택지: ${opt}`));
     }
     if(arcade.mode==='lobby'){
       controls.get('quick-bgm')?.setAttribute('aria-pressed',String(audio.bgmEnabled));
@@ -367,6 +399,7 @@ function syncUI(){
     }
     if(arcade.mode==='parents'&&center.stage==='dashboard'){
       for(const band of AGE_BANDS)controls.get('age-'+band)?.setAttribute('aria-pressed',String(profile.ageBand===band));
+      for(const sid of ['all','korean','math','science'])controls.get('subj-'+sid)?.setAttribute('aria-pressed',String(curSubj===sid));
     }
     if(arcade.mode==='lobby'&&hasResume){
       controls.get('resume-run')?.setAttribute('aria-label','중단한 작전 이어하기: '+lobby.describeActiveRun(profile.data.activeRun));
@@ -380,7 +413,7 @@ function syncUI(){
     if(arcade.mode==='battle'&&phase==='result')arcade.battle.offers.forEach((o,i)=>controls.get('weapon-'+i).setAttribute('aria-label',CONFIG.campaign.weapons[o.id].name+(o.rank===2?' 강화':'')+' 선택, 다음 라운드'));
     canvas.setAttribute('aria-label',arcade.mode==='story'?'은하계 재건 동화 극장':arcade.mode==='merge'?'행성 팡팡 머지 중력로':arcade.mode==='breaker'?'멀티볼 벽돌깨기 운석 방벽':arcade.mode==='shooter'?'은하 제트 슈팅 성운 항로':arcade.mode==='survivor'?'스타 서바이벌 별꽃 초원':arcade.mode==='battle'?'지원품을 고르고 별빛특급을 구하는 다리 전투':puzzle?'상황 그림과 구름 등대 다리':arcade.mode==='stairs'?'하늘 위 블록 계단과 캐릭터':arcade.mode==='runner'?'자동 달리기와 세 부스터 슬롯':arcade.mode==='plaza'?'쿼터뷰 광장과 스타 코어':arcade.mode==='parents'?'보호자 확인과 누적 지표':arcade.mode==='profile'?'아바타 파츠 상점':'우주 스타 8종 특급 오락실');
   }
-  const enabled=['profile','parents','story'].includes(arcade.mode)||wordBurst.isOpen||arcade.canHome(input.hasGameplayInput());
+  const enabled=['profile','parents','story','codex'].includes(arcade.mode)||wordBurst.isOpen||arcade.canHome(input.hasGameplayInput());
   const home=controls.get('home');if(home.getAttribute('aria-disabled')!==String(!enabled))home.setAttribute('aria-disabled',String(!enabled));
   for(const id of ['weapon-0','weapon-1','replay']){const node=controls.get(id),disabled=String(arcade.battle.state.resultMs<CONFIG.campaign.resultGuardMs);if(node.getAttribute('aria-disabled')!==disabled)node.setAttribute('aria-disabled',disabled);}
   if(arcade.mode==='battle'&&phase==='complete'){
@@ -403,6 +436,7 @@ function render(force=false){
   else if(arcade.mode==='shooter')funView.renderShooter(canHome);
   else if(arcade.mode==='survivor')funView.renderSurvivor(canHome);
   else if(arcade.mode==='story')story.renderTheater();
+  else if(arcade.mode==='codex')codex.render();
   else if(['profile','parents'].includes(arcade.mode))center.render();else lobby.render();
   drawModeCompanion(ctx,arcade.mode,arcade,{renderer,battleView,adventureView},getActivePet(profile),arcade.clock);
   if(wordBurst.isOpen){
@@ -450,7 +484,7 @@ if(new URLSearchParams(location.search).has('debug'))Object.defineProperty(windo
   screen:arcade.mode,paused:arcade.paused,clock:arcade.clock,canHome:arcade.canHome(input.hasGameplayInput()),profile:profile.snapshot(),
   stairs:arcade.stairs.snapshot(),battle:arcade.battle.snapshot(),runner:arcade.runner.snapshot(),plaza:arcade.plaza.snapshot(),
   merge:arcade.merge.snapshot(),breaker:arcade.breaker.snapshot(),shooter:arcade.shooter.snapshot(),survivor:arcade.survivor.snapshot(),
-  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},guide:guide.snapshot(),wordBurst:wordBurst.snapshot(),progression:{activePet:getActivePet(profile),dailyOpen:lobby.dailyOpen,daily:getDailyStatus(profile),mastery:getTotalMasteryStars(profile,arcade)},joystick:adventureView.joystick,visual:renderer.snapshot(),
+  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},guide:guide.snapshot(),wordBurst:wordBurst.snapshot(),codex:codex.snapshot(),progression:{activePet:getActivePet(profile),dailyOpen:lobby.dailyOpen,daily:getDailyStatus(profile),mastery:getTotalMasteryStars(profile,arcade)},joystick:adventureView.joystick,visual:renderer.snapshot(),
   battleVisual:{particles:battleView.particles.filter(p=>p.life>0).length,visibleSquad:Math.min(CONFIG.battle.maxVisibleSquad,Math.round(battleView.displaySquad)),spriteFrames:battleView.troopSprites.length,
     impacts:battleView.impacts.filter(p=>p.life>0).length,debris:battleView.debris.filter(p=>p.life>0).length,loot:battleView.loot.filter(p=>p.life>0).length,
     totalImpacts:battleView.totalImpacts,totalBreaks:battleView.totalBreaks,reduced:battleView.reduced},

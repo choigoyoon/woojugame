@@ -13,6 +13,8 @@ import { TouchGuide, GUIDE_SPECS } from '../js/touch-guide.js';
 import { WordBurstDirector, WORD_BANK, BURST_REWARDS } from '../js/word-burst.js';
 import { Center } from '../js/center.js';
 import { GUARDIAN_PETS, DAILY_CHEST_COINS, readProgression, buyOrEquipPet, getActivePet, recordDailyEvent, getDailyStatus, claimDailyMission, claimDailyChest, getTotalMasteryStars } from '../js/progression.js';
+import { CURRICULUM_BANK, SUBJECT_IDS, selectAdaptiveQuestion, recordCurriculumResult, setSubjectFilter, getCurriculumSummary } from '../js/curriculum.js';
+import { CodexDirector } from '../js/codex.js';
 
 const memory = () => {
   const data = new Map();
@@ -733,4 +735,80 @@ test('Progression system computes 24 mastery stars, daily exploration quests + b
   p.credit(500);
   assert.equal(buyOrEquipPet(p, 'goldbot'), 'bought');
   assert.equal(getActivePet(p), 'goldbot');
+});
+
+test('270-question 3-subject Curriculum Engine enforces spaced review, subject focus filters, and Starlight Codex mastery', () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기|폭탄/;
+  for (const rel of ['js/curriculum-bank.js', 'js/curriculum.js', 'js/codex.js']) {
+    const src = fs.readFileSync(path.resolve(rel), 'utf8');
+    assert.ok(!forbidden.test(src), `${rel} contains zero forbidden words`);
+  }
+
+  const allIds = new Set();
+  for (const band of ['7-8', '9-10', '11']) {
+    const pool = CURRICULUM_BANK[band];
+    assert.equal(pool.length, 90, `${band} has 90 questions`);
+    for (const subj of SUBJECT_IDS) {
+      const subPool = pool.filter(q => q.subject === subj);
+      assert.equal(subPool.length, 30, `${band}:${subj} has 30 questions across Stages 1-5`);
+    }
+    for (const item of pool) {
+      assert.ok(!allIds.has(item.id), `unique id ${item.id}`);
+      allIds.add(item.id);
+      assert.equal(item.choices.length, 3);
+      assert.equal(new Set(item.choices).size, 3, `distinct choices for ${item.id}`);
+      assert.ok(item.stage >= 1 && item.stage <= 5);
+      assert.ok(item.tip.length >= 10);
+      assert.ok(!forbidden.test(item.cat + ' ' + item.q + ' ' + item.tip + ' ' + item.choices.join(' ')), item.id);
+    }
+  }
+  assert.equal(allIds.size, 270);
+
+  const p = new Profile(memory());
+  p.setAgeBand('9-10');
+  const app = new Arcade(p, () => 0.35);
+  const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+
+  // 1. Subject filter restricts deals cleanly
+  setSubjectFilter(p, 'math');
+  const deck = { key: '', queue: [] };
+  for (let i = 0; i < 10; i++) {
+    const q = selectAdaptiveQuestion(p, deck, () => 0.4);
+    assert.equal(q.subject, 'math');
+  }
+  setSubjectFilter(p, 'science');
+  const sciQ = selectAdaptiveQuestion(p, deck, () => 0.2);
+  assert.equal(sciQ.subject, 'science');
+
+  // 2. Spaced-repetition queue: wrong answer queues item (due=2), resurfaces automatically after 2 deals, and +15 coin review clear removes it!
+  setSubjectFilter(p, 'all');
+  recordCurriculumResult(p, sciQ.id, false);
+  assert.equal(getCurriculumSummary(p).wrongCount, 1);
+
+  const fill1 = selectAdaptiveQuestion(p, deck, () => 0.3);
+  assert.equal(fill1.isReview, false);
+  const fill2 = selectAdaptiveQuestion(p, deck, () => 0.6);
+  assert.equal(fill2.isReview, false);
+  const dueReview = selectAdaptiveQuestion(p, deck, () => 0.7);
+  assert.equal(dueReview.id, sciQ.id, 'missed question resurfaced automatically after spacing interval');
+  assert.equal(dueReview.isReview, true);
+
+  // Clear it via Codex Review Room and verify +15 coin reward + mastery registration!
+  assert.equal(app.enter('codex'), true);
+  const codex = new CodexDirector(noopCtx, p, null, () => 0.5);
+  codex.open();
+  assert.equal(codex.tab, 'review');
+  codex.act('codex-practice');
+  assert.equal(codex.isQuizOpen, true);
+  assert.equal(codex.snapshot().quiz.id, sciQ.id);
+  const coins0 = p.coins;
+  const winEvt = codex.act(`burst-${codex.snapshot().quiz.correctIndex}`);
+  assert.equal(winEvt.type, 'power-up');
+  assert.equal(p.coins - coins0, 15, 'overcoming review item in Codex awards +15 coins');
+
+  const afterSummary = getCurriculumSummary(p);
+  assert.equal(afterSummary.wrongCount, 0, 'cleared review item removed from wrongQueue');
+  assert.equal(afterSummary.reviewClears, 1);
+  assert.ok(afterSummary.masteredSet.has(sciQ.id));
+  assert.equal(app.home(false), true);
 });

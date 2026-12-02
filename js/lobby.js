@@ -1,5 +1,6 @@
 import { Art } from './art.js';
 import { trainParts } from './harbor-art.js';
+import { getCurriculumSummary } from './curriculum.js';
 import { getTotalMasteryStars, getDailyStatus, getActivePet, getPetSpec, drawCompanionPet, DAILY_CHEST_COINS } from './progression.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
 import { restorationStatus, SECTOR_STORY } from './story.js';
@@ -154,12 +155,17 @@ export class Lobby {
     const storyStatus=restorationStatus(this.arcade??{},this.profile);
     const bob=Math.sin(t/360)*3;
 
-    // 1. Expressive Game Logo, Interactive Story Theater Button & Coin Pill
+    // 1. Expressive Game Logo, Story Theater + Knowledge Codex Pills & Coin Pill
+    const curSummary=getCurriculumSummary(this.profile);
     a.label('우주 스타',34,42,36,'#ffffff','#141026','left');
     a.label('특급 오락실',34,82,40,'#fde047','#141026','left');
-    const pulse=Math.sin(t/260)*1.5;
-    a.rect(250,48-pulse*0.5,192,42,'#f43f5e',21,'#fde047',3.2);
-    a.label(storyStatus.complete?'★ 엔딩 극장':'★ 스토리 극장',346,69-pulse*0.5,16.5,'#ffffff','#141026');
+    const pulse=Math.sin(t/260)*1.2;
+    a.rect(246,18-pulse*0.4,198,36,'#f43f5e',18,'#fde047',2.8);
+    a.label(storyStatus.complete?'★ 엔딩 극장':'★ 스토리 극장',345,36-pulse*0.4,15,'#ffffff','#141026');
+
+    const hasReview=curSummary.wrongCount>0;
+    a.rect(246,60,198,38,hasReview?'#d97706':'#0284c7',19,hasReview?'#fef08a':'#7dd3fc',2.8);
+    a.label(hasReview?`★ 오답 노트 (${curSummary.wrongCount})`:`★ 지식 도감 ${curSummary.totalMastered}/270`,345,79,14.5,'#ffffff','#141026');
 
     a.rect(459,30,224,58,'#141026e6',29,'#fbbf24',3.2);
     a.coin(496,59,.85);

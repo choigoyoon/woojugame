@@ -77,6 +77,8 @@ public class MainActivity extends AppCompatActivity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#121C39"));
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
@@ -143,11 +145,13 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                view.evaluateJavascript(NATIVE_SHIM_JS, null);
+                view.requestFocus(View.FOCUS_DOWN);
+                view.evaluateJavascript(NATIVE_SHIM_JS + ";window.dispatchEvent(new Event('focus'));", null);
             }
         });
 
         setContentView(webView);
+        webView.requestFocus(View.FOCUS_DOWN);
         setupSafeBackNavigation();
 
         if (savedInstanceState == null) {
@@ -180,7 +184,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 final String probeJs =
                     "(function(){" +
-                    "var ids=['backup-close-btn','codex-quiz-close','daily-close','guard-close'];" +
+                    "var ids=['backup-close-btn','codex-quiz-close','daily-close','guard-close','qr-close'];" +
                     "for(var i=0;i<ids.length;i++){var el=document.getElementById(ids[i]);if(el&&!el.hidden&&el.offsetParent!==null){el.click();return 'handled';}}" +
                     "var h=document.getElementById('home');" +
                     "if(h&&!h.hidden){if(h.getAttribute('aria-disabled')!=='true'){h.click();}return 'in_mode';}" +
@@ -218,6 +222,10 @@ public class MainActivity extends AppCompatActivity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             applyImmersiveFullscreen();
+            if (webView != null) {
+                webView.requestFocus(View.FOCUS_DOWN);
+                webView.evaluateJavascript("window.dispatchEvent(new Event('focus'));", null);
+            }
         }
     }
 
@@ -235,6 +243,7 @@ public class MainActivity extends AppCompatActivity {
             try { tts.stop(); } catch (Throwable ignored) {}
         }
         if (webView != null) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('pagehide'));", null);
             webView.onPause();
         }
         super.onPause();
@@ -245,6 +254,8 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         if (webView != null) {
             webView.onResume();
+            webView.requestFocus(View.FOCUS_DOWN);
+            webView.evaluateJavascript("window.dispatchEvent(new Event('pageshow'));window.dispatchEvent(new Event('focus'));", null);
         }
         applyImmersiveFullscreen();
     }

@@ -255,8 +255,10 @@ function advance(now){
   else if(arcade.mode==='codex'){const prevQ=codex.isQuizOpen;codex.update(delta);if(prevQ!==codex.isQuizOpen){uiKey='';syncUI();}}
   else if(['profile','parents'].includes(arcade.mode))center.update(delta);else lobby.update(delta);
 }
+let windowBlurred=false;
 const input=new Input(element,{
   press(record){
+    if(windowBlurred&&!document.hidden&&!pageAway){windowBlurred=false;syncVisibility();}
     advance(performance.now());if(arcade.paused||profile.writeProtected)return;
     const action=record.action;
     if(action==='home'){
@@ -567,14 +569,16 @@ function resize(){
   backingResize();qualityPending=false;frameBudget.reset(performance.now());input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;arcade.runner.release();arcade.plaza.release();arcade.survivor.release();render(true);
 }
 function syncVisibility(){
-  const paused=document.hidden||pageAway||!document.hasFocus();if(paused===arcade.paused)return;
+  const paused=document.hidden||pageAway||windowBlurred;if(paused===arcade.paused)return;
   advance(performance.now());arcade.setPaused(paused);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;
   if(paused){closeBackupModal();addDailyPlayTime(profile,0,true);transition.stop();juice.stop();audio.pause();haptics.stop();if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);profile.save();if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;render();}
   else{timer.reset(performance.now());framePacer.reset();frameBudget.reset(performance.now());audio.resume();events();if(arcade.mode==='stairs')speakPuzzle();if(frameId===null)frameId=requestAnimationFrame(frame);}
 }
 const ro=new ResizeObserver(resize);ro.observe(viewport);ro.observe(element);window.visualViewport?.addEventListener('resize',resize);window.addEventListener('resize',resize);
-document.addEventListener('visibilitychange',syncVisibility);window.addEventListener('blur',syncVisibility);window.addEventListener('focus',syncVisibility);
-window.addEventListener('pagehide',()=>{pageAway=true;syncVisibility();});window.addEventListener('pageshow',()=>{pageAway=false;syncVisibility();});
+document.addEventListener('visibilitychange',syncVisibility);
+window.addEventListener('blur',()=>{windowBlurred=!document.hasFocus();syncVisibility();});
+window.addEventListener('focus',()=>{windowBlurred=false;syncVisibility();});
+window.addEventListener('pagehide',()=>{pageAway=true;syncVisibility();});window.addEventListener('pageshow',()=>{pageAway=false;windowBlurred=false;syncVisibility();});
 syncUI();resize();frameId=requestAnimationFrame(frame);syncVisibility();
 setupPWA(()=>{arcade.setPaused(true);profile.save();});
 if(new URLSearchParams(location.search).has('debug'))Object.defineProperty(window,'__uju',{value:Object.freeze({snapshot:()=>({

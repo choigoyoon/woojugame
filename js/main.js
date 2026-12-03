@@ -5,7 +5,7 @@ import { Input, actionAt } from './input.js';
 import { Renderer } from './renderer.js';
 import { BattleRenderer } from './battle-renderer.js';
 import { PuzzleRenderer } from './puzzle-renderer.js';
-import { Lobby, CARTRIDGES } from './lobby.js';
+import { Lobby, CARTRIDGES, APK_DOWNLOAD_URL } from './lobby.js';
 import { Audio } from './audio.js';
 import { SCENARIOS } from './scenarios.js';
 import { AdventureRenderer } from './adventure-renderer.js';
@@ -74,7 +74,11 @@ CHAPTER_TABS.forEach((tab,i)=>button('story-ch-'+tab.id,'story-ch-'+tab.id,tab.n
 button('story-prev','story-prev','이전 스토리 장면',36,1084,196,92);
 button('story-next','story-next','다음 스토리 장면 또는 출동',248,1084,436,92);
 button('harbor-train','train','구한 별빛특급 경적',388,124,148,90).style.zIndex=2;
-button('coins','profile','코인 보관함',459,31,224,62);
+button('coins','profile','코인 보관함',459,18,224,38);
+button('apk-qr-open','apk-qr-open','안드로이드 APK 설치 QR 코드 열기',459,60,224,38);
+button('qr-top-close','qr-close','QR 설치 안내 닫기',584,228,52,52).style.zIndex=6;
+button('qr-download','qr-download','이 기기에서 APK 바로 내려받기 및 링크 복사',88,872,544,80).style.zIndex=6;
+button('qr-close','qr-close','오락실 로비로 돌아가기',190,968,340,68).style.zIndex=6;
 button('turn','turn','방향 전환',0,1280*.78,360,1280*.22);
 button('climb','climb','오르기',360,1280*.78,360,1280*.22);
 button('choice-0','choice-0','왼쪽 그림',36,885,306,329);
@@ -186,7 +190,7 @@ function events(){
 }
 function speakPuzzle(){const p=arcade.stairs.state.puzzle;if(p&&!p.solved){const s=SCENARIOS.find(s=>s.id===p.id);audio.speak(s.speech,s.id);}}
 function changed(){
-  lobby.dailyOpen=false;lobby.timeGuardOpen=false;closeBackupModal();
+  lobby.dailyOpen=false;lobby.timeGuardOpen=false;lobby.qrOpen=false;closeBackupModal();
   addDailyPlayTime(profile,0,true);
   transition.start();frameBudget.reset(performance.now());juice.reset(arcade.mode);audio.setMode(arcade.mode==='codex'?'story':arcade.mode);input.reset();dragId=null;adventureView.joystick=null;funView.joystick=null;center.close();wordBurst.onEnterMode(arcade.mode);
   const pet=getActivePet(profile);
@@ -278,6 +282,16 @@ const input=new Input(element,{
         if(action==='guard-parents'){lobby.timeGuardOpen=false;if(arcade.enter('parents'))changed();return;}
         return;
       }
+      if(lobby.qrOpen){
+        if(action==='qr-close'||action==='left'){lobby.qrOpen=false;audio.play({type:'select'});uiKey='';syncUI();render();return;}
+        if(action==='qr-download'){
+          navigator.clipboard?.writeText?.(APK_DOWNLOAD_URL).catch(()=>{});
+          const dl=document.createElement('a');dl.href=APK_DOWNLOAD_URL;dl.download='uju-star-arcade.apk';dl.rel='noopener';document.body.append(dl);dl.click();dl.remove();
+          lobby.qrNotice='✓ APK 내려받기 시작 & 링크가 복사되었어요!';lobby.qrNoticeMs=3200;
+          audio.play({type:'reward'});uiKey='';syncUI();render();return;
+        }
+        return;
+      }
       if(lobby.dailyOpen){
         if(action==='daily-close'||action==='left'){lobby.dailyOpen=false;audio.play({type:'select'});uiKey='';syncUI();render();return;}
         if(action?.startsWith('daily-claim-')){
@@ -295,6 +309,7 @@ const input=new Input(element,{
         return;
       }
       if(action==='daily-open'){lobby.dailyOpen=true;lobby.dailyNotice='';audio.play({type:'select'});uiKey='';syncUI();render();return;}
+      if(action==='apk-qr-open'){lobby.qrOpen=true;lobby.qrNotice='';audio.play({type:'select'});uiKey='';syncUI();render();return;}
       lobby.tap(action);
       if(action==='train'){audio.play({type:'train'});return;}
       if(action==='quick-bgm'||action==='quick-sfx'){
@@ -429,19 +444,22 @@ function syncUI(){
   const burstSig=burstOpen?(wordBurst.card.phase+':'+wordBurst.card.options.join(',')):codexQuiz?(codex.quiz.phase+':'+codex.quiz.options.join(',')):'';
   const dailyOpen=arcade.mode==='lobby'&&lobby.dailyOpen;
   const guardOpen=arcade.mode==='lobby'&&lobby.timeGuardOpen;
+  const qrOpen=arcade.mode==='lobby'&&lobby.qrOpen;
+  const isNativeApk=location.hostname==='appassets.androidplatform.net';
   const curSubj=getCurriculumSummary(profile).subjectFilter;
   const acKey=getAcademyQuickKey(profile);
-  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+codex.tab+':'+codex.page+':'+codexQuiz+':'+curSubj+':'+burstSig+':'+dailyOpen+':'+guardOpen+':'+acKey+':'+getActivePet(profile)+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
+  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+codex.tab+':'+codex.page+':'+codexQuiz+':'+curSubj+':'+burstSig+':'+dailyOpen+':'+guardOpen+':'+qrOpen+':'+acKey+':'+getActivePet(profile)+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
   if(key!==uiKey){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
     for(const [id,node]of controls){
       node.hidden=!(arcade.mode==='lobby'&&guardOpen&&['guard-codex','guard-parents','guard-close'].includes(id)
-        ||arcade.mode==='lobby'&&!guardOpen&&dailyOpen&&(id==='daily-close'||id==='daily-back'||id==='daily-chest'||id.startsWith('daily-claim-'))
-        ||arcade.mode==='lobby'&&!guardOpen&&!dailyOpen&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open','codex-open','quick-bgm','quick-sfx','daily-open'].includes(id))
-        ||arcade.mode==='lobby'&&!guardOpen&&!dailyOpen&&hasResume&&(id==='resume-run'||id==='resume-dismiss')
-        ||arcade.mode==='lobby'&&!guardOpen&&!dailyOpen&&!hasResume&&id==='daily-banner'
-        ||arcade.mode==='lobby'&&!guardOpen&&!dailyOpen&&id==='harbor-train'&&!!(rescued&1)
+        ||arcade.mode==='lobby'&&!guardOpen&&qrOpen&&['qr-top-close','qr-download','qr-close'].includes(id)
+        ||arcade.mode==='lobby'&&!guardOpen&&!qrOpen&&dailyOpen&&(id==='daily-close'||id==='daily-back'||id==='daily-chest'||id.startsWith('daily-claim-'))
+        ||arcade.mode==='lobby'&&!guardOpen&&!qrOpen&&!dailyOpen&&(id.startsWith('mode-')||id.startsWith('story-open-')||['avatar','coins','parents','story-open','codex-open','quick-bgm','quick-sfx','daily-open'].includes(id)||(id==='apk-qr-open'&&!isNativeApk))
+        ||arcade.mode==='lobby'&&!guardOpen&&!qrOpen&&!dailyOpen&&hasResume&&(id==='resume-run'||id==='resume-dismiss')
+        ||arcade.mode==='lobby'&&!guardOpen&&!qrOpen&&!dailyOpen&&!hasResume&&id==='daily-banner'
+        ||arcade.mode==='lobby'&&!guardOpen&&!qrOpen&&!dailyOpen&&id==='harbor-train'&&!!(rescued&1)
         ||arcade.mode!=='lobby'&&id==='home'
         ||(burstOpen||codexQuiz)&&(id==='burst-tts'||id.startsWith('burst-'))
         ||codexQuiz&&id==='codex-quiz-close'

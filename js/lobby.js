@@ -6,6 +6,48 @@ import { getTotalMasteryStars, getDailyStatus, getActivePet, getPetSpec, drawCom
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
 import { restorationStatus, SECTOR_STORY } from './story.js';
 
+export const APK_DOWNLOAD_URL = 'https://github.com/choigoyoon/woojugame/releases/latest/download/uju-star-arcade.apk';
+
+const APK_QR_ROWS = Object.freeze([
+  '1111111011011101111110110010101111111',
+  '1000001011011000100011110110101000001',
+  '1011101000100101100000010111001011101',
+  '1011101010101110110000111110001011101',
+  '1011101001001111011100101011101011101',
+  '1000001001000111010110001010101000001',
+  '1111111010101010101010101010101111111',
+  '0000000010110101011100101001100000000',
+  '1011011100010000111011100011101001011',
+  '1010110100101101001110010100110101010',
+  '1010001000101000111000011100000111000',
+  '0000110000111101101100001110011101100',
+  '0101011000101110010000101111011010111',
+  '0011110110110101110101001111011111011',
+  '1111111011111100100110001010110010110',
+  '0011010101100110000111101000001110011',
+  '1000011010100100001111101100000001100',
+  '0101110100110111000011011001001000111',
+  '1100011011000101010010100011100000111',
+  '1100100111111110011000101001100101010',
+  '1111111011011000011001010001110110001',
+  '1000100001100000101111010100110001000',
+  '1011011100110110111001011000100100000',
+  '1000010001100111000010011100010011100',
+  '1011111001001000110000111111011010110',
+  '0000110010110011110111100111001111011',
+  '0101001011000000000101000010110011110',
+  '1011010101010111000101100011101110001',
+  '0001001111011010001001110100111111100',
+  '0000000010111101100010111001100010101',
+  '1111111011000001100011101110101010111',
+  '1000001011110000111100010001100010000',
+  '1011101001110010110011010010111111010',
+  '1011101010111110111110010001011011011',
+  '1011101010101100011001111110111011100',
+  '1000001001001011001100100111000110100',
+  '1111111010010000010000001110010011111',
+]);
+
 export const CARTRIDGES = Object.freeze([
   // Top 2 Rows: Galaxy Restoration Squad — Sectors 1–4
   { id:'merge', title:'행성 팡팡 머지', sub:'아기 태양 ‘솔라’ 온기 합체!', tag:'★ 1화 · 솔라', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
@@ -22,11 +64,11 @@ export const CARTRIDGES = Object.freeze([
 export class Lobby {
   constructor(ctx,profile,arcade=null) {
     this.art=new Art(ctx);this.profile=profile;this.arcade=arcade;this.time=0;this.pressed='';this.pressMs=0;
-    this.dailyOpen=false;this.dailyNotice='';this.dailyNoticeMs=0;this.timeGuardOpen=false;
+    this.dailyOpen=false;this.dailyNotice='';this.dailyNoticeMs=0;this.timeGuardOpen=false;this.qrOpen=false;this.qrNotice='';this.qrNoticeMs=0;
     this.motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
     ensureSprites();
   }
-  update(ms) { this.time+=ms;this.pressMs=Math.max(0,this.pressMs-ms);this.dailyNoticeMs=Math.max(0,this.dailyNoticeMs-ms); }
+  update(ms) { this.time+=ms;this.pressMs=Math.max(0,this.pressMs-ms);this.dailyNoticeMs=Math.max(0,this.dailyNoticeMs-ms);this.qrNoticeMs=Math.max(0,this.qrNoticeMs-ms); }
   tap(id) { this.pressed=id;this.pressMs=450; }
 
   background() {
@@ -171,9 +213,19 @@ export class Lobby {
     a.rect(246,60,198,38,codexBg,19,codexRim,2.8);
     a.label(codexLabel,345,79,14.5,'#ffffff','#141026');
 
-    a.rect(459,30,224,58,'#141026e6',29,'#fbbf24',3.2);
-    a.coin(496,59,.85);
-    a.counter(this.profile.coins,534,60,130,28,'#fde047','left');
+    const isNativeApk=typeof location!=='undefined'&&location.hostname==='appassets.androidplatform.net';
+    if(isNativeApk){
+      a.rect(459,30,224,58,'#141026e6',29,'#fbbf24',3.2);
+      a.coin(496,59,.85);
+      a.counter(this.profile.coins,534,60,130,28,'#fde047','left');
+    }else{
+      a.rect(459,18,224,38,'#141026e6',19,'#fbbf24',2.8);
+      a.coin(492,37,.72);
+      a.counter(this.profile.coins,526,38,140,23,'#fde047','left');
+
+      a.rect(459,60,224,38,'#0f766e',19,'#5eead4',2.8);
+      a.label('★ 앱(APK) QR 설치',571,79,14.5,'#ffffff','#141026');
+    }
 
     // 2. Hero & Galaxy Restoration Squad Showcase Card
     const mastery=getTotalMasteryStars(this.profile,this.arcade);
@@ -280,7 +332,53 @@ export class Lobby {
     a.label(claimGlow?`★ 보상 상자 (${daily.claimableCount})`:`★ 오늘 미션 ${daily.doneCount}/3`,575,1238,15,'#ffffff','#141026');
 
     if(this.timeGuardOpen)this.renderTimeGuardModal(ac);
+    else if(this.qrOpen)this.renderQrModal();
     else if(this.dailyOpen)this.renderDailyModal(daily);
+  }
+
+  renderQrModal(){
+    const a=this.art,c=a.c;
+    c.save();
+    a.rect(0,0,720,1280,'#091126e6');
+    a.rect(52,194,624,896,'#14102699',34);
+    a.rect(48,186,624,896,'#fffdf9',34,'#fbbf24',4.5);
+
+    a.rect(68,208,584,92,'#1e1b4b',24,'#141026',3.2);
+    if(!this.drawSpriteFit('buddy_pico',112,254,60))a.star(112,254,22,'#2dd4bf');
+    a.label('★ 안드로이드 앱(APK) QR 설치',154,240,22,'#fde047','#141026','left');
+    a.counter('스마트폰 기본 카메라로 스캔하면 즉시 내려받아요!',154,274,418,14.5,'#bae6fd','left');
+    a.rect(584,228,52,52,'#334155',16,'#fde047',2.4);
+    a.label('×',610,254,28,'#ffffff','#141026');
+
+    // High-Contrast ISO QR Frame + Quiet Zone (434x434 white box at x=143, y=322)
+    a.rect(133,312,454,454,'#0ea5e9',30,'#141026',3);
+    a.rect(143,322,434,434,'#ffffff',22,'#141026',3);
+    const cell=10,ox=175,oy=354;
+    c.fillStyle='#0f172a';
+    for(let r=0;r<APK_QR_ROWS.length;r++){
+      const row=APK_QR_ROWS[r];
+      for(let col=0;col<row.length;col++){
+        if(row.charCodeAt(col)===49){
+          c.fillRect(ox+col*cell,oy+r*cell,cell,cell);
+        }
+      }
+    }
+
+    a.counter('카메라로 비추면 인터넷 없이 작동하는 전용 앱(7.9MB) 설치!',360,796,556,16.5,'#0f172a');
+    a.counter('최초 설치 시 [출처를 알 수 없는 앱 허용 / 무시하고 설치]를 선택해 주세요',360,828,556,13.5,'#059669');
+
+    if(this.qrNoticeMs>0&&this.qrNotice){
+      a.label(this.qrNotice,360,855,15.5,'#0284c7','#fffdf9');
+    }
+
+    // #qr-download (x=88, y=872, w=544, h=80)
+    a.rect(88,872,544,80,'#fbbf24',22,'#141026',3.5);
+    a.label('★ 이 기기에서 APK 바로 받기 · 링크 복사',360,912,20,'#ffffff','#141026');
+
+    // #qr-close (x=190, y=968, w=340, h=68)
+    a.rect(190,968,340,68,'#334155',20,'#94a3b8',2.6);
+    a.label('오락실 로비로 돌아가기',360,1002,19,'#ffffff','#141026');
+    c.restore();
   }
 
   renderTimeGuardModal(ac){

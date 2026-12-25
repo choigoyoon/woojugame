@@ -377,7 +377,13 @@ export function drawModeCompanion(ctx, mode, arcade, views, petId, timeMs = 0) {
     const s = arcade.starrun?.state;
     if (!s || s.over) return false;
     const scale = s.giantMs > 0 ? 1.56 : 0.94;
-    return drawCompanionPet(ctx, petId, 98, 886 - s.y - (s.sliding ? 56 : 104) * scale, timeMs, 0.9);
+    if (s.petDashMs > 0) {
+      const k = Math.sin((1 - s.petDashMs / 1150) * Math.PI);
+      const px = 98 + k * Math.max(120, s.petDashX - 98);
+      const py = 886 - (s.y + 72 + k * (s.petDashY - s.y - 72));
+      return drawCompanionPet(ctx, petId, px, py, timeMs, 1.04);
+    }
+    return drawCompanionPet(ctx, petId, 98, 886 - s.y - (s.sliding ? 48 : 104) * scale, timeMs, 0.9);
   }
   if (mode === 'merge') {
     if (arcade.merge.state.over) return false;

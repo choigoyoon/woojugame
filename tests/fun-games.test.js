@@ -9,7 +9,7 @@ import { Audio } from '../js/audio.js';
 import { SCENARIOS } from '../js/scenarios.js';
 import { GOODS } from '../js/plaza.js';
 import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords, writeFunRecord } from '../js/fun-games.js';
-import { StarRun, StarRunRenderer, CONSTELLATIONS } from '../js/star-run.js';
+import { StarRun, StarRunRenderer, CONSTELLATIONS, STAGES } from '../js/star-run.js';
 import { TouchGuide, GUIDE_SPECS } from '../js/touch-guide.js';
 import { WordBurstDirector, WORD_BANK, BURST_REWARDS } from '../js/word-burst.js';
 import { Center } from '../js/center.js';
@@ -999,10 +999,49 @@ test('StarRun delivers Cookie Run double-jump, slide under laser gates, power-up
   for (let i = 0; i < 12; i++) app.advance(25);
   assert.ok(g.state.y >= 260, 'flying high in Star-Sea sky');
 
-  // Let Bonus Time finish and verify Constellation index advances to Orion
+  // Let Bonus Time finish and verify Constellation index advances to Orion AND Stage Biome advances to Stage 2!
   for (let i = 0; i < 150; i++) app.advance(50);
   assert.equal(g.state.bonusMs, 0);
   assert.equal(g.state.constellationIdx, 1, 'advanced from Big Dipper to Orion');
+  assert.equal(g.state.stage, 1, 'transitioned from Stage 1 to Stage 2 Emerald Aurora Nebula');
+  assert.equal(STAGES.length, 4);
+
+  // 5b. Cookie Run Deep Mechanics: Spring Trampoline, 2nd-Floor Platform Slide, Bear Jelly Party & Active Pet Skills!
+  for (let i = 0; i < 30 && g.state.y > 0; i++) app.advance(25);
+  g.state.y = 0;
+  g.state.vy = 0;
+  g.springs.push({ x: 182, elev: 0, bounceMs: 0 });
+  app.advance(25);
+  assert.ok(g.state.vy >= 950, 'Star Spring Trampoline launched Uju into super parabola');
+  // Air-to-Slide Fast-Fall Cancel + Pre-landing Jump Input Buffer!
+  g.setSlide(true);
+  assert.ok(g.state.vy <= -700, 'Air-to-slide triggers fast-fall dive');
+  g.setSlide(false);
+  for (let i = 0; i < 30; i++) app.advance(25);
+
+  // 2nd-floor platform sliding
+  g.platforms.push({ x: 100, w: 300, elev: 124 });
+  g.state.y = 124;
+  g.state.vy = 0;
+  app.advance(25);
+  g.setSlide(true);
+  assert.equal(g.state.onGround, true);
+  assert.equal(g.state.sliding, true, 'Uju slides cleanly on 2nd-floor elevated platform');
+  g.setSlide(false);
+
+  // Bear Jelly Party morphs ordinary jellies on screen into high-score Bear Jellies!
+  g.jellies.push({ x: 320, y: 40, kind: 'jelly' }, { x: 360, y: 40, kind: 'jelly' });
+  g.jellies.push({ x: 176, y: 140, kind: 'jelly_party' });
+  app.advance(25);
+  assert.ok(g.state.partyMs > 5000, 'Bear Jelly Party active');
+  assert.equal(g.jellies.some(j => j.kind === 'jelly' && j.x >= 250), false, 'all ordinary jellies morphed into Bear Jellies');
+
+  // Coco Active Pet Skill zaps upcoming obstacle into Golden Star Coins!
+  p.credit(500);
+  buyOrEquipPet(p, 'coco');
+  g.obstacles.push({ x: 340, w: 54, h: 66, kind: 'low', smashed: false, vx: 0, vy: 0, rot: 0 });
+  assert.equal(g.triggerPetActiveSkill(), true, 'Coco active pet skill fired');
+  assert.ok(g.jellies.some(j => j.kind === 'coin'), 'Coco zapped obstacle into Star Coins');
 
   // 6. WordBurst Ultimate in starrun & Renderer smoke check + Checkpoint roundtrip
   const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });

@@ -10,6 +10,7 @@ export const SCORES=Object.freeze({
   breaker:{title:'네온 핀볼 피버',bpm:150,root:58,scale:[0,2,4,5,7,9,11],chords:[0,4,5,3],lead:'pluck',melody:[0,2,4,7,5,4,2,0,2,4,6,7,5,-1,4,2],bass:[0,12,7,12,0,12,5,7],swing:0},
   shooter:{title:'은하 제트 출격',bpm:160,root:52,scale:[0,2,3,5,7,8,10],chords:[0,6,5,4],lead:'brass',melody:[0,0,4,3,5,4,2,0,0,3,5,7,6,5,3,2],bass:[0,12,0,12,7,12,5,7],swing:0},
   survivor:{title:'스타 서바이벌 비트',bpm:156,root:55,scale:[0,2,3,5,7,10],chords:[0,3,4,2],lead:'brass',melody:[0,2,3,5,4,3,2,0,2,3,5,7,5,-1,3,2],bass:[0,0,12,7,0,0,10,7],swing:0},
+  starrun:{title:'별사탕 은하수 질주',bpm:166,root:65,scale:[0,2,4,7,9],chords:[0,4,2,3],lead:'bell',melody:[0,2,4,7,5,4,2,4,5,7,9,7,5,-1,4,2],bass:[0,12,7,12,0,12,9,7],swing:.04},
 });
 export const midi=note=>440*2**((note-69)/12);
 export function scoreFor(mode){return SCORES[mode]??SCORES.lobby;}

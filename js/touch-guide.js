@@ -3,6 +3,7 @@ import { PLAY_MODES } from './arcade.js';
 import { readFunRecords, markGuideSeen } from './fun-games.js';
 
 export const GUIDE_SPECS = Object.freeze({
+  starrun: { y: 882, kind: 'cookie-run', badge: '스페셜 · 쿠키런 조작', hint: '왼쪽 [슬라이드]로 숙이기 · 오른쪽 [2단 점프]로 별조각 수집!' },
   merge: { y: 520, kind: 'aim-drop', badge: '1구역 · 조준 드롭', hint: '좌우로 드래그해 조준 · 손을 떼면 행성 드롭!' },
   breaker: { y: 926, kind: 'drag-x', badge: '2구역 · 반사 패들', hint: '좌우로 드래그해 패들로 스타볼 튕기기!' },
   shooter: { y: 786, kind: 'drag-2d', badge: '3구역 · 자유 비행', hint: '전투기를 드래그해 탄막 회피 · 신호 링 돌파!' },
@@ -70,7 +71,7 @@ export class TouchGuide {
     const pausedOverlay =
       (arcade?.mode === 'stairs' && arcade.stairs.state.mode === 'puzzle') ||
       (arcade?.mode === 'survivor' && Boolean(arcade.survivor.state.choices)) ||
-      (['merge', 'breaker', 'shooter', 'survivor'].includes(arcade?.mode) && Boolean(arcade[arcade.mode]?.state?.over));
+      (['starrun', 'merge', 'breaker', 'shooter', 'survivor'].includes(arcade?.mode) && Boolean(arcade[arcade.mode]?.state?.over));
     if (pausedOverlay) return;
     act.elapsedMs += ms;
     act.remainMs -= ms;
@@ -110,6 +111,12 @@ export class TouchGuide {
       a.rect(cx - 24, cy + 14, 48, 10, '#fb923c', 5, '#141026', 2);
       a.ellipse(cx, cy + 4 - lift * 22, 11, 11, '#fde047', '#141026', 2.6);
       a.poly([[cx, cy - 28], [cx - 7, cy - 17], [cx + 7, cy - 17]], '#2dd4bf');
+    } else if (kind === 'cookie-run') {
+      const jumpTurn = Math.sin(phase) >= 0;
+      a.rect(cx - 36, cy - 16, 32, 32, jumpTurn ? '#334155' : '#8b5cf6', 9, '#141026', 2.2);
+      a.rect(cx + 4, cy - 16, 32, 32, jumpTurn ? '#f59e0b' : '#334155', 9, '#141026', 2.2);
+      a.poly([[cx - 20, cy + 8], [cx - 27, cy - 5], [cx - 13, cy - 5]], '#fde047');
+      a.poly([[cx + 20, cy - 8], [cx + 13, cy + 5], [cx + 27, cy + 5]], '#ffffff');
     }
   }
 
@@ -121,7 +128,7 @@ export class TouchGuide {
     const pausedOverlay =
       (arcade?.mode === 'stairs' && arcade.stairs.state.mode === 'puzzle') ||
       (arcade?.mode === 'survivor' && Boolean(arcade.survivor.state.choices)) ||
-      (['merge', 'breaker', 'shooter', 'survivor'].includes(arcade?.mode) && Boolean(arcade[arcade.mode]?.state?.over));
+      (['starrun', 'merge', 'breaker', 'shooter', 'survivor'].includes(arcade?.mode) && Boolean(arcade[arcade.mode]?.state?.over));
     if (pausedOverlay) return;
 
     const a = this.art, c = a.c;

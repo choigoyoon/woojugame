@@ -115,7 +115,7 @@ function normalizeProgression(parsed, dateStr) {
   let daily = emptyDaily(dateStr);
   if (parsed?.daily && parsed.daily.date === dateStr) {
     const raw = parsed.daily;
-    const validModes = ['merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
+    const validModes = ['starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
     daily = {
       date: dateStr,
       modes: Array.isArray(raw.modes) ? [...new Set(raw.modes.filter(m => validModes.includes(m)))] : [],
@@ -270,6 +270,12 @@ export function claimDailyChest(profile, dateStr = todayKey()) {
 export function getModeMastery(profile, arcade, mode) {
   const rec = readFunRecords(profile);
   const prog = profile?.data?.progress ?? {};
+  if (mode === 'starrun') {
+    const best = Math.max(rec.starrun?.best ?? 0, arcade?.starrun?.best ?? 0);
+    const cons = Math.max(rec.starrun?.maxConstellations ?? 0, arcade?.starrun?.maxConstellations ?? 0);
+    const stars = (cons >= 3 || best >= 2000) ? 3 : (cons >= 2 || best >= 1000) ? 2 : (cons >= 1 || best >= 350) ? 1 : 0;
+    return { stars, summary: best > 0 ? `별자리 ${cons} · ${best}점` : '목표 별자리 1개' };
+  }
   if (mode === 'merge') {
     const best = Math.max(rec.merge.best, arcade?.merge?.best ?? 0);
     const tier = Math.max(rec.merge.maxTier, arcade?.merge?.maxTier ?? 0);
@@ -318,14 +324,14 @@ export function getModeMastery(profile, arcade, mode) {
 }
 
 export function getTotalMasteryStars(profile, arcade = null) {
-  const modes = ['merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
+  const modes = ['starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
   let total = 0;
   const byMode = {};
   for (const m of modes) {
     byMode[m] = getModeMastery(profile, arcade, m);
     total += byMode[m].stars;
   }
-  return { total, max: 24, byMode };
+  return { total, max: 27, byMode };
 }
 
 export function drawCompanionPet(ctx, petId, cx, cy, timeMs = 0, scale = 1) {
@@ -367,6 +373,12 @@ export function drawCompanionPet(ctx, petId, cx, cy, timeMs = 0, scale = 1) {
 
 export function drawModeCompanion(ctx, mode, arcade, views, petId, timeMs = 0) {
   if (!ctx || !petId || petId === 'none' || !arcade) return false;
+  if (mode === 'starrun') {
+    const s = arcade.starrun?.state;
+    if (!s || s.over) return false;
+    const scale = s.giantMs > 0 ? 1.56 : 0.94;
+    return drawCompanionPet(ctx, petId, 98, 886 - s.y - (s.sliding ? 56 : 104) * scale, timeMs, 0.9);
+  }
   if (mode === 'merge') {
     if (arcade.merge.state.over) return false;
     const x = Math.min(646, arcade.merge.state.aimX + 58);

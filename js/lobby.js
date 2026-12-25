@@ -49,16 +49,18 @@ const APK_QR_ROWS = Object.freeze([
 ]);
 
 export const CARTRIDGES = Object.freeze([
-  // Top 2 Rows: Galaxy Restoration Squad — Sectors 1–4
-  { id:'merge', title:'행성 팡팡 머지', sub:'아기 태양 ‘솔라’ 온기 합체!', tag:'★ 1화 · 솔라', x:34, y:244, w:312, h:208, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
-  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'수정 요정 ‘프리즘’ 구출 파쇄!', tag:'★ 2화 · 프리즘', x:374, y:244, w:312, h:208, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
-  { id:'shooter', title:'은하 제트 슈팅', sub:'조난된 ‘제논 함장’ UFO 진압!', tag:'★ 3화 · 제논', x:34, y:468, w:312, h:208, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 신작', badgeCol:'#ef4444' },
-  { id:'survivor', title:'스타 서바이벌', sub:'꽃밭 수호골렘 ‘모스’ 정화!', tag:'★ 4화 · 모스', x:374, y:468, w:312, h:208, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
+  // Featured Wide Hero Banner: Uju's Starlight Cookie-Run Adventure!
+  { id:'starrun', wide:true, title:'우주의 별빛 런', sub:'슬라이드·2단 점프로 별조각 5개를 모아 별바다 보너스 비행!', tag:'★ 스페셜 · 별빛 런', x:34, y:230, w:652, h:164, stripe:'#f59e0b', subCol:'#d97706', badge:'★ 쿠키런 신작', badgeCol:'#ec4899' },
+  // Rows 1–2: Galaxy Restoration Squad — Sectors 1–4
+  { id:'merge', title:'행성 팡팡 머지', sub:'아기 태양 ‘솔라’ 온기 합체!', tag:'★ 1화 · 솔라', x:34, y:404, w:312, h:168, stripe:'#ec4899', subCol:'#db2777', badge:'★ 인기', badgeCol:'#f43f5e' },
+  { id:'breaker', title:'멀티볼 벽돌깨기', sub:'수정 요정 ‘프리즘’ 구출 파쇄!', tag:'★ 2화 · 프리즘', x:374, y:404, w:312, h:168, stripe:'#3b82f6', subCol:'#0284c7', badge:'★ 추천', badgeCol:'#f59e0b' },
+  { id:'shooter', title:'은하 제트 슈팅', sub:'조난된 ‘제논 함장’ UFO 진압!', tag:'★ 3화 · 제논', x:34, y:584, w:312, h:168, stripe:'#8b5cf6', subCol:'#6d28d9', badge:'★ 보스전', badgeCol:'#ef4444' },
+  { id:'survivor', title:'스타 서바이벌', sub:'꽃밭 수호골렘 ‘모스’ 정화!', tag:'★ 4화 · 모스', x:374, y:584, w:312, h:168, stripe:'#10b981', subCol:'#059669', badge:'★ 꿀잼', badgeCol:'#10b981' },
   // Rows 3–4: Galaxy Restoration Squad — Sectors 5–8 (Sky Harbor & Starlight Express)
-  { id:'battle', title:'다리 배틀 런', sub:'겁쟁이 ‘크라켄’과 기관차 구출', tag:'★ 5화 · 크라켄', x:34, y:692, w:312, h:208, stripe:'#f97316', subCol:'#ea580c' },
-  { id:'stairs', title:'블록 계단 점프', sub:'등대지기 ‘루나’의 구름탑 점등!', tag:'★ 6화 · 루나', x:374, y:692, w:312, h:208, stripe:'#0ea5e9', subCol:'#0284c7' },
-  { id:'runner', title:'슈퍼 블록 런', sub:'표류하는 꼬마 객차 ‘블루’ 도킹!', tag:'★ 7화 · 블루', x:34, y:916, w:312, h:208, stripe:'#22c55e', subCol:'#16a34a' },
-  { id:'plaza', title:'우주 광장 도킹', sub:'태엽 요정 ‘기어’와 심장 코어!', tag:'★ 8화 · 기어', x:374, y:916, w:312, h:208, stripe:'#a855f7', subCol:'#7e22ce' },
+  { id:'battle', title:'다리 배틀 런', sub:'겁쟁이 ‘크라켄’과 기관차 구출', tag:'★ 5화 · 크라켄', x:34, y:764, w:312, h:168, stripe:'#f97316', subCol:'#ea580c' },
+  { id:'stairs', title:'블록 계단 점프', sub:'등대지기 ‘루나’의 구름탑 점등!', tag:'★ 6화 · 루나', x:374, y:764, w:312, h:168, stripe:'#0ea5e9', subCol:'#0284c7' },
+  { id:'runner', title:'슈퍼 블록 런', sub:'표류하는 꼬마 객차 ‘블루’ 도킹!', tag:'★ 7화 · 블루', x:34, y:944, w:312, h:168, stripe:'#22c55e', subCol:'#16a34a' },
+  { id:'plaza', title:'우주 광장 도킹', sub:'태엽 요정 ‘기어’와 심장 코어!', tag:'★ 8화 · 기어', x:374, y:944, w:312, h:168, stripe:'#a855f7', subCol:'#7e22ce' },
 ]);
 
 export class Lobby {
@@ -91,35 +93,62 @@ export class Lobby {
   }
 
   cabinet(card,dy=0) {
-    const a=this.art,c=a.c,{x,y,w,h,stripe}=card;
+    const a=this.art,c=a.c,{x,y,w,h,stripe,wide}=card;
     const cy=y+dy;
-    if(!dy) a.rect(x+3,y+6,w,h,'#14102655',24);
-    a.rect(x,cy,w,h,'#fffdf9',24,'#141026',3.5);
+    const winH=wide?98:104;
+    if(!dy) a.rect(x+3,y+6,w,h,'#14102655',22);
+    a.rect(x,cy,w,h,wide?'#fffbeb':'#fffdf9',22,wide?'#f59e0b':'#141026',wide?4:3.5);
 
-    // Hand-Painted Scene Window (Upper 136px)
+    // Hand-Painted Scene Window
     c.save();
     c.beginPath();
-    c.roundRect(x+6,cy+6,w-12,134,[18,18,10,10]);
+    c.roundRect(x+6,cy+6,w-12,winH,[17,17,10,10]);
     c.clip();
     const bgKey =
-      card.id==='merge' || card.id==='breaker' || card.id==='shooter' ? 'bgSpace' :
+      card.id==='starrun' || card.id==='merge' || card.id==='breaker' || card.id==='shooter' ? 'bgSpace' :
       card.id==='survivor' || card.id==='plaza' ? 'bgMeadow' : 'bgLobby';
-    const srcY = card.id==='merge' ? -220 : card.id==='breaker' ? -480 : card.id==='battle' ? -360 : -120;
-    if (!drawBg(c, bgKey, x - 40, cy + srcY, 420, 740)) {
-      a.rect(x+6,cy+6,w-12,134,'#1e293b');
+    const srcY = card.id==='starrun' ? -260 : card.id==='merge' ? -220 : card.id==='breaker' ? -480 : card.id==='battle' ? -360 : -120;
+    if (!drawBg(c, bgKey, x - 40, cy + srcY, wide ? 740 : 420, 740)) {
+      a.rect(x+6,cy+6,w-12,winH,'#1e293b');
     }
-    this.mini(card.id, x + w/2, cy + 76);
+    if (wide) {
+      c.fillStyle = a.gradient(x, cy + 6, x + w, cy + 6 + winH, ['#312e8166', '#be185d44', '#f59e0b44']);
+      c.fillRect(x + 6, cy + 6, w - 12, winH);
+    }
+    c.save();
+    c.translate(x + w/2, cy + 6 + winH * 0.55);
+    if (!wide) c.scale(0.84, 0.84);
+    this.mini(card.id, 0, 0);
+    c.restore();
     c.restore();
 
-    a.rect(x+6,cy+6,w-12,134,'#00000000',14,'#141026',3);
-    a.rect(x+18,cy+144,54,5,stripe,2.5);
+    a.rect(x+6,cy+6,w-12,winH,'#00000000',14,'#141026',3);
+    a.rect(x+18,cy+winH+10,wide?88:52,4.5,stripe,2.25);
   }
 
   mini(mode,x,y) {
     const a=this.art,c=a.c,t=this.motion?.matches?0:this.time;
     const bob = Math.sin(t / 320) * 3;
     c.save();c.translate(x,y);
-    if(mode==='merge'){
+    if(mode==='starrun'){
+      // Panoramic Cookie Run Constellation Track Preview!
+      a.rect(-316,32,632,18,'#38bdf8',6,'#141026',2.8);
+      a.rect(-310,35,620,5,'#bae6fd',2.5);
+      const dipper=[[14,-34],[42,-40],[68,-33],[94,-28],[104,-12],[138,-10],[148,-29]];
+      a.line(dipper,'#38bdf8cc',2.4);
+      for(const [sx,sy] of dipper)a.star(sx,sy,5.2,'#fde047','#141026',1.2);
+      for(let i=-3;i<=3;i++){
+        const jx=-58+i*28,jy=14-Math.cos((i/3)*(Math.PI*0.5))*48;
+        if(i===0)a.star(jx,jy,15,'#fde047','#141026',2.4);
+        else this.drawSpriteFit('xp_gem',jx,jy,22);
+      }
+      this.drawSpriteFit('slime',-58,22,48);
+      a.rect(112,-36,88,46,'#1e1b4bee',12,'#f43f5e',2.8);
+      a.label('▼슬라이드',156,-13,11,'#fef08a','#141026');
+      for(let k=0;k<3;k++)this.drawSpriteFit('xp_gem',122+k*32,22,20);
+      this.drawSpriteFit('buddy_pico',-224,-14-bob*0.6,46);
+      this.drawSpriteFit('pilot_gold',-166,-6+bob*0.8,78);
+    }else if(mode==='merge'){
       a.rect(-108,-42,216,102,'#0f172acc',18,'#38bdf8',3);
       this.drawSpriteFit('planet_3', -48, 18, 56);
       this.drawSpriteFit('planet_4', 30, 16, 78);
@@ -259,17 +288,19 @@ export class Lobby {
     a.bag(608,154,.72);
     a.label('꾸미기·펫',608,193,17.5,'#ffffff','#141026');
 
-    // 3. 8 Hand-Illustrated Game Cards + ★1~3 Mastery Ribbons!
+    // 3. Featured Star Run Hero Banner + 8 Galaxy Restoration Game Cards!
     for(const card of CARTRIDGES){
-      const {x,y,w,h}=card;
+      const {x,y,w,wide}=card;
+      const winH=wide?98:104;
       const pressed=this.pressed===card.id&&this.pressMs>0;
       const dy=pressed?3:0;
       const mInfo=mastery.byMode[card.id]??{stars:0,summary:''};
       this.cabinet(card,dy);
 
       const epTag = SECTOR_STORY[card.id]?.epLabel ?? card.tag;
-      a.rect(x+12,y+11+dy,126,26,'#141026ee',13,'#fde047',2.2);
-      a.text(epTag,x+75,y+24+dy,12,'#fde047','center',900);
+      const tagW = wide ? 152 : 124;
+      a.rect(x+12,y+10+dy,tagW,24,'#141026ee',12,'#fde047',2.2);
+      a.text(epTag,x+12+tagW/2,y+22+dy,11.5,'#fde047','center',900);
 
       const sectorRestored=storyStatus.done[card.id];
       const isResumable=this.profile.data.activeRun?.mode===card.id;
@@ -277,22 +308,24 @@ export class Lobby {
       const badgeTxt=isResumable?'★ 진행 중':isCourseTarget?'★ 오늘 코스':mInfo.stars>=3?'★ 3성 마스터':sectorRestored?'★ 복구됨':card.badge;
       const badgeCol=isResumable?'#0284c7':isCourseTarget?'#7c3aed':mInfo.stars>=3?'#d97706':sectorRestored?'#10b981':card.badgeCol;
       if(badgeTxt){
-        a.rect(x+w-96,y+12+dy,84,25,badgeCol,12.5,'#141026',2.5);
-        a.label(badgeTxt,x+w-54,y+24.5+dy,12.5,'#ffffff','#141026');
+        const bw=wide?108:84;
+        a.rect(x+w-bw-12,y+10+dy,bw,24,badgeCol,12,'#141026',2.4);
+        a.label(badgeTxt,x+w-12-bw/2,y+22+dy,12,'#ffffff','#141026');
       }
 
-      a.rect(x+12,y+107+dy,198,27,'#0f172ae6',13.5,mInfo.stars>=3?'#fde047':'#38bdf899',1.8);
+      const mw=wide?222:196;
+      a.rect(x+12,y+winH-21+dy,mw,24,'#0f172ae6',12,mInfo.stars>=3?'#fde047':'#38bdf899',1.8);
       for(let sIdx=0;sIdx<3;sIdx++){
         const lit=sIdx<mInfo.stars;
-        a.star(x+28+sIdx*18,y+120.5+dy,7.2,lit?'#fde047':'#475569','#141026',1.4);
+        a.star(x+27+sIdx*17,y+winH-9+dy,6.8,lit?'#fde047':'#475569','#141026',1.3);
       }
-      a.counter(mInfo.summary,x+80,y+120.5+dy,122,11.5,mInfo.stars>0?'#fef08a':'#cbd5e1','left');
+      a.counter(mInfo.summary,x+76,y+winH-9+dy,mw-84,11,mInfo.stars>0?'#fef08a':'#cbd5e1','left');
 
-      a.text(card.title,x+18,y+164+dy,21.5,'#141026','left',900);
-      a.counter(card.sub,x+18,y+188+dy,212,13.5,card.subCol,'left');
+      a.text(card.title,x+18,y+winH+28+dy,wide?21.5:19.5,'#141026','left',900);
+      a.counter(card.sub,x+18,y+winH+49+dy,wide?556:214,wide?13.5:12.5,card.subCol,'left');
 
-      a.ellipse(x+w-39,y+173+dy,23,23,'#fbbf24','#141026',3);
-      a.poly([[x+w-45,y+163+dy],[x+w-29,y+173+dy],[x+w-45,y+183+dy]],'#141026');
+      a.ellipse(x+w-37,y+winH+36+dy,21,21,'#fbbf24','#141026',3);
+      a.poly([[x+w-42,y+winH+27+dy],[x+w-28,y+winH+36+dy],[x+w-42,y+winH+45+dy]],'#141026');
     }
 
     // 4. Footer (Active Run Resume Banner OR Live Daily Missions & Bonus Chest Banner!)
@@ -491,6 +524,7 @@ export class Lobby {
 
   describeActiveRun(run){
     const s=run?.state??{};
+    if(run.mode==='starrun')return `우주의 별빛 런 · 별자리 ${s.constellations??0}개 · ${s.score??0}점`;
     if(run.mode==='stairs')return `블록 계단 점프 · ${s.count??1}층 등반 중`;
     if(run.mode==='battle')return `다리 배틀 런 · ${(s.roundIndex??0)+1}라운드 (분대 ${s.squadSize??5}명)`;
     if(run.mode==='runner')return `슈퍼 블록 런 · 부스터 ${s.slot??0}/3단 추격 중`;

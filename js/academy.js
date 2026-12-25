@@ -16,6 +16,7 @@ export const CHILD_SLOTS = Object.freeze([
 export const DAILY_LIMIT_OPTIONS = Object.freeze([0, 15, 30, 45]);
 
 const COURSE_MODES = Object.freeze([
+  { id: 'starrun', name: '우주의 별빛 런' },
   { id: 'merge', name: '행성 팡팡 머지' },
   { id: 'stairs', name: '블록 계단 점프' },
   { id: 'shooter', name: '은하 제트 슈팅' },
@@ -532,6 +533,8 @@ export function exportBackupCode(profile, dateStr = todayKey()) {
       pr.battle?.cleared ?? 0,
       pr.runner?.cleared ?? 0,
       pr.plaza?.cleared ?? 0,
+      fun.starrun?.best ?? 0,
+      fun.starrun?.maxConstellations ?? 0,
     ],
     st: meta.stampDates.slice(-7),
     pl: meta.placementDone ? [meta.placementScore, meta.placementBand] : null,
@@ -591,6 +594,7 @@ export function importBackupCode(profile, arcade, rawCode, dateStr = todayKey())
       writeFunRecord(profile, 'shooter', { best: f[4], maxWave: Math.max(1, f[5]) });
       writeFunRecord(profile, 'survivor', { best: f[6], maxLevel: Math.max(1, f[7]) });
       writeFunRecord(profile, 'stairs', { bestStep: f[8] });
+      if (f.length >= 14) writeFunRecord(profile, 'starrun', { best: f[12], maxConstellations: f[13] });
     }
     profile.save();
 

@@ -9,6 +9,7 @@ import { Audio } from '../js/audio.js';
 import { SCENARIOS } from '../js/scenarios.js';
 import { GOODS } from '../js/plaza.js';
 import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords, writeFunRecord } from '../js/fun-games.js';
+import { StarRun, StarRunRenderer, CONSTELLATIONS } from '../js/star-run.js';
 import { TouchGuide, GUIDE_SPECS } from '../js/touch-guide.js';
 import { WordBurstDirector, WORD_BANK, BURST_REWARDS } from '../js/word-burst.js';
 import { Center } from '../js/center.js';
@@ -22,11 +23,11 @@ const memory = () => {
   return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
 };
 
-test('Arcade supports all 8 diverse game modes and freezes inactive modes', () => {
+test('Arcade supports all 9 diverse game modes and freezes inactive modes', () => {
   const p = new Profile(memory());
   const app = new Arcade(p, () => 0.4);
-  assert.equal(PLAY_MODES.length, 8);
-  for (const mode of ['merge', 'breaker', 'shooter', 'survivor']) {
+  assert.equal(PLAY_MODES.length, 9);
+  for (const mode of ['starrun', 'merge', 'breaker', 'shooter', 'survivor']) {
     assert.equal(app.enter(mode), true, mode);
     app.advance(900);
     assert.ok(app[mode].state.elapsedMs > 0, `${mode} advanced`);
@@ -673,8 +674,10 @@ test('Progression system computes 24 mastery stars, daily exploration quests + b
   const app = new Arcade(p, () => 0.35);
   const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
 
-  // 1. Mastery starts at 0/24 and reaches 24/24 across all 8 modes
+  // 1. Mastery starts at 0/27 and reaches 27/27 across all 9 modes
   assert.equal(getTotalMasteryStars(p, app).total, 0);
+  assert.equal(getTotalMasteryStars(p, app).max, 27);
+  writeFunRecord(p, 'starrun', { best: 2400, maxConstellations: 4 });
   writeFunRecord(p, 'merge', { best: 1950, maxTier: 7 });
   writeFunRecord(p, 'breaker', { best: 2100, maxWave: 5 });
   writeFunRecord(p, 'shooter', { best: 2400, maxWave: 5 });
@@ -685,7 +688,7 @@ test('Progression system computes 24 mastery stars, daily exploration quests + b
   p.data.progress.plaza.cleared = 6;
   p.save();
   const fullMastery = getTotalMasteryStars(p, app);
-  assert.equal(fullMastery.total, 24);
+  assert.equal(fullMastery.total, 27);
   for (const m of PLAY_MODES) assert.equal(fullMastery.byMode[m].stars, 3, m);
 
   // 2. Daily 3 Missions + 150-coin Bonus Chest + Next-Day Rollover
@@ -927,4 +930,96 @@ test('Academy suite isolates 3 child slots, assigns placement bands, tracks 3-st
   assert.equal(getCurriculumSummary(fresh).totalMastered, expectedMastered);
   assert.equal(readFunRecords(fresh).merge.best, 1850);
   assert.equal(getAcademyStatus(fresh, '2026-12-02').placementDone, true);
+});
+
+test('StarRun delivers Cookie Run double-jump, slide under laser gates, power-up smashes, and 5-shard Constellation Star-Sea Bonus Time without forbidden words', () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기|폭탄/;
+  const src = fs.readFileSync(path.resolve('js/star-run.js'), 'utf8');
+  assert.equal(forbidden.test(src), false, 'star-run.js contains zero forbidden words');
+  assert.ok(CONSTELLATIONS.length >= 6);
+
+  const p = new Profile(memory());
+  const app = new Arcade(p, () => 0.35);
+  assert.equal(app.enter('starrun'), true);
+  const g = app.starrun;
+
+  // 1. Single Jump + Mid-Air 2nd Jump (Somersault Spin)
+  assert.equal(g.jump(), true, 'first jump from ground');
+  assert.equal(g.state.jumps, 1);
+  app.advance(120);
+  assert.ok(g.state.y > 40);
+  assert.equal(g.jump(), true, 'second jump in mid-air');
+  assert.equal(g.state.jumps, 2);
+  assert.ok(g.state.spinMs > 0, '2nd jump triggers 360 somersault spin');
+  assert.equal(g.jump(), false, '3rd air jump blocked');
+  for (let i = 0; i < 45; i++) app.advance(25);
+  assert.equal(g.state.y, 0, 'landed back on galaxy rail');
+  assert.equal(g.state.jumps, 0);
+
+  // 2. Sliding zips cleanly underneath Overhead High Gate without energy loss
+  g.obstacles.length = 0;
+  g.gaps.length = 0;
+  g.platforms.length = 0;
+  g.obstacles.push({ x: 240, w: 120, h: 200, clearance: 78, kind: 'high', smashed: false, vx: 0, vy: 0, rot: 0 });
+  const energyBeforeSlide = g.state.energy;
+  g.setSlide(true);
+  assert.equal(g.state.sliding, true);
+  for (let i = 0; i < 16; i++) app.advance(25);
+  assert.equal(g.state.hurtMs, 0, 'sliding ducked cleanly under overhead laser gate');
+  assert.ok(energyBeforeSlide - g.state.energy < 2, 'only normal time drain occurred');
+  g.setSlide(false);
+  assert.equal(g.state.sliding, false);
+
+  // 3. Standing into Overhead High Gate deals bump cost
+  g.obstacles.push({ x: 220, w: 110, h: 200, clearance: 78, kind: 'high', smashed: false, vx: 0, vy: 0, rot: 0 });
+  const preHitEnergy = g.state.energy;
+  for (let i = 0; i < 12; i++) app.advance(25);
+  assert.ok(g.state.energy <= preHitEnergy - 13, 'standing hit overhead gate');
+
+  // 4. Giant Potion smashes obstacles into bonus score!
+  g.state.invulnMs = 0;
+  g.jellies.push({ x: 176, y: 40, kind: 'giant' });
+  app.advance(25);
+  assert.ok(g.state.giantMs > 4000, 'giant power-up activated');
+  g.obstacles.push({ x: 210, w: 60, h: 80, kind: 'low', smashed: false, vx: 0, vy: 0, rot: 0 });
+  const preSmashScore = g.state.score;
+  for (let i = 0; i < 8; i++) app.advance(25);
+  assert.ok(g.state.score >= preSmashScore + 35, 'giant Uju smashed obstacle for bonus points');
+
+  // 5. Collecting 5 Constellation Star Shards launches Star-Sea Bonus Time & advances Constellation!
+  g.state.shards = 4;
+  const coinsBeforeBonus = p.coins;
+  g.jellies.push({ x: 176, y: 50, kind: 'shard' });
+  app.advance(25);
+  assert.ok(g.state.bonusMs > 6500, '5th shard triggered Star-Sea Bonus Time');
+  assert.equal(g.state.constellations, 1);
+  assert.equal(p.coins - coinsBeforeBonus, 15, 'constellation completion awarded +15 coins');
+  // Fly upward in Bonus Time
+  g.jump();
+  for (let i = 0; i < 12; i++) app.advance(25);
+  assert.ok(g.state.y >= 260, 'flying high in Star-Sea sky');
+
+  // Let Bonus Time finish and verify Constellation index advances to Orion
+  for (let i = 0; i < 150; i++) app.advance(50);
+  assert.equal(g.state.bonusMs, 0);
+  assert.equal(g.state.constellationIdx, 1, 'advanced from Big Dipper to Orion');
+
+  // 6. WordBurst Ultimate in starrun & Renderer smoke check + Checkpoint roundtrip
+  const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  const wb = new WordBurstDirector(noopCtx, app, p);
+  assert.equal(wb.open('starrun'), true);
+  const prevShards = g.state.shards;
+  wb.choose(wb.card.correctIndex);
+  assert.equal(g.state.shards, prevShards + 1, 'starrun WordBurst ultimate grants +1 star shard');
+  assert.ok(g.state.blastMs > 0);
+
+  const view = new StarRunRenderer(noopCtx, app, p);
+  view.update(16);
+  view.render(true);
+
+  const cp = g.exportCheckpoint();
+  const g2 = new StarRun(p, () => 0.5);
+  assert.equal(g2.restoreCheckpoint(cp), true);
+  assert.equal(g2.state.constellations, 1);
+  assert.equal(g2.state.score, cp.score);
 });

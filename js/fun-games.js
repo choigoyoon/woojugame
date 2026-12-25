@@ -2,11 +2,12 @@ import { CONFIG, ageRules } from './config.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
-const GUIDE_MODES = Object.freeze(['merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza']);
+const GUIDE_MODES = Object.freeze(['starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza']);
 
 export function readFunRecords(profile) {
   const emptyGuides = Object.fromEntries(GUIDE_MODES.map(m => [m, false]));
   const empty = {
+    starrun: { best: 0, maxConstellations: 0 },
     merge: { best: 0, maxMerges: 0, maxTier: 0 },
     breaker: { best: 0, maxWave: 1 },
     shooter: { best: 0, maxWave: 1 },
@@ -44,6 +45,7 @@ export function readFunRecords(profile) {
     literacy.wins = Math.min(literacy.wins, literacy.total);
     const guides = Object.fromEntries(GUIDE_MODES.map(m => [m, parsed.guides?.[m] === true]));
     return {
+      starrun: { best: safe(parsed.starrun?.best), maxConstellations: safe(parsed.starrun?.maxConstellations) },
       merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges), maxTier: safe(parsed.merge?.maxTier) },
       breaker: { best: safe(parsed.breaker?.best), maxWave: Math.max(1, safe(parsed.breaker?.maxWave, 1)) },
       shooter: { best: safe(parsed.shooter?.best), maxWave: Math.max(1, safe(parsed.shooter?.maxWave, 1)) },

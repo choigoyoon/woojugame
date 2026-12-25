@@ -12,6 +12,7 @@ export const WORD_BANK = Object.freeze({
 });
 
 export const BURST_REWARDS = Object.freeze({
+  starrun: { badge: '별바다 광속 질주 필살기', rewardText: '생명 회복 + 거대 광속 질주 + 별조각 1개 즉시 획득!' },
   merge: { badge: '중력 정화 필살기', rewardText: '잔해 행성 3개 소멸 + 푸른지구 충전!' },
   breaker: { badge: '프리즘 멀티볼 필살기', rewardText: '관통 파이어볼 + 와이드 패들 + 볼 2개 추가!' },
   shooter: { badge: '전탄 유도 미사일 필살기', rewardText: '무기 강화 + 실드 충전 + 유도탄 8발 발사!' },
@@ -149,6 +150,17 @@ export class WordBurstDirector {
   applyModeUltimate(mode, fullPower = true) {
     const a = this.arcade;
     if (!a) return {};
+    if (mode === 'starrun') {
+      const g = a.starrun, s = g.state;
+      s.energy = Math.min(s.maxEnergy, s.energy + (fullPower ? 30 : 18));
+      s.blastMs = Math.max(s.blastMs, fullPower ? 4200 : 2400);
+      if (fullPower) s.giantMs = Math.max(s.giantMs, 4600);
+      s.magnetMs = Math.max(s.magnetMs, fullPower ? 4800 : 2800);
+      s.score += fullPower ? 220 : 90;
+      g.best = s.best = Math.max(g.best, s.score);
+      g.collectShard(220, 740);
+      return { x: 220, y: 740 };
+    }
     if (mode === 'merge') {
       const g = a.merge, s = g.state;
       let cleared = 0;
@@ -258,6 +270,7 @@ export class WordBurstDirector {
   canTriggerInMode(mode) {
     const a = this.arcade;
     if (!a || !PLAY_MODES.includes(mode)) return false;
+    if (mode === 'starrun') return !a.starrun.state.over && a.starrun.state.bonusMs <= 0;
     if (['merge', 'breaker', 'shooter', 'survivor'].includes(mode)) {
       const g = a[mode];
       if (g.state.over) return false;

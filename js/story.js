@@ -386,6 +386,18 @@ export const CHAPTER_TABS = Object.freeze([
 ]);
 
 export const SECTOR_STORY = Object.freeze({
+  starrun: {
+    epLabel: '★ 스페셜 · 별빛 런',
+    goalText: '목표: 별조각 5개를 모아 별자리 점등!',
+    clearText: '★ 밤하늘 별자리 점등 대성공!',
+    zone: '스페셜 · 우주의 별빛 런',
+    beats: [
+      ['pilot_run', '특공대 우주', '#f59e0b', '별빛 런 · 출격 (1/4)', '별똥별 바람에 흩어진 별자리 조각 5개를 찾아 은하수를 달리자!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '별빛 런 · 질주 (2/4)', '높은 별젤리는 2단 점프, 낮은 레이저 관문은 슬라이드로 쏙 통과해!'],
+      ['buddy_coco', '역장 코코', '#ec4899', '별빛 런 · 집결 (3/4)', '별조각이 거의 다 모였어! 다섯 개를 채우면 별바다 하늘이 열릴 거야!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '별빛 런 · 보너스 타임 ★ (4/4)', '야호 별자리 완성!! 황금 날개를 펴고 별바다 보너스 하늘을 날아오르자!'],
+    ],
+  },
   merge: {
     epLabel: '★ 1화 · 솔라',
     goalText: '목표: 고리토성 합체 또는 250점',
@@ -666,6 +678,11 @@ export class StoryDirector {
       if ((s.collectedA + s.collectedB) >= 1) this.triggerBeat('plaza', 1);
       if (g.ready && s.phase === 'active') this.triggerBeat('plaza', 2, true);
       if (s.phase === 'success') this.triggerBeat('plaza', 3, true);
+    } else if (m === 'starrun') {
+      const s = this.arcade.starrun.state;
+      if (s.shards >= 1 || s.jellies >= 10) this.triggerBeat('starrun', 1);
+      if (s.shards >= 3) this.triggerBeat('starrun', 2, true);
+      if (s.bonusMs > 0 || s.constellations >= 1) this.triggerBeat('starrun', 3, true);
     }
   }
 

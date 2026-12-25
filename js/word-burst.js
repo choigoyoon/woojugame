@@ -12,6 +12,7 @@ export const WORD_BANK = Object.freeze({
 });
 
 export const BURST_REWARDS = Object.freeze({
+  starcode: { badge: '알고리즘 통찰 찬스', rewardText: '보너스 코인 + 코딩 공방 응원 에너지 충전!' },
   starrun: { badge: '별바다 광속 질주 필살기', rewardText: '생명 회복 + 거대 광속 질주 + 별조각 1개 즉시 획득!' },
   merge: { badge: '중력 정화 필살기', rewardText: '잔해 행성 3개 소멸 + 푸른지구 충전!' },
   breaker: { badge: '프리즘 멀티볼 필살기', rewardText: '관통 파이어볼 + 와이드 패들 + 볼 2개 추가!' },

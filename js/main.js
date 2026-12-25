@@ -11,6 +11,8 @@ import { SCENARIOS } from './scenarios.js';
 import { AdventureRenderer } from './adventure-renderer.js';
 import { FunRenderer } from './fun-renderer.js';
 import { StarRunRenderer } from './star-run.js';
+import { StarCodeDirector } from './star-code.js';
+import { MOD_SPECS, getActiveMod } from './game-mods.js';
 import { SURVIVOR_PERKS } from './fun-games.js';
 import { StoryDirector, restorationStatus, CHAPTER_TABS } from './story.js';
 import { ensureSprites } from './sprites.js';
@@ -41,7 +43,8 @@ const transition=new ScreenTransition(canvas);
 const guide=new TouchGuide(ctx,profile);
 const wordBurst=new WordBurstDirector(ctx,arcade,profile,audio);
 const codex=new CodexDirector(ctx,profile,audio,Math.random,arcade);
-const PLAY_MODES=['starrun','merge','breaker','shooter','survivor','battle','stairs','runner','plaza'];
+const starCode=new StarCodeDirector(ctx,profile,audio,arcade);
+const PLAY_MODES=['starcode','starrun','merge','breaker','shooter','survivor','battle','stairs','runner','plaza'];
 const controls=new Map();
 const timer=new FrameClock(performance.now()),frameBudget=new FrameBudget(),framePacer=new FramePacer();
 let viewWidth=0,viewHeight=0,viewDpr=0,qualityPending=false;
@@ -59,7 +62,7 @@ button('weapon-1','weapon-1','오른쪽 무기로 다음 라운드',378,824,306,
 button('replay','replay','하늘 항구 다시 출동',105,1047,510,112);
 Object.keys(CONFIG.campaign.weapons).forEach((id,i)=>button('loadout-'+id,'loadout-'+id,CONFIG.campaign.weapons[id].name+' 다시 장착',36+i*166,800,150,75));
 CONFIG.harbor.routes.forEach((name,i)=>button('route-'+i,'route-'+i,name+' 선택',60+i*310,943,290,74));
-for(const card of CARTRIDGES){const b=button('mode-'+card.id,card.id,card.title+(card.locked?' · 준비 중':''),card.x,card.y,card.w??312,card.h??212);if(card.locked)b.setAttribute('aria-disabled','true');if(!card.wide)button('story-open-'+card.id,'story-open-'+card.id,card.title+' 전용 스토리 보기',card.x+10,card.y+9,130,30).style.zIndex=2;}
+for(const card of CARTRIDGES){const b=button('mode-'+card.id,card.id,card.title+(card.locked?' · 준비 중':''),card.x,card.y,card.w??312,card.h??212);if(card.locked)b.setAttribute('aria-disabled','true');if(!card.wide&&!card.special)button('story-open-'+card.id,'story-open-'+card.id,card.title+' 전용 스토리 보기',card.x+10,card.y+9,130,30).style.zIndex=2;}
 button('avatar','profile','내 아바타와 파츠 상점',37,113,646,112);
 button('story-open','story','은하계 재건 동화 극장 열기',246,18,198,36);
 button('codex-open','codex','별빛 아카데미와 지식 도감 열기',246,60,198,38);
@@ -90,6 +93,24 @@ button('parents','parents','보호자 센터',538,1146,146,60);
 button('runner-jump','jump','점프, 길게 누르면 높이',66,1043,588,180);
 button('star-slide','star-slide','슬라이드, 꾹 눌러 납작 숙이기',24,1034,324,208);
 button('star-jump','star-jump','점프 및 공중 2단 점프',372,1034,324,208);
+button('code-tab-puzzle','code-tab-puzzle','코딩 퍼즐 월드 탭',34,98,318,52);
+button('code-tab-studio','code-tab-studio','내 게임 재설계 리믹스 탭',368,98,318,52);
+for(let i=0;i<5;i++)button('mod-game-'+i,'mod-game-'+i,'재설계 대상 게임 선택 '+(i+1),30+i*134,162,126,56);
+button('mod-preset-a','mod-preset-a','추천 프리셋 A 불러오기',362,240,106,34);
+button('mod-preset-b','mod-preset-b','추천 프리셋 B 불러오기',474,240,106,34);
+button('mod-clear-grid','mod-clear-grid','설계 맵 비우기',586,240,90,34);
+button('mod-canvas','mod-canvas','게임 스테이지 타일 배치 캔버스',46,284,628,248);
+for(let i=0;i<6;i++)button('mod-brush-'+i,'mod-brush-'+i,'타일 브러시 '+(i+1),44+i*106,544,98,72);
+for(let i=0;i<3;i++)button('mod-rule-'+i,'mod-rule-'+i,'이벤트 코딩 블록 '+(i+1),44,686+i*112,632,98);
+button('mod-reset','mod-reset','공식 규칙으로 원래대로 복원',34,1110,196,110);
+button('mod-play','mod-play','우주가 설계한 게임 지금 플레이',246,1110,440,110);
+for(let i=0;i<4;i++)button('puz-ch-'+i,'puz-ch-'+i,'코딩 챕터 '+(i+1),34+i*166,162,154,46);
+for(let i=0;i<4;i++)button('puz-st-'+i,'puz-st-'+i,'코딩 스테이지 '+(i+1),34+i*166,216,154,48);
+for(let i=0;i<6;i++)button('puz-cmd-'+i,'puz-cmd-'+i,'명령 블록 '+(i+1),30+i*112,680,102,98);
+for(let i=0;i<6;i++)button('puz-slot-'+i,'puz-slot-'+i,'프로그램 슬롯 '+(i+1),44+i*106,840,98,160);
+button('puz-undo','puz-undo','한 칸 삭제',34,1032,146,92);
+button('puz-clear','puz-clear','전체 비우기',192,1032,146,92);
+button('puz-run','puz-run','출발 코드 실행 또는 다음 퍼즐',350,1032,336,92);
 button('plaza-field','move','광장 이동 조이스틱',0,310,720,970);
 button('fun-field','fun-act','게임 조작 영역',0,112,720,1168);
 button('fun-home','home','오락실 목록으로 돌아가기',132,742,456,66).style.zIndex=3;
@@ -202,10 +223,14 @@ function changed(){
   if(PLAY_MODES.includes(arcade.mode)){
     recordDailyEvent(profile,'enter_mode',arcade.mode);
     recordCourseStep(profile,'play',arcade.mode);
+    if(['starrun','breaker','shooter','survivor','merge'].includes(arcade.mode)&&getActiveMod(profile,arcade.mode)&&arcade[arcade.mode].state.elapsedMs===0&&arcade[arcade.mode].state.score===0){
+      arcade[arcade.mode].restart();
+    }
     if(pet==='coco'&&arcade.mode==='starrun'&&arcade.starrun.state.elapsedMs===0&&arcade.starrun.state.score===0)arcade.starrun.state.shield=Math.max(arcade.starrun.state.shield,1);
     if(pet==='coco'&&arcade.mode==='shooter'&&arcade.shooter.state.wave===1&&arcade.shooter.state.score===0)arcade.shooter.state.shield=Math.max(arcade.shooter.state.shield,1);
     if(pet==='coco'&&arcade.mode==='breaker'&&arcade.breaker.state.wave===1&&arcade.breaker.state.score===0)arcade.breaker.state.wideMs=Math.max(arcade.breaker.state.wideMs,6000);
   }
+  if(arcade.mode==='starcode')starCode.open();
   if(['profile','parents'].includes(arcade.mode))center.open(arcade.mode);if(arcade.mode==='stairs')renderer.syncPose();if(arcade.mode==='story'){story.open(pendingChapter??(restorationStatus(arcade,profile).complete?'epilogue':'prologue'));pendingChapter=null;}if(arcade.mode==='codex')codex.open();story.onEnterMode(arcade.mode);guide.onEnter(arcade.mode,arcade);audio.stopEffects();uiKey='';audio.play({type:'select'});events();if(arcade.mode==='stairs'&&arcade.stairs.state.mode===MODE.PUZZLE)speakPuzzle();if(arcade.mode==='plaza'&&arcade.plaza.state.phase==='briefing')audio.speak(arcade.plaza.speech);syncUI();render();
 }
 function advance(now){
@@ -230,7 +255,7 @@ function advance(now){
   const survChoosing=arcade.mode==='survivor'&&Boolean(arcade.survivor.state.choices);
   if((funOver||survChoosing)&&(dragId!==null||input.active.size>0)){dragId=null;funView.joystick=null;arcade.survivor.release();arcade.starrun.setSlide(false);arcade.starrun.releaseJump();input.reset();}
   const funPlaying=['starrun','merge','breaker','shooter','survivor'].includes(arcade.mode)&&!funOver;
-  const playing=arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;
+  const playing=arcade.mode==='starcode'||arcade.mode==='stairs'||arcade.mode==='runner'||arcade.mode==='battle'&&arcade.battle.state.phase==='combat'||arcade.mode==='plaza'&&arcade.plaza.state.phase==='active'||funPlaying;
   if(playing){
     addDailyPlayTime(profile,delta);
     if(isPlayTimeExhausted(profile)){
@@ -259,6 +284,7 @@ function advance(now){
   else if(['runner','plaza'].includes(arcade.mode)){adventureView.update(delta);const s=arcade[arcade.mode].state,p=arcade.mode==='runner'?{x:CONFIG.runner.playerX-26,y:870-s.y}:adventureView.iso(s.x,s.z);juice.trail(delta,p.x,p.y,arcade.mode==='runner'?(s.goldMs?1.38:.86):.72,arcade.mode==='runner'?(s.y>0||s.goldMs>0):!!(s.vx||s.vz));}
   else if(arcade.mode==='starrun'){starRunView.update(delta);const s=arcade.starrun.state;juice.trail(delta,162,852-s.y,s.bonusMs>0||s.blastMs>0?1.35:.82,s.y>4||s.sliding||s.bonusMs>0);}
   else if(['merge','breaker','shooter','survivor'].includes(arcade.mode)){funView.update(delta);if(arcade.mode==='survivor'){const s=arcade.survivor.state;juice.trail(delta,s.x,s.y+16,.68,!!(s.vx||s.vz));}}
+  else if(arcade.mode==='starcode')starCode.update(delta);
   else if(arcade.mode==='codex'){const prevQ=codex.isQuizOpen;codex.update(delta);if(prevQ!==codex.isQuizOpen){uiKey='';syncUI();}}
   else if(['profile','parents'].includes(arcade.mode))center.update(delta);else lobby.update(delta);
 }
@@ -350,6 +376,19 @@ const input=new Input(element,{
       else if(res){event(res);syncUI();render();}
       return;
     }
+    if(arcade.mode==='starcode'){
+      if(action==='mod-canvas'&&record.point)dragId=record.id;
+      const res=starCode.act(action??'',record.point);
+      if(res?.type==='launch-mod-game'){
+        const target=res.mode;
+        if(getAcademyStatus(profile).timeLimitReached){if(arcade.home(false)){changed();lobby.timeGuardOpen=true;uiKey='';syncUI();render();}}
+        else if(arcade.home(false)){arcade[target].reset();if(arcade.enter(target))changed();}
+        return;
+      }
+      if(res){guide.onAction('starcode');event(res);}
+      uiKey='';syncUI();render();
+      return;
+    }
     if(arcade.mode==='codex'){
       let mapped=action;
       if(codex.isQuizOpen){
@@ -439,6 +478,7 @@ const input=new Input(element,{
     syncUI();
   },
   move(record){
+    if(arcade.mode==='starcode'&&record.id===dragId&&!arcade.paused){if(starCode.paintStudioCell(record.point,true)){audio.play({type:'pickup'});render();}return;}
     if(arcade.mode==='plaza'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();const j=adventureView.joystick;if(j){const dx=record.point.x-j.x,dy=record.point.y-j.y,len=Math.hypot(dx,dy),k=len>CONFIG.plaza.joystickRadius?CONFIG.plaza.joystickRadius/len:1;j.knobX=j.x+dx*k;j.knobY=j.y+dy*k;const x=dx*k/CONFIG.plaza.joystickRadius,y=dy*k/CONFIG.plaza.joystickRadius;arcade.plaza.move(x/44+y/33,y/33-x/44);const magnitude=Math.min(1,len/CONFIG.plaza.joystickRadius),v=arcade.plaza.state,n=Math.hypot(v.vx,v.vz);if(n)arcade.plaza.move(v.vx/n*magnitude,v.vz/n*magnitude);}}
     if(arcade.mode==='battle'&&record.id===dragId&&!arcade.paused){advance(performance.now());arcade.interact();arcade.battle.steer((record.point.x-360)/300);}
     if(arcade.mode==='merge'&&record.id===dragId&&!arcade.paused){advance(performance.now());if(!arcade.merge.state.over&&record.id===dragId){arcade.interact();arcade.merge.aim(record.point.x);}}
@@ -478,7 +518,8 @@ function syncUI(){
   const isNativeApk=location.hostname==='appassets.androidplatform.net';
   const curSubj=getCurriculumSummary(profile).subjectFilter;
   const acKey=getAcademyQuickKey(profile);
-  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+codex.tab+':'+codex.page+':'+codexQuiz+':'+curSubj+':'+burstSig+':'+dailyOpen+':'+guardOpen+':'+qrOpen+':'+acKey+':'+getActivePet(profile)+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
+  const codeKey=arcade.mode==='starcode'?(starCode.tab+':'+starCode.targetGame+':'+starCode.stageIdx):'';
+  const key=center.stage+':'+center.slot+':'+arcade.plaza.state.phase+':'+arcade.mode+':'+puzzle+':'+phase+':'+funOver+':'+rescued+':'+hasResume+':'+profile.ageBand+':'+story.chapter+':'+story.page+':'+codex.tab+':'+codex.page+':'+codexQuiz+':'+codeKey+':'+curSubj+':'+burstSig+':'+dailyOpen+':'+guardOpen+':'+qrOpen+':'+acKey+':'+getActivePet(profile)+':'+(survChoices?.join(',')??'')+':'+(arcade.stairs.state.puzzle?.choices.join(',')??'');
   if(key!==uiKey){
     if(arcade.mode==='battle'&&phase!=='combat'){input.reset();dragId=null;}
     uiKey=key;
@@ -502,6 +543,7 @@ function syncUI(){
         ||!burstOpen&&puzzle&&['choice-0','choice-1','speech'].includes(id)
         ||!burstOpen&&arcade.mode==='runner'&&id==='runner-jump'
         ||!burstOpen&&arcade.mode==='starrun'&&((!funOver&&['star-slide','star-jump'].includes(id))||(funOver&&['fun-field','fun-home'].includes(id)))
+        ||!burstOpen&&arcade.mode==='starcode'&&(id.startsWith('code-tab-')||(starCode.tab==='studio'&&(id.startsWith('mod-game-')||id.startsWith('mod-rule-')||['mod-preset-a','mod-preset-b','mod-clear-grid','mod-canvas','mod-reset','mod-play'].includes(id)||(id.startsWith('mod-brush-')&&Number(id.slice(10))<MOD_SPECS[starCode.targetGame].brushes.length)))||(starCode.tab==='puzzle'&&(id.startsWith('puz-ch-')||id.startsWith('puz-st-')||id.startsWith('puz-cmd-')||id.startsWith('puz-slot-')||['puz-undo','puz-clear','puz-run'].includes(id))))
         ||!burstOpen&&arcade.mode==='plaza'&&(id==='mission-speech'||arcade.plaza.state.phase==='active'&&id==='plaza-field'||['briefing','success'].includes(arcade.plaza.state.phase)&&id==='plaza-start')
         ||!burstOpen&&['merge','breaker','shooter','survivor'].includes(arcade.mode)&&((id==='fun-field'&&!survChoices)||(funOver&&id==='fun-home')||(survChoices&&id.startsWith('perk-')))
         ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['bgm','sfx','haptics','limit-cycle','limit-extend','backup-export','backup-import','change-pin'].includes(id)||id.startsWith('age-')||id.startsWith('subj-'))));
@@ -539,7 +581,7 @@ function syncUI(){
     if(arcade.mode==='profile'&&center.stage==='shop')center.parts.forEach((p,i)=>controls.get('part-'+i).setAttribute('aria-label',p.name+(p.legendary?' 전설':'')+' '+p.price+' 코인'));
     if(puzzle){const p=arcade.stairs.state.puzzle,s=SCENARIOS.find(s=>s.id===p.id);p.choices.forEach((choice,i)=>controls.get('choice-'+i).setAttribute('aria-label',s.labels[s.choices.indexOf(choice)]));}
     if(arcade.mode==='battle'&&phase==='result')arcade.battle.offers.forEach((o,i)=>controls.get('weapon-'+i).setAttribute('aria-label',CONFIG.campaign.weapons[o.id].name+(o.rank===2?' 강화':'')+' 선택, 다음 라운드'));
-    canvas.setAttribute('aria-label',arcade.mode==='story'?'은하계 재건 동화 극장':arcade.mode==='starrun'?'우주의 별빛 런 쿠키런 별자리 트랙':arcade.mode==='merge'?'행성 팡팡 머지 중력로':arcade.mode==='breaker'?'멀티볼 벽돌깨기 운석 방벽':arcade.mode==='shooter'?'은하 제트 슈팅 성운 항로':arcade.mode==='survivor'?'스타 서바이벌 별꽃 초원':arcade.mode==='battle'?'지원품을 고르고 별빛특급을 구하는 다리 전투':puzzle?'상황 그림과 구름 등대 다리':arcade.mode==='stairs'?'하늘 위 블록 계단과 캐릭터':arcade.mode==='runner'?'자동 달리기와 세 부스터 슬롯':arcade.mode==='plaza'?'쿼터뷰 광장과 스타 코어':arcade.mode==='parents'?'보호자 확인과 누적 지표':arcade.mode==='profile'?'아바타 파츠 상점':'우주 스타 9종 특급 오락실');
+    canvas.setAttribute('aria-label',arcade.mode==='story'?'은하계 재건 동화 극장':arcade.mode==='starcode'?'우주의 코딩 공방과 게임 재설계 스튜디오':arcade.mode==='starrun'?'우주의 별빛 런 쿠키런 별자리 트랙':arcade.mode==='merge'?'행성 팡팡 머지 중력로':arcade.mode==='breaker'?'멀티볼 벽돌깨기 운석 방벽':arcade.mode==='shooter'?'은하 제트 슈팅 성운 항로':arcade.mode==='survivor'?'스타 서바이벌 별꽃 초원':arcade.mode==='battle'?'지원품을 고르고 별빛특급을 구하는 다리 전투':puzzle?'상황 그림과 구름 등대 다리':arcade.mode==='stairs'?'하늘 위 블록 계단과 캐릭터':arcade.mode==='runner'?'자동 달리기와 세 부스터 슬롯':arcade.mode==='plaza'?'쿼터뷰 광장과 스타 코어':arcade.mode==='parents'?'보호자 확인과 누적 지표':arcade.mode==='profile'?'아바타 파츠 상점':'우주 스타 10종 특급 오락실');
   }
   const enabled=['profile','parents','story','codex'].includes(arcade.mode)||wordBurst.isOpen||arcade.canHome(input.hasGameplayInput());
   const home=controls.get('home');if(home.getAttribute('aria-disabled')!==String(!enabled))home.setAttribute('aria-disabled',String(!enabled));
@@ -559,6 +601,7 @@ function render(force=false){
   }else if(arcade.mode==='battle')battleView.render(canHome);
   else if(arcade.mode==='runner')adventureView.runnerView(canHome,input.isPressed('jump')||input.isPressed('up'));
   else if(arcade.mode==='plaza')adventureView.plazaView(canHome);
+  else if(arcade.mode==='starcode')starCode.render();
   else if(arcade.mode==='starrun')starRunView.render(canHome);
   else if(arcade.mode==='merge')funView.renderMerge(canHome);
   else if(arcade.mode==='breaker')funView.renderBreaker(canHome);
@@ -615,7 +658,7 @@ if(new URLSearchParams(location.search).has('debug'))Object.defineProperty(windo
   screen:arcade.mode,paused:arcade.paused,clock:arcade.clock,canHome:arcade.canHome(input.hasGameplayInput()),profile:profile.snapshot(),
   stairs:arcade.stairs.snapshot(),battle:arcade.battle.snapshot(),runner:arcade.runner.snapshot(),plaza:arcade.plaza.snapshot(),
   merge:arcade.merge.snapshot(),breaker:arcade.breaker.snapshot(),shooter:arcade.shooter.snapshot(),survivor:arcade.survivor.snapshot(),starrun:arcade.starrun.snapshot(),
-  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},guide:guide.snapshot(),wordBurst:wordBurst.snapshot(),codex:codex.snapshot(),academy:{...getAcademyStatus(profile),timeGuardOpen:lobby.timeGuardOpen,backupModalOpen:!backupModal.hidden},progression:{activePet:getActivePet(profile),dailyOpen:lobby.dailyOpen,daily:getDailyStatus(profile),mastery:getTotalMasteryStars(profile,arcade)},joystick:adventureView.joystick,visual:renderer.snapshot(),
+  center:{stage:center.stage,slot:center.slot,selected:center.selected,question:center.stage==='gate'?[center.a,center.b]:null},guide:guide.snapshot(),wordBurst:wordBurst.snapshot(),codex:codex.snapshot(),starcode:starCode.snapshot(),academy:{...getAcademyStatus(profile),timeGuardOpen:lobby.timeGuardOpen,backupModalOpen:!backupModal.hidden},progression:{activePet:getActivePet(profile),dailyOpen:lobby.dailyOpen,daily:getDailyStatus(profile),mastery:getTotalMasteryStars(profile,arcade)},joystick:adventureView.joystick,visual:renderer.snapshot(),
   battleVisual:{particles:battleView.particles.filter(p=>p.life>0).length,visibleSquad:Math.min(CONFIG.battle.maxVisibleSquad,Math.round(battleView.displaySquad)),spriteFrames:battleView.troopSprites.length,
     impacts:battleView.impacts.filter(p=>p.life>0).length,debris:battleView.debris.filter(p=>p.life>0).length,loot:battleView.loot.filter(p=>p.life>0).length,
     totalImpacts:battleView.totalImpacts,totalBreaks:battleView.totalBreaks,reduced:battleView.reduced},

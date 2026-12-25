@@ -3,6 +3,7 @@ import { PLAY_MODES } from './arcade.js';
 import { readFunRecords, markGuideSeen } from './fun-games.js';
 
 export const GUIDE_SPECS = Object.freeze({
+  starcode: { y: 896, kind: 'split-tap', badge: '스페셜 · 코딩 공방', hint: '그림 블록으로 퍼즐을 풀고 · 5종 게임을 직접 재설계해 출동!' },
   starrun: { y: 882, kind: 'cookie-run', badge: '스페셜 · 쿠키런 조작', hint: '왼쪽 [슬라이드]로 숙이기 · 오른쪽 [2단 점프]로 별조각 수집!' },
   merge: { y: 520, kind: 'aim-drop', badge: '1구역 · 조준 드롭', hint: '좌우로 드래그해 조준 · 손을 떼면 행성 드롭!' },
   breaker: { y: 926, kind: 'drag-x', badge: '2구역 · 반사 패들', hint: '좌우로 드래그해 패들로 스타볼 튕기기!' },

@@ -1,5 +1,6 @@
 import { Art } from './art.js';
 import { PLANET_TIERS, SURVIVOR_PERKS, COG_RUNES } from './fun-games.js';
+import { getActiveMod } from './game-mods.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
 import { restorationStatus, SECTOR_STORY } from './story.js';
 
@@ -25,11 +26,13 @@ export class FunRenderer {
   hudBar(mode, title, subtitle, score, canHome, accent = '#fde047') {
     const a = this.art;
     const restored = restorationStatus(this.arcade, this.profile).done[mode];
+    const modded = Boolean(getActiveMod(this.profile, mode));
     const info = SECTOR_STORY[mode];
     a.home(canHome);
     a.rect(134, 29, 378, 58, '#14102644', 29);
-    a.rect(131, 26, 378, 58, restored ? '#ecfdf5' : '#fffdf9', 29, restored ? '#10b981' : '#141026', 3.5);
-    a.counter(restored ? `${title} · ★ 복구됨` : title, 320, 44, 340, 19.5, restored ? '#047857' : '#141026');
+    a.rect(131, 26, 378, 58, restored ? '#ecfdf5' : '#fffdf9', 29, modded ? '#ec4899' : restored ? '#10b981' : '#141026', 3.5);
+    const headTitle = modded ? `${title} · ★ 우주 설계 ON` : restored ? `${title} · ★ 복구됨` : title;
+    a.counter(headTitle, 320, 44, 340, 19.5, modded ? '#be185d' : restored ? '#047857' : '#141026');
     const goalHint = restored ? `${subtitle} · 점수 ${score}` : `${info?.goalText ?? subtitle} · 점수 ${score}`;
     a.counter(goalHint, 320, 68, 348, 14, restored ? '#059669' : '#0284c7');
 

@@ -36,7 +36,7 @@ export class Audio {
     if(!this.bgmEnabled)this.stopMusic();
     if(!this.sfxEnabled)this.stopEffects();
   }
-  setMode(mode){const next=['starrun','stairs','battle','runner','plaza','merge','breaker','shooter','survivor','story'].includes(mode)?mode:'lobby';if(next===this.sequencer.mode)return;this.stopMusic(true);this.sequencer.reset(next);}
+  setMode(mode){const next=['starcode','starrun','stairs','battle','runner','plaza','merge','breaker','shooter','survivor','story'].includes(mode)?mode:'lobby';if(next===this.sequencer.mode)return;this.stopMusic(true);this.sequencer.reset(next);}
   setTempoScale(scale=1){this.sequencer.tempoScale=Math.max(.85,Math.min(1.25,Number.isFinite(scale)?scale:1));}
   update(ms,playing=false){if(this.paused)return;if(playing)this.activeMs+=ms;const calm=this.activeMs>=CONFIG.audio.calmAfterMs;if(calm!==this.sequencer.calm){this.sequencer.calm=calm;this.ramp(this.musicFilter?.frequency,calm?1600:6500,2);this.ramp(this.musicBus?.gain,!this.bgmEnabled?0:calm?.46:.65,2);}this.sequencer.tick();}
   resume(){this.paused=false;this.applySettings();if(this.context?.state==='suspended')this.context.resume().catch(()=>{});if(this.context&&this.sequencer.next<this.context.currentTime)this.sequencer.next=this.context.currentTime+.04;}

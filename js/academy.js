@@ -1,6 +1,7 @@
 import { CONFIG, AGE_BANDS, AGE_PRESETS } from './config.js';
 import { PARTS, BASE_AVATAR } from './catalog.js';
 import { readFunRecords, writeFunRecord } from './fun-games.js';
+import { STARCODE_SAVE_KEY, emptyStarCode, readStarCode, writeStarCode } from './game-mods.js';
 import { PROGRESSION_SAVE_KEY, GUARDIAN_PETS, readProgression, writeProgression, todayKey } from './progression.js';
 import { CURRICULUM_SAVE_KEY, CURRICULUM_BANK, readCurriculum, writeCurriculum, shuffleQuestion } from './curriculum.js';
 
@@ -16,6 +17,7 @@ export const CHILD_SLOTS = Object.freeze([
 export const DAILY_LIMIT_OPTIONS = Object.freeze([0, 15, 30, 45]);
 
 const COURSE_MODES = Object.freeze([
+  { id: 'starcode', name: '우주의 코딩 공방' },
   { id: 'starrun', name: '우주의 별빛 런' },
   { id: 'merge', name: '행성 팡팡 머지' },
   { id: 'stairs', name: '블록 계단 점프' },
@@ -111,6 +113,7 @@ function normalizeSlotMeta(raw, dateStr) {
       fun: typeof raw.snapshot.fun === 'string' ? raw.snapshot.fun : null,
       prog: typeof raw.snapshot.prog === 'string' ? raw.snapshot.prog : null,
       cur: typeof raw.snapshot.cur === 'string' ? raw.snapshot.cur : null,
+      starcode: typeof raw.snapshot.starcode === 'string' ? raw.snapshot.starcode : null,
     };
   }
   return base;
@@ -277,6 +280,7 @@ export function switchChildSlot(profile, arcade, nextSlot, dateStr = todayKey())
     fun: st?.getItem?.(FUN_KEY) ?? JSON.stringify(readFunRecords(profile)),
     prog: st?.getItem?.(PROGRESSION_SAVE_KEY) ?? JSON.stringify(readProgression(profile, dateStr)),
     cur: st?.getItem?.(CURRICULUM_SAVE_KEY) ?? JSON.stringify(readCurriculum(profile)),
+    starcode: st?.getItem?.(STARCODE_SAVE_KEY) ?? JSON.stringify(readStarCode(profile)),
   };
 
   ac.activeSlot = nextSlot;
@@ -293,6 +297,7 @@ export function switchChildSlot(profile, arcade, nextSlot, dateStr = todayKey())
     profile.save();
     if (targetSnap.prog) { try { writeProgression(profile, JSON.parse(targetSnap.prog), dateStr); } catch {} }
     if (targetSnap.cur) { try { writeCurriculum(profile, JSON.parse(targetSnap.cur)); } catch {} }
+    if (targetSnap.starcode) { try { writeStarCode(profile, JSON.parse(targetSnap.starcode)); } catch {} } else { writeStarCode(profile, emptyStarCode()); }
     if (!st?.setItem && targetSnap.fun) {
       try {
         const parsedFun = JSON.parse(targetSnap.fun);
@@ -326,12 +331,14 @@ export function switchChildSlot(profile, arcade, nextSlot, dateStr = todayKey())
     profile.save();
     writeProgression(profile, { ownedPets: ['none', 'pico'], activePet: 'none', daily: { date: dateStr } }, dateStr);
     writeCurriculum(profile, { mastered: [], wrongQueue: [], subjectFilter: 'all', stats: {} });
+    writeStarCode(profile, emptyStarCode());
   }
 
   writeAcademy(profile, ac, dateStr);
 
   if (arcade) {
     arcade.stairs.reset?.();
+    arcade.starrun?.restart?.();
     arcade.merge.restart?.();
     arcade.breaker.restart?.();
     arcade.shooter.restart?.();

@@ -6,7 +6,7 @@ import { Plaza } from './plaza.js';
 import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, writeFunRecord } from './fun-games.js';
 import { StarRun } from './star-run.js';
 
-export const PLAY_MODES = Object.freeze(['starrun','stairs','battle','runner','plaza','merge','breaker','shooter','survivor']);
+export const PLAY_MODES = Object.freeze(['starcode','starrun','stairs','battle','runner','plaza','merge','breaker','shooter','survivor']);
 
 // An input callback can precede a RAF callback with an older frame timestamp.
 // Never move this cursor backwards or the same interval would be simulated twice.
@@ -36,6 +36,7 @@ export class Arcade {
   interact() { this.lastInputAt = this.clock; }
   canHome(held = false) {
     if (held) return false;
+    if (this.mode === 'starcode') return true;
     if (['starrun','merge','breaker','shooter','survivor'].includes(this.mode) && this[this.mode].state.over) return true;
     return this.clock - this.lastInputAt >= CONFIG.arcade.homeIdleMs;
   }
@@ -49,7 +50,7 @@ export class Arcade {
   }
   buildActiveRun(now = Date.now()) {
     const m = this.mode;
-    if (!PLAY_MODES.includes(m)) return null;
+    if (!PLAY_MODES.includes(m) || m === 'starcode') return null;
     if (m === 'stairs') {
       return this.stairs.state.step >= 1 ? { mode: 'stairs', updatedAt: now, state: this.stairs.exportCheckpoint() } : null;
     }

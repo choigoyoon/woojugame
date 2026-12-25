@@ -1,12 +1,14 @@
 import { CONFIG, ageRules } from './config.js';
+import { getActiveMod } from './game-mods.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
-const GUIDE_MODES = Object.freeze(['starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza']);
+const GUIDE_MODES = Object.freeze(['starcode', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza']);
 
 export function readFunRecords(profile) {
   const emptyGuides = Object.fromEntries(GUIDE_MODES.map(m => [m, false]));
   const empty = {
+    starcode: { bestStars: 0, clearedStages: 0, modsCreated: 0 },
     starrun: { best: 0, maxConstellations: 0 },
     merge: { best: 0, maxMerges: 0, maxTier: 0 },
     breaker: { best: 0, maxWave: 1 },
@@ -45,6 +47,7 @@ export function readFunRecords(profile) {
     literacy.wins = Math.min(literacy.wins, literacy.total);
     const guides = Object.fromEntries(GUIDE_MODES.map(m => [m, parsed.guides?.[m] === true]));
     return {
+      starcode: { bestStars: safe(parsed.starcode?.bestStars), clearedStages: safe(parsed.starcode?.clearedStages), modsCreated: safe(parsed.starcode?.modsCreated) },
       starrun: { best: safe(parsed.starrun?.best), maxConstellations: safe(parsed.starrun?.maxConstellations) },
       merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges), maxTier: safe(parsed.merge?.maxTier) },
       breaker: { best: safe(parsed.breaker?.best), maxWave: Math.max(1, safe(parsed.breaker?.maxWave, 1)) },
@@ -178,6 +181,38 @@ export class PlanetMerge {
       elapsedMs: 0,
     };
     this.nextId = 1;
+    const mod = getActiveMod(this.profile, 'merge');
+    if (mod) {
+      if (mod.rules[0] === 1) {
+        this.state.currentTier = 2;
+        this.state.nextTier = 3;
+      } else if (mod.rules[0] === 2) {
+        this.state.nextTier = this.state.currentTier;
+      }
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 5; c++) {
+          const val = mod.grid[r * 5 + c] ?? 0;
+          if (val > 0) {
+            const tier = clamp(val - 1, 0, 3);
+            const info = PLANET_TIERS[tier];
+            this.orbs.push({
+              id: this.nextId++,
+              tier,
+              x: 138 + c * 110,
+              y: 800 + r * 98,
+              vx: 0,
+              vy: 0,
+              r: info.r,
+              ageMs: 500,
+              angle: 0,
+              squash: 0,
+              squashVel: 0,
+              merged: false,
+            });
+          }
+        }
+      }
+    }
   }
   setPaused(p) { this.state.paused = Boolean(p); }
   restart() { this.reset(); this.state.paused = false; return true; }
@@ -208,15 +243,26 @@ export class PlanetMerge {
       squashVel: 0,
       merged: false,
     });
+    const mergeMod = getActiveMod(this.profile, 'merge');
     this.state.currentTier = this.state.nextTier;
-    this.state.nextTier = Math.floor(this.random() * 4);
+    if (mergeMod?.rules?.[0] === 1) {
+      this.state.nextTier = 1 + Math.floor(this.random() * 3);
+    } else if (mergeMod?.rules?.[0] === 2 && (this.nextId % 2 === 0)) {
+      this.state.nextTier = tier;
+    } else {
+      this.state.nextTier = Math.floor(this.random() * 4);
+    }
     this.state.cooldownMs = 195;
     this.emit({ type: 'jump', noteIndex: tier, x: this.state.aimX, y: 248, callout: false });
     return true;
   }
   stepPhysics(dt) {
     const s = this.state;
-    const left = 64, right = 656, bottom = 1096, gravity = 1680;
+    const mergeMod = getActiveMod(this.profile, 'merge');
+    const physRule = mergeMod?.rules?.[2] ?? 0;
+    const left = 64, right = 656, bottom = 1096;
+    const gravity = physRule === 1 ? 920 : physRule === 2 ? 2360 : 1680;
+    const bounceK = physRule === 1 ? 0.56 : 0.24;
     for (const o of this.orbs) {
       o.ageMs += dt * 1000;
       o.vy += gravity * dt;
@@ -232,7 +278,7 @@ export class PlanetMerge {
       if (o.y + o.r > bottom) {
         o.y = bottom - o.r;
         if (o.vy > 140) o.squash = Math.min(0.26, o.vy / 2600);
-        if (o.vy > 0) o.vy = -o.vy * 0.24;
+        if (o.vy > 0) o.vy = -o.vy * bounceK;
         o.vx *= 0.94;
       }
     }
@@ -303,13 +349,18 @@ export class PlanetMerge {
         this.sparks.push({ x: mx, y: my, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60, r: 5 + (k % 3) * 3, color: k % 2 ? '#fde047' : info.rim, life: 440 });
       }
       // Gentle radial pop impulse to nudge nearby orbs into chain reactions!
+      const popScale = mergeMod?.rules?.[1] === 1 ? 2.15 : 1;
       for (const other of this.orbs) {
         const dx = other.x - mx, dy = other.y - my, d = Math.hypot(dx, dy) || 1;
-        if (d < info.r * 2.4 && d > 1) {
-          const push = (1 - d / (info.r * 2.4)) * 165;
+        if (d < info.r * 2.6 && d > 1) {
+          const push = (1 - d / (info.r * 2.6)) * 165 * popScale;
           other.vx += (dx / d) * push;
-          other.vy += (dy / d) * push - 35;
+          other.vy += (dy / d) * push - 35 * popScale;
         }
+      }
+      if (mergeMod?.rules?.[1] === 2 && (s.merges + 1) % 3 === 0) {
+        const clIdx = this.orbs.findIndex(o => o.tier <= 1 && o.ageMs > 180);
+        if (clIdx >= 0) this.orbs.splice(clIdx, 1);
       }
       s.combo = s.comboMs > 0 ? s.combo + 1 : 1;
       s.comboMs = 1900;
@@ -485,6 +536,13 @@ export class NeonBreaker {
     };
     this.buildWave(1);
     this.spawnBall(360, 1045, 245, -660);
+    const brkMod = getActiveMod(this.profile, 'breaker');
+    if (brkMod?.rules?.[0] === 1) {
+      this.spawnBall(360, 1045, -260, -640);
+      this.spawnBall(360, 1045, 0, -680);
+    } else if (brkMod?.rules?.[0] === 2) {
+      this.state.wideMs = 60000;
+    }
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) this.state.axis = 0; }
   restart() { this.reset(); this.state.paused = false; return true; }
@@ -516,6 +574,21 @@ export class NeonBreaker {
       this.state.patternAnswer = r1;
     }
     this.state.patternState = 'ready';
+    const brkMod = getActiveMod(this.profile, 'breaker');
+    if (brkMod && brkMod.grid.some(v => v > 0)) {
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 7; c++) {
+          const val = brkMod.grid[r * 7 + c] ?? 0;
+          if (val <= 0) continue;
+          const x = 52 + c * 89 + 42, y = 212 + r * 52;
+          const kind = val === 4 ? 'core' : val === 3 ? 'bomb' : 'normal';
+          const hp = val === 4 ? 3 + wave : val === 2 ? 3 : 1;
+          const color = val === 4 ? '#ffbe0b' : val === 3 ? '#ff2a6d' : val === 2 ? '#6366f1' : BRICK_COLORS[(r + c + wave) % BRICK_COLORS.length];
+          this.bricks.push({ x, y, w: 82, h: 44, hp, maxHp: hp, vx: 0, kind, rune: null, color, hitMs: 0 });
+        }
+      }
+      if (this.bricks.length > 0) return;
+    }
     const archetype = (wave - 1) % 4;
     const rows = Math.min(7, 5 + Math.floor((wave - 1) / 2)), cols = 7;
     const runeRow = Math.max(3, rows - 2);
@@ -545,7 +618,9 @@ export class NeonBreaker {
   }
   spawnBall(x, y, vx, vy) {
     if (this.balls.length >= 18) return;
-    const scale = ageRules(this.profile).speedScale;
+    const brkMod = getActiveMod(this.profile, 'breaker');
+    const spdRule = brkMod?.rules?.[2] ?? 0;
+    const scale = ageRules(this.profile).speedScale * (spdRule === 1 ? 0.82 : spdRule === 2 ? 1.24 : 1);
     this.balls.push({ x, y, vx: vx * scale, vy: vy * scale, r: 12 });
   }
   damageBrick(brick, bx, by) {
@@ -585,8 +660,13 @@ export class NeonBreaker {
     this.profile?.credit(coins);
     const callout = patternBonus ? ['★ 패턴 공명! 프리즘 멀티볼!', '#2dd4bf'] : brick.kind === 'core' ? ['★ 수정 코어 파쇄! ★', '#fde047'] : false;
     this.emit({ type: patternBonus ? 'power-up' : brick.kind === 'normal' || brick.kind === 'rune' ? 'brick-break' : 'explode', boss: brick.kind === 'core', combo: s.combo, coins, x: brick.x, y: brick.y, callout });
+    const brkMod = getActiveMod(this.profile, 'breaker');
+    if (brkMod?.rules?.[1] === 1 && s.combo % 3 === 0) {
+      s.fireMs = Math.max(s.fireMs, 3200);
+    }
+    const dropChance = brkMod?.rules?.[1] === 2 ? 0.65 : 0.26;
     // Drop power-up capsule (~26% chance or guaranteed from core)
-    if (this.drops.length < 6 && (brick.kind === 'core' || this.random() < 0.26)) {
+    if (this.drops.length < 6 && (brick.kind === 'core' || this.random() < dropChance)) {
       const kinds = ['multiball', 'multiball', 'wide', 'fire'];
       const kind = kinds[Math.floor(this.random() * kinds.length)];
       this.drops.push({ x: brick.x, y: brick.y, vy: 250, kind });
@@ -819,6 +899,34 @@ export class GalaxyShooter {
       substepMs: 0,
       elapsedMs: 0,
     };
+    const shMod = getActiveMod(this.profile, 'shooter');
+    if (shMod) {
+      if (shMod.rules[0] === 1) this.state.power = 3;
+      if (shMod.rules[2] === 1) this.state.shield = 3;
+      this.spawnCustomFormation(shMod);
+    }
+  }
+  spawnCustomFormation(shMod) {
+    if (!shMod || !shMod.grid.some(v => v > 0)) return;
+    const spdScale = ageRules(this.profile).speedScale;
+    let spawnedBoss = false;
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 6; c++) {
+        const val = shMod.grid[r * 6 + c] ?? 0;
+        if (val <= 0) continue;
+        const ex = 92 + c * 106, ey = -40 - r * 78;
+        if (val === 4 && !spawnedBoss) {
+          spawnedBoss = true;
+          this.spawnBoss();
+        } else if (val === 3) {
+          this.enemies.push({ kind: 'cruiser', x: ex, y: ey, vx: 110 * (c % 2 ? 1 : -1), vy: 155 * spdScale, hp: 90, maxHp: 90, r: 48, shootMs: 760, hitMs: 0, phase: 0 });
+        } else if (val === 2) {
+          this.enemies.push({ kind: 'meteor', x: ex, y: ey, vx: 0, vy: 265 * spdScale, hp: 40, maxHp: 40, r: 38, shootMs: 99999, hitMs: 0, phase: 0 });
+        } else if (val === 1) {
+          this.enemies.push({ kind: 'fighter', x: ex, y: ey, vx: 0, vy: 240 * spdScale, hp: 24, maxHp: 24, r: 32, shootMs: 920, hitMs: 0, phase: c });
+        }
+      }
+    }
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) { this.state.axisX = 0; this.state.axisY = 0; } }
   restart() { this.reset(); this.state.paused = false; return true; }
@@ -847,7 +955,8 @@ export class GalaxyShooter {
         homing: false,
       });
     }
-    if (p >= 3 && this.bullets.length < 88) {
+    const shMod = getActiveMod(this.profile, 'shooter');
+    if ((p >= 3 || shMod?.rules?.[0] === 2) && this.bullets.length < 88) {
       for (const side of [-1, 1]) {
         this.bullets.push({ x: s.x + side * 34, y: s.y - 18, vx: side * 260, vy: -720, dmg: 18, homing: true });
       }
@@ -937,7 +1046,8 @@ export class GalaxyShooter {
     s.shotMs -= ms;
     if (s.shotMs <= 0) {
       this.fire();
-      s.shotMs = s.power >= 3 ? 106 : 126;
+      const fastRate = getActiveMod(this.profile, 'shooter')?.rules?.[2] === 2 ? 0.72 : 1;
+      s.shotMs = Math.round((s.power >= 3 ? 106 : 126) * fastRate);
     }
 
     const hasBoss = this.enemies.some(e => e.kind === 'boss');
@@ -1021,6 +1131,13 @@ export class GalaxyShooter {
               this.emit({ type: 'hit', x: b.x, y: b.y, callout: false });
             } else {
               this.enemies.splice(j, 1);
+              s.kills = (s.kills ?? 0) + 1;
+              const shKillRule = getActiveMod(this.profile, 'shooter')?.rules?.[1] ?? 0;
+              if (shKillRule === 1 && s.kills % 5 === 0) {
+                s.shield = Math.min(3, s.shield + 1);
+              } else if (shKillRule === 2 && this.bullets.length < 86) {
+                this.bullets.push({ x: e.x, y: e.y - 12, vx: 0, vy: -820, dmg: 24, homing: true });
+              }
               const boss = e.kind === 'boss';
               const coins = boss ? 35 : e.kind === 'cruiser' ? 5 : 2;
               const pts = boss ? 1000 : e.kind === 'cruiser' ? 150 : 40;
@@ -1291,6 +1408,37 @@ export class StarSurvivor {
       substepMs: 0,
       elapsedMs: 0,
     };
+    const svMod = getActiveMod(this.profile, 'survivor');
+    if (svMod) {
+      if (svMod.rules[0] === 1) this.state.perks.chakram = 3;
+      else if (svMod.rules[0] === 2) this.state.perks.thunder = 2;
+      if (svMod.rules[2] === 1) {
+        this.state.maxHp = 8;
+        this.state.hp = 8;
+      }
+      const age = ageRules(this.profile);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 6; c++) {
+          const val = svMod.grid[r * 6 + c] ?? 0;
+          if (val <= 0) continue;
+          let mx = 84 + c * 110, my = 240 + r * 380;
+          if (Math.hypot(mx - 360, my - 660) < 150) my = r === 1 ? 260 : my;
+          if (val === 4) {
+            this.gems.push({ x: mx, y: my, value: 3, kind: (r + c) % 2 === 0 ? 'magnet' : 'heal' });
+          } else {
+            const elite = val === 3;
+            const speeder = val === 2;
+            const hp = elite ? Math.round(115 * age.bossScale) : speeder ? 18 : 26;
+            this.mobs.push({
+              x: mx, y: my, hp, maxHp: hp,
+              r: elite ? 42 : speeder ? 22 : 27,
+              speed: (elite ? 114 : speeder ? 204 : 148) * age.speedScale,
+              elite, speeder, hitMs: 0, knockX: 0, knockY: 0,
+            });
+          }
+        }
+      }
+    }
   }
   setPaused(p) { this.state.paused = Boolean(p); if (p) { this.state.vx = 0; this.state.vz = 0; } }
   restart() { this.reset(); this.state.paused = false; return true; }
@@ -1613,7 +1761,9 @@ export class StarSurvivor {
     }
 
     // Magnetic XP Gems & Pickups
-    const magRange = (145 + (perks.haste ?? 0) * 48) * (this.petMagnetScale ?? 1);
+    const svMod = getActiveMod(this.profile, 'survivor');
+    const magBoost = svMod?.rules?.[2] === 2 ? 2.45 : 1;
+    const magRange = (145 + (perks.haste ?? 0) * 48) * (this.petMagnetScale ?? 1) * magBoost;
     for (let i = this.gems.length - 1; i >= 0; i--) {
       const g = this.gems[i];
       const dx = s.x - g.x, dy = (s.y - 20) - g.y, dist = Math.hypot(dx, dy) || 1;
@@ -1632,7 +1782,19 @@ export class StarSurvivor {
           s.hp = Math.min(s.maxHp, s.hp + 2);
           this.emit({ type: 'shield-block', x: s.x, y: s.y, callout: ['★ 체력 회복!', '#7effe8'] });
         } else {
-          this.gainXp(g.value);
+          const xpMult = svMod?.rules?.[1] === 1 ? 2 : 1;
+          this.gainXp(g.value * xpMult);
+          s.gemsPicked = (s.gemsPicked ?? 0) + 1;
+          if (svMod?.rules?.[1] === 2 && s.gemsPicked % 5 === 0) {
+            this.novas.push({ x: s.x, y: s.y - 16, r: 175, life: 360, maxLife: 360 });
+            for (let j = this.mobs.length - 1; j >= 0; j--) {
+              const m = this.mobs[j];
+              if (Math.hypot(m.x - s.x, m.y - s.y) <= 175 + m.r) {
+                m.hp -= 32;
+                if (m.hp <= 0) this.killMob(j);
+              }
+            }
+          }
           this.emit({ type: 'pickup', x: s.x, y: s.y, callout: false });
         }
       }

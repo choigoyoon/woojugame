@@ -10,6 +10,8 @@ import { SCENARIOS } from '../js/scenarios.js';
 import { GOODS } from '../js/plaza.js';
 import { PlanetMerge, NeonBreaker, GalaxyShooter, StarSurvivor, SURVIVOR_PERKS, COG_RUNES, readFunRecords, writeFunRecord } from '../js/fun-games.js';
 import { StarRun, StarRunRenderer, CONSTELLATIONS, STAGES } from '../js/star-run.js';
+import { StarCodeDirector, PUZZLE_STAGES } from '../js/star-code.js';
+import { MOD_TARGETS, getActiveMod, countActiveMods, getPuzzleStarsTotal } from '../js/game-mods.js';
 import { TouchGuide, GUIDE_SPECS } from '../js/touch-guide.js';
 import { WordBurstDirector, WORD_BANK, BURST_REWARDS } from '../js/word-burst.js';
 import { Center } from '../js/center.js';
@@ -23,10 +25,10 @@ const memory = () => {
   return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
 };
 
-test('Arcade supports all 9 diverse game modes and freezes inactive modes', () => {
+test('Arcade supports all 10 diverse game modes and freezes inactive modes', () => {
   const p = new Profile(memory());
   const app = new Arcade(p, () => 0.4);
-  assert.equal(PLAY_MODES.length, 9);
+  assert.equal(PLAY_MODES.length, 10);
   for (const mode of ['starrun', 'merge', 'breaker', 'shooter', 'survivor']) {
     assert.equal(app.enter(mode), true, mode);
     app.advance(900);
@@ -674,9 +676,10 @@ test('Progression system computes 24 mastery stars, daily exploration quests + b
   const app = new Arcade(p, () => 0.35);
   const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
 
-  // 1. Mastery starts at 0/27 and reaches 27/27 across all 9 modes
+  // 1. Mastery starts at 0/30 and reaches 30/30 across all 10 modes
   assert.equal(getTotalMasteryStars(p, app).total, 0);
-  assert.equal(getTotalMasteryStars(p, app).max, 27);
+  assert.equal(getTotalMasteryStars(p, app).max, 30);
+  writeFunRecord(p, 'starcode', { bestStars: 36, clearedStages: 12, modsCreated: 3 });
   writeFunRecord(p, 'starrun', { best: 2400, maxConstellations: 4 });
   writeFunRecord(p, 'merge', { best: 1950, maxTier: 7 });
   writeFunRecord(p, 'breaker', { best: 2100, maxWave: 5 });
@@ -688,7 +691,7 @@ test('Progression system computes 24 mastery stars, daily exploration quests + b
   p.data.progress.plaza.cleared = 6;
   p.save();
   const fullMastery = getTotalMasteryStars(p, app);
-  assert.equal(fullMastery.total, 27);
+  assert.equal(fullMastery.total, 30);
   for (const m of PLAY_MODES) assert.equal(fullMastery.byMode[m].stars, 3, m);
 
   // 2. Daily 3 Missions + 150-coin Bonus Chest + Next-Day Rollover
@@ -1061,4 +1064,124 @@ test('StarRun delivers Cookie Run double-jump, slide under laser gates, power-up
   assert.equal(g2.restoreCheckpoint(cp), true);
   assert.equal(g2.state.constellations, 1);
   assert.equal(g2.state.score, cp.score);
+});
+
+test('StarCode solves all 16 codeSpark visual block-coding stages at 3-star par and live-redesigns all 5 arcade engines without forbidden words', () => {
+  const forbidden = /교육|훈련|집중력|치료|학습|선생님|칠판|수업 종|복도로|만화책|게임기|폭탄/;
+  for (const rel of ['js/game-mods.js', 'js/star-code.js']) {
+    const src = fs.readFileSync(path.resolve(rel), 'utf8');
+    assert.equal(forbidden.test(src), false, `forbidden word in ${rel}`);
+  }
+  assert.equal(PUZZLE_STAGES.length, 16);
+
+  const p = new Profile(memory());
+  const app = new Arcade(p, () => 0.4);
+  const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+  const sc = new StarCodeDirector(noopCtx, p, null, app);
+
+  // 1. Prove ALL 16 codeSpark Puzzle Stages clear at ★★★ (3-Star Optimal Block Par)!
+  const optimalPrograms = [
+    // Ch 1: Sequencing
+    [{ kind: 'walk' }, { kind: 'walk' }, { kind: 'walk' }],
+    [{ kind: 'walk' }, { kind: 'jump' }, { kind: 'walk' }],
+    [{ kind: 'walk' }, { kind: 'blast' }, { kind: 'walk' }, { kind: 'walk' }],
+    [{ kind: 'walk' }, { kind: 'jump' }, { kind: 'blast' }, { kind: 'walk' }, { kind: 'walk' }],
+    // Ch 2: Loops
+    [{ kind: 'loop', times: 4, body: ['walk'] }],
+    [{ kind: 'loop', times: 3, body: ['jump'] }],
+    [{ kind: 'loop', times: 3, body: ['blast', 'walk'] }],
+    [{ kind: 'loop', times: 3, body: ['jump'] }, { kind: 'walk' }],
+    // Ch 3: Switches & Warp Portals
+    [{ kind: 'blast' }, { kind: 'loop', times: 4, body: ['walk'] }],
+    [{ kind: 'jump' }, { kind: 'blast' }, { kind: 'loop', times: 2, body: ['walk'] }],
+    [{ kind: 'turn' }, { kind: 'walk' }, { kind: 'turn' }, { kind: 'loop', times: 4, body: ['walk'] }],
+    [{ kind: 'blast' }, { kind: 'loop', times: 4, body: ['walk'] }, { kind: 'walk' }],
+    // Ch 4: Smart Conditionals
+    [{ kind: 'loop', times: 4, body: ['sense_jump'] }],
+    [{ kind: 'loop', times: 4, body: ['sense_blast'] }],
+    [{ kind: 'sense_blast' }, { kind: 'loop', times: 3, body: ['sense_jump'] }, { kind: 'walk' }],
+    [{ kind: 'loop', times: 2, body: ['sense_blast'] }, { kind: 'loop', times: 4, body: ['sense_jump'] }],
+  ];
+
+  sc.open('puzzle');
+  for (let idx = 0; idx < 16; idx++) {
+    sc.selectStage(idx);
+    sc.program = structuredClone(optimalPrograms[idx]);
+    sc.startRun();
+    for (let step = 0; step < 30 && sc.world.status === 'running'; step++) {
+      sc.update(380);
+    }
+    assert.equal(sc.world.status, 'won', `stage ${PUZZLE_STAGES[idx].code} cleared`);
+    assert.equal(sc.world.earnedStars, 3, `stage ${PUZZLE_STAGES[idx].code} earned 3-star par`);
+  }
+  assert.equal(getPuzzleStarsTotal(p).stars, 48);
+  sc.render();
+
+  // 2. Live Game Redesign & Remix Studio modifies and runs all 5 real arcade game engines!
+  sc.open('studio');
+
+  // (a) StarRun: 3단 슈퍼 점프 + 달나라 중력 + 커스텀 트랙
+  sc.act('mod-game-0');
+  sc.act('mod-rule-0'); // 3단 슈퍼 점프!
+  sc.act('mod-rule-2'); // 달나라 둥실 중력!
+  sc.paintStudioCell({ x: 80, y: 340 }, false);
+  const launch0 = sc.act('mod-play');
+  assert.deepEqual(launch0, { type: 'launch-mod-game', mode: 'starrun' });
+  app.starrun.reset();
+  app.starrun.setPaused(false);
+  assert.equal(app.starrun.jump(), true);
+  app.starrun.advance(60);
+  assert.equal(app.starrun.jump(), true);
+  app.starrun.advance(60);
+  assert.equal(app.starrun.jump(), true, '3rd triple jump succeeded via Uju coded rule!');
+  assert.equal(app.starrun.state.jumps, 3);
+
+  // (b) NeonBreaker: 커스텀 벽돌 맵 + ×3 멀티볼 동시 출발
+  sc.act('mod-game-1');
+  sc.act('mod-clear-grid');
+  sc.act('mod-brush-0');
+  sc.paintStudioCell({ x: 100, y: 320 }, false);
+  sc.paintStudioCell({ x: 200, y: 320 }, false);
+  sc.act('mod-rule-0'); // ×3 멀티볼 출발!
+  sc.act('mod-play');
+  app.breaker.reset();
+  assert.equal(app.breaker.bricks.length, 2, 'Breaker built Uju custom 2-brick map');
+  assert.equal(app.breaker.balls.length, 3, 'Breaker launched with 3 multiballs');
+
+  // (c) GalaxyShooter: 5방향 풀파워 + 보호막 3칸 + 보스 편대
+  sc.act('mod-game-2');
+  sc.act('mod-preset-b');
+  sc.act('mod-rule-0'); // 5방향 풀파워
+  sc.act('mod-rule-2'); // 보호막 3칸
+  sc.act('mod-play');
+  app.shooter.reset();
+  assert.equal(app.shooter.state.power, 3);
+  assert.equal(app.shooter.state.shield, 3);
+  assert.ok(app.shooter.enemies.some(e => e.kind === 'boss'), 'Shooter spawned Uju custom UFO boss formation');
+
+  // (d) StarSurvivor: 회전 차크람 +3 + 하트 체력 8칸
+  sc.act('mod-game-3');
+  sc.act('mod-rule-0');
+  sc.act('mod-rule-2');
+  sc.act('mod-play');
+  app.survivor.reset();
+  assert.equal(app.survivor.state.perks.chakram, 3);
+  assert.equal(app.survivor.state.maxHp, 8);
+
+  // (e) PlanetMerge: 시작 씨앗 행성 배치 + 원래대로 복원
+  sc.act('mod-game-4');
+  sc.act('mod-preset-a');
+  sc.act('mod-play');
+  app.merge.reset();
+  assert.ok(app.merge.orbs.length >= 6, 'Merge spawned Uju custom starter planet layout');
+  assert.equal(countActiveMods(p), 5);
+  sc.render();
+
+  // Reset restores pure official vanilla rules
+  for (let i = 0; i < MOD_TARGETS.length; i++) {
+    sc.act('mod-game-' + i);
+    sc.act('mod-reset');
+  }
+  assert.equal(countActiveMods(p), 0);
+  assert.equal(getActiveMod(p, 'breaker'), null);
 });

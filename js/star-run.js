@@ -1,6 +1,7 @@
 import { Art } from './art.js';
 import { CONFIG, ageRules } from './config.js';
 import { readFunRecords, writeFunRecord } from './fun-games.js';
+import { getActiveMod } from './game-mods.js';
 import { getActivePet } from './progression.js';
 import { drawSpriteFit, drawBg, ensureSprites } from './sprites.js';
 import { SECTOR_STORY } from './story.js';
@@ -305,20 +306,25 @@ export class StarRun {
       this.emit({ type: 'jump', noteIndex: 4, x: PLAYER_X, y: GROUND_Y - s.y });
       return true;
     }
+    const mod = getActiveMod(this.profile, 'starrun');
+    const maxJumps = mod?.rules?.[0] === 1 ? 3 : 2;
+    const spawnBearOnJump = mod?.rules?.[0] === 2;
     const canFirstJump = s.jumps === 0 && (s.onGround || s.coyoteMs > 0);
     if (canFirstJump) {
       this.executeFirstJump();
+      if (spawnBearOnJump) this.pushJelly(PLAYER_X + 156, s.y + 88, 'bear');
       return true;
     }
-    if (s.jumps < 2) {
+    if (s.jumps < maxJumps) {
       s.sliding = false;
       s.onGround = false;
-      s.jumps = 2;
+      s.jumps += 1;
       s.jumpBufferMs = 0;
-      s.vy = 795;
+      s.vy = s.jumps >= 3 ? 820 : 795;
       s.spinMs = 430;
       this.burstSparks(PLAYER_X, GROUND_Y - s.y - 44, '#fde047', 10);
-      this.addPopup(PLAYER_X + 18, GROUND_Y - s.y - 96, '2단 점프!', '#7effe8');
+      this.addPopup(PLAYER_X + 18, GROUND_Y - s.y - 96, s.jumps >= 3 ? '★ 3단 슈퍼점프!' : '2단 점프!', '#7effe8');
+      if (spawnBearOnJump) this.pushJelly(PLAYER_X + 156, s.y + 102, 'wing_bear');
       this.emit({ type: 'jump', noteIndex: 6, bonus: true, x: PLAYER_X, y: GROUND_Y - s.y });
       return true;
     }
@@ -572,7 +578,47 @@ export class StarRun {
     return this.chunkBag.pop();
   }
 
+  spawnCustomModChunk(mod) {
+    let x = Math.max(this.spawnCursorX, 740);
+    this.pushRunwayJellies(x, x + 72, 0);
+    x += 72;
+    for (let i = 0; i < mod.grid.length; i++) {
+      const tile = mod.grid[i];
+      const tx = x + i * 112;
+      if (tile === 1) {
+        this.obstacles.push({ x: tx, w: 54, h: 66, kind: 'low', smashed: false, vx: 0, vy: 0, rot: 0 });
+        this.pushJelly(tx - 32, 92, 'jelly');
+        this.pushJelly(tx, 134, 'gold_bear');
+        this.pushJelly(tx + 32, 92, 'jelly');
+      } else if (tile === 2) {
+        this.obstacles.push({ x: tx, w: 102, h: 215, clearance: 80, kind: 'high', variant: 'plasma', smashed: false, vx: 0, vy: 0, rot: 0 });
+        this.pushJelly(tx - 24, 34, 'bear');
+        this.pushJelly(tx + 24, 34, 'bear');
+      } else if (tile === 3) {
+        this.springs.push({ x: tx - 24, elev: 0, bounceMs: 0 });
+        this.pushJelly(tx + 24, 185, 'wing_bear');
+        this.pushJelly(tx + 62, 235, 'wing_bear');
+      } else if (tile === 4) {
+        this.platforms.push({ x: tx - 46, w: 104, elev: 126 });
+        this.pushJelly(tx - 18, 164, 'gold_bear');
+        this.pushJelly(tx + 20, 164, 'bear');
+      } else if (tile === 5) {
+        this.pushJelly(tx, 76, i % 3 === 0 ? this.pickSpecialItem() : 'wing_bear');
+        this.pushJelly(tx + 34, 42, 'bear');
+      } else {
+        this.pushJelly(tx, 36, 'jelly');
+      }
+    }
+    this.spawnCursorX = x + mod.grid.length * 112 + 80;
+  }
+
   spawnNextChunk() {
+    const mod = getActiveMod(this.profile, 'starrun');
+    if (mod && this.chunksSpawned % 2 === 0 && mod.grid.some(v => v > 0)) {
+      this.chunksSpawned += 1;
+      this.spawnCustomModChunk(mod);
+      return;
+    }
     let x = Math.max(this.spawnCursorX, 740);
     const id = this.nextChunkId();
 
@@ -804,11 +850,23 @@ export class StarRun {
       this.emit({ type: 'shield-block', x: PLAYER_X, y: GROUND_Y - s.y - 45 });
       return;
     }
+    const mod = getActiveMod(this.profile, 'starrun');
+    const hitRule = mod?.rules?.[1] ?? 0;
+    const actualCost = hitRule === 1 ? Math.max(4, Math.ceil(cost * 0.5)) : cost;
     s.invulnMs = 1200;
     s.hurtMs = 420;
     s.combo = 0;
-    s.energy = Math.max(0, s.energy - cost);
-    this.addPopup(PLAYER_X, GROUND_Y - s.y - 90, `-${cost}`, '#fb7185');
+    s.energy = Math.max(0, s.energy - actualCost);
+    if (hitRule === 1 && s.energy > 0) {
+      s.vy = 720;
+      s.y = Math.max(s.y, 12);
+      s.onGround = false;
+      this.addPopup(PLAYER_X, GROUND_Y - s.y - 116, '★ 반동 도약!', '#7effe8');
+    } else if (hitRule === 2 && s.energy > 0) {
+      s.magnetMs = Math.max(s.magnetMs, 3200);
+      this.addPopup(PLAYER_X, GROUND_Y - s.y - 116, '★ 자석 보호파!', '#e9d5ff');
+    }
+    this.addPopup(PLAYER_X, GROUND_Y - s.y - 90, `-${actualCost}`, '#fb7185');
     if (s.energy <= 0) {
       this.finishRun();
     } else {
@@ -856,8 +914,10 @@ export class StarRun {
       s.bannerMs = 2800;
     }
 
+    const mod = getActiveMod(this.profile, 'starrun');
+    const physRule = mod?.rules?.[2] ?? 0;
     const stageBonus = s.stage * 14;
-    const speedMult = s.bonusMs > 0 ? 1.56 : s.blastMs > 0 ? 1.74 : 1;
+    const speedMult = (s.bonusMs > 0 ? 1.56 : s.blastMs > 0 ? 1.74 : 1) * (physRule === 2 ? 1.18 : 1);
     const ramp = Math.min(tune.maxSpeed - tune.baseSpeed, s.distance * 0.012 + stageBonus);
     s.speed = (tune.baseSpeed + ramp) * speedMult;
     const dx = s.speed * dt;
@@ -893,7 +953,8 @@ export class StarRun {
 
       if (s.y > floorY || s.vy > 0) {
         s.onGround = false;
-        s.vy -= 2340 * dt;
+        const grav = physRule === 1 ? 1580 : 2340;
+        s.vy -= grav * dt;
         s.y += s.vy * dt;
       }
 
@@ -1084,7 +1145,8 @@ export class StarRun {
           this.emit({ type: 'pickup', x: px, y: py, callout: false });
         } else {
           const isBear = j.kind === 'bear' || j.kind === 'gold_bear' || j.kind === 'wing_bear';
-          const pts = j.kind === 'wing_bear' ? 72 : j.kind === 'bear' ? 42 : j.kind === 'gold_bear' ? 28 : 14;
+          const basePts = j.kind === 'wing_bear' ? 72 : j.kind === 'bear' ? 42 : j.kind === 'gold_bear' ? 28 : 14;
+          const pts = physRule === 2 ? Math.round(basePts * 1.4) : basePts;
           s.score += pts + (s.bonusMs > 0 ? 8 : 0);
           s.jellies += 1;
           if (isBear) s.bearCount += 1;
@@ -1676,6 +1738,7 @@ export class StarRunRenderer {
 
     // Active Power-Up & Companion Pet Skill Cooldown Chips
     const buffs = [];
+    if (getActiveMod(this.profile, 'starrun')) buffs.push(['★ 우주 재설계 ON', '#059669']);
     if (s.partyMs > 0) buffs.push([`곰젤리파티 ${(s.partyMs / 1000).toFixed(1)}초`, '#db2777']);
     if (s.blastMs > 0) buffs.push([`광속 ${(s.blastMs / 1000).toFixed(1)}초`, '#0284c7']);
     if (s.giantMs > 0) buffs.push([`거대화 ${(s.giantMs / 1000).toFixed(1)}초`, '#ea580c']);

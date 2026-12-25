@@ -115,7 +115,7 @@ function normalizeProgression(parsed, dateStr) {
   let daily = emptyDaily(dateStr);
   if (parsed?.daily && parsed.daily.date === dateStr) {
     const raw = parsed.daily;
-    const validModes = ['starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
+    const validModes = ['starcode', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
     daily = {
       date: dateStr,
       modes: Array.isArray(raw.modes) ? [...new Set(raw.modes.filter(m => validModes.includes(m)))] : [],
@@ -270,6 +270,12 @@ export function claimDailyChest(profile, dateStr = todayKey()) {
 export function getModeMastery(profile, arcade, mode) {
   const rec = readFunRecords(profile);
   const prog = profile?.data?.progress ?? {};
+  if (mode === 'starcode') {
+    const pStars = rec.starcode?.bestStars ?? 0;
+    const mods = rec.starcode?.modsCreated ?? 0;
+    const stars = (pStars >= 18 || (pStars >= 9 && mods >= 2)) ? 3 : (pStars >= 9 || mods >= 1) ? 2 : pStars >= 3 ? 1 : 0;
+    return { stars, summary: (pStars > 0 || mods > 0) ? `퍼즐★${pStars} · 설계${mods}` : '목표 코딩·재설계' };
+  }
   if (mode === 'starrun') {
     const best = Math.max(rec.starrun?.best ?? 0, arcade?.starrun?.best ?? 0);
     const cons = Math.max(rec.starrun?.maxConstellations ?? 0, arcade?.starrun?.maxConstellations ?? 0);
@@ -324,14 +330,14 @@ export function getModeMastery(profile, arcade, mode) {
 }
 
 export function getTotalMasteryStars(profile, arcade = null) {
-  const modes = ['starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
+  const modes = ['starcode', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
   let total = 0;
   const byMode = {};
   for (const m of modes) {
     byMode[m] = getModeMastery(profile, arcade, m);
     total += byMode[m].stars;
   }
-  return { total, max: 27, byMode };
+  return { total, max: 30, byMode };
 }
 
 export function drawCompanionPet(ctx, petId, cx, cy, timeMs = 0, scale = 1) {
@@ -373,6 +379,12 @@ export function drawCompanionPet(ctx, petId, cx, cy, timeMs = 0, scale = 1) {
 
 export function drawModeCompanion(ctx, mode, arcade, views, petId, timeMs = 0) {
   if (!ctx || !petId || petId === 'none' || !arcade) return false;
+  if (mode === 'starcode') {
+    const pStars = rec.starcode?.bestStars ?? 0;
+    const mods = rec.starcode?.modsCreated ?? 0;
+    const stars = (pStars >= 18 || (pStars >= 9 && mods >= 2)) ? 3 : (pStars >= 9 || mods >= 1) ? 2 : pStars >= 3 ? 1 : 0;
+    return { stars, summary: (pStars > 0 || mods > 0) ? `퍼즐★${pStars} · 설계${mods}` : '목표 코딩·재설계' };
+  }
   if (mode === 'starrun') {
     const s = arcade.starrun?.state;
     if (!s || s.over) return false;

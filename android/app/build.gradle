@@ -1,5 +1,22 @@
+import java.util.Base64
+
 plugins {
     id 'com.android.application'
+}
+
+def resolveReleaseKeystore() {
+    def explicit = System.getenv("UJU_KEYSTORE_PATH") ?: project.findProperty("UJU_KEYSTORE_PATH")
+    if (explicit) {
+        return file(explicit)
+    }
+    def b64File = rootProject.file("uju-release.jks.b64")
+    if (b64File.exists()) {
+        def outJks = new File(project.buildDir, "keystore/uju-release.jks")
+        outJks.parentFile.mkdirs()
+        outJks.bytes = Base64.mimeDecoder.decode(b64File.getText("UTF-8"))
+        return outJks
+    }
+    return null
 }
 
 android {
@@ -8,17 +25,22 @@ android {
 
     defaultConfig {
         applicationId "io.github.choigoyoon.woojugame"
-        minSdk 24
+        minSdk 21
         targetSdk 34
-        versionCode 3
-        versionName "1.0.2"
+        versionCode 4
+        versionName "1.0.3"
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {
         release {
-            def ksPath = System.getenv("UJU_KEYSTORE_PATH") ?: project.findProperty("UJU_KEYSTORE_PATH")
-            if (ksPath) {
-                storeFile file(ksPath)
+            def ksFile = resolveReleaseKeystore()
+            if (ksFile != null) {
+                storeFile ksFile
                 storePassword(System.getenv("UJU_KEYSTORE_PASS") ?: project.findProperty("UJU_KEYSTORE_PASS") ?: "ujustar2026")
                 keyAlias(System.getenv("UJU_KEY_ALIAS") ?: project.findProperty("UJU_KEY_ALIAS") ?: "ujustar")
                 keyPassword(System.getenv("UJU_KEY_PASS") ?: project.findProperty("UJU_KEY_PASS") ?: "ujustar2026")
@@ -33,12 +55,22 @@ android {
         release {
             minifyEnabled false
             shrinkResources false
-            if ((System.getenv("UJU_KEYSTORE_PATH") ?: project.findProperty("UJU_KEYSTORE_PATH")) != null) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig signingConfigs.release
         }
         debug {
             applicationIdSuffix ".debug"
+        }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += [
+                'META-INF/*.version',
+                'META-INF/com/android/build/gradle/*',
+                'META-INF/version-control-info.textproto',
+                'META-INF/services/*',
+                'DebugProbesKt.bin'
+            ]
         }
     }
 

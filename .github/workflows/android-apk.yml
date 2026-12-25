@@ -33,28 +33,21 @@ jobs:
       - name: Stage standalone offline game bundle & icons
         run: npm run stage:android
 
-      - name: Generate release keystore & assemble signed APK
+      - name: Assemble signed APK using permanent release keystore
         env:
           UJU_KEYSTORE_PASS: ujustar2026
           UJU_KEY_ALIAS: ujustar
           UJU_KEY_PASS: ujustar2026
         run: |
-          export UJU_KEYSTORE_PATH="${RUNNER_TEMP}/uju-release.jks"
-          keytool -genkeypair -v \
-            -keystore "$UJU_KEYSTORE_PATH" \
-            -alias "$UJU_KEY_ALIAS" \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "$UJU_KEYSTORE_PASS" \
-            -keypass "$UJU_KEY_PASS" \
-            -dname "CN=Uju Star Arcade, OU=Family Studio, O=UjuPapa, L=Seoul, S=Seoul, C=KR"
           cd android
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../dist/uju-star-arcade.apk
 
-      - name: Verify APK v2/v3 signature & embedded assets
+      - name: Verify APK v1/v2/v3 signature, fixed cert fingerprint & embedded assets
         run: |
           APKSIGNER="$(ls -1 ${ANDROID_HOME}/build-tools/*/apksigner | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --verbose dist/uju-star-arcade.apk
+          "$APKSIGNER" verify --min-sdk-version 21 --verbose --print-certs dist/uju-star-arcade.apk | tee "${RUNNER_TEMP}/apk-cert.txt"
+          grep -q "94eb24f9ec77cac50e7a3fedc3829949f49e037d2c209057fde34fbee5528a0a" "${RUNNER_TEMP}/apk-cert.txt"
           unzip -l dist/uju-star-arcade.apk | grep "assets/index.html"
           unzip -l dist/uju-star-arcade.apk | grep "assets/assets/sprites.webp"
 
@@ -73,6 +66,6 @@ jobs:
             gh release upload "$TAG" dist/uju-star-arcade.apk --clobber
           else
             gh release create "$TAG" dist/uju-star-arcade.apk \
-              --title "우주 스타 특급 오락실 Android APK (v1.0.0)" \
-              --notes "스마트폰·태블릿에서 인터넷 없이 100% 오프라인으로 실행되는 정식 서명 Android 설치 파일(uju-star-arcade.apk)입니다."
+              --title "우주 스타 특급 오락실 Android APK" \
+              --notes "스마트폰·태블릿에서 인터넷 없이 100% 오프라인으로 실행되는 정식 고정 서명 Android 설치 파일(uju-star-arcade.apk)입니다."
           fi

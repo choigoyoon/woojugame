@@ -15,7 +15,7 @@ await cp(new URL('privacy.html', root), new URL('privacy.html', androidAssets));
 await cp(new URL('dist/assets/', root), new URL('assets/', androidAssets), { recursive: true });
 
 await cp(new URL('icons/maskable-512.png', root), new URL('ic_launcher_fg.png', drawableDir));
-await cp(new URL('icons/icon-512.png', root), new URL('ic_launcher.png', mipmapDir));
-await cp(new URL('icons/icon-512.png', root), new URL('ic_launcher_round.png', mipmapDir));
+await cp(new URL('icons/icon-192.png', root), new URL('ic_launcher.png', mipmapDir));
+await cp(new URL('icons/icon-192.png', root), new URL('ic_launcher_round.png', mipmapDir));
 
 console.log('Staged standalone bundle & icons into android/app/src/main/');

@@ -24,16 +24,24 @@ export const BURST_REWARDS = Object.freeze({
   plaza: { badge: '스타 자석 레이더 찬스', rewardText: '목표 부품 1개 즉시 자석 수거 + 가속!' },
 });
 
-function wrapTwoLines(text, maxChars = 23) {
+function wrapLines(text, maxChars = 25) {
   const safe = text.replace(/\[\s*\?\s*\]/g, '[\u00A0?\u00A0]');
-  if (safe.length <= maxChars) return [safe, ''];
-  const mid = Math.min(safe.length - 1, maxChars);
-  let split = safe.lastIndexOf(' ', mid);
-  if (split < 8) {
-    const bracket = safe.indexOf('[\u00A0?\u00A0]');
-    split = bracket >= 8 && bracket <= mid ? bracket : mid;
+  const words = safe.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) {
+      cur = w;
+    } else if (cur.length + 1 + w.length <= maxChars) {
+      cur += ' ' + w;
+    } else {
+      lines.push(cur);
+      cur = w;
+    }
   }
-  return [safe.slice(0, split).trim(), safe.slice(split).trim()];
+  if (cur) lines.push(cur);
+  if (lines.length <= 3) return lines;
+  return [lines[0], lines[1], lines.slice(2).join(' ')];
 }
 
 export class WordBurstDirector {
@@ -84,6 +92,7 @@ export class WordBurstDirector {
       ...q,
       phase: 'ask',
       wrongIndex: -1,
+      triedWrong: [],
       interacted: false,
       outsideTaps: 0,
       timerMs: limitMs,
@@ -137,14 +146,17 @@ export class WordBurstDirector {
       const calloutTxt = overcameReview ? `★ 약점 완벽 극복! ${c.badge}!` : `★ 정답! ${c.badge}!`;
       return { type: 'power-up', coins: bonusCoins, firstTry, overcameReview, callout: [calloutTxt, '#fde047'], ...fx };
     }
+    if (!Array.isArray(c.triedWrong)) c.triedWrong = [];
+    if (!c.triedWrong.includes(index)) c.triedWrong.push(index);
     if (c.phase === 'ask') {
       recordCurriculumResult(this.profile, c.id, false);
       c.phase = 'hint';
       c.wrongIndex = index;
-      c.timerMs = Math.max(c.timerMs, 10000);
+      c.timerMs = Math.max(c.timerMs, 15000);
       return { type: 'puzzle-miss' };
     }
     c.wrongIndex = index;
+    c.timerMs = Math.max(c.timerMs, 12000);
     return { type: 'puzzle-miss' };
   }
 
@@ -385,26 +397,32 @@ export class WordBurstDirector {
     a.rect(582, 278, 56, 52, '#0284c7', 16, '#fde047', 2.4);
     a.label('♪', 610, 304, 24, '#ffffff', '#141026');
 
+    const revealAnswer = cCard.phase === 'win' || (cCard.triedWrong?.length ?? 0) >= 2;
     const titleLine =
       cCard.phase === 'win' ? `✓ 정답! ${cCard.badge} 발동!`
-      : cCard.phase === 'hint' ? '정답 힌트가 켜졌어요! 반짝이는 정답을 눌러 보세요!'
+      : revealAnswer ? '정답이 열렸어요! 초록색 정답을 확인해 보세요!'
+      : cCard.phase === 'hint' ? '아래 생각 단서를 읽고 남은 두 보기 중 추론해 보세요!'
       : `${cCard.reason} · 맞히면 ${cCard.badge}!`;
-    a.counter(titleLine, 154, 334, 416, 16, '#fde047', 'left');
+    a.counter(titleLine, 154, 334, 416, 15.5, '#fde047', 'left');
 
     a.rect(68, 376, 584, 136, '#eff6ff', 24, '#0284c7', 3);
-    const [line1, line2] = wrapTwoLines(cCard.q, 23);
-    if (line2) {
-      a.counter(line1, 360, 424, 544, 23.5, '#0f172a');
-      a.counter(line2, 360, 468, 544, 23.5, '#0f172a');
+    const qLines = wrapLines(cCard.q, 26);
+    if (qLines.length >= 3) {
+      a.counter(qLines[0], 360, 408, 548, 20, '#0f172a');
+      a.counter(qLines[1], 360, 444, 548, 20, '#0f172a');
+      a.counter(qLines[2], 360, 480, 548, 20, '#0f172a');
+    } else if (qLines.length === 2) {
+      a.counter(qLines[0], 360, 424, 548, 22.5, '#0f172a');
+      a.counter(qLines[1], 360, 468, 548, 22.5, '#0f172a');
     } else {
-      a.counter(line1, 360, 444, 544, 25, '#0f172a');
+      a.counter(qLines[0] ?? '', 360, 444, 548, 24.5, '#0f172a');
     }
 
     for (let i = 0; i < 3; i++) {
       const bx = 76, by = 532 + i * 102, bw = 568, bh = 88;
       const isCorrect = i === cCard.correctIndex;
-      const isWrong = i === cCard.wrongIndex;
-      const showHint = (cCard.phase === 'hint' || cCard.phase === 'win') && isCorrect;
+      const isWrong = (cCard.triedWrong ?? []).includes(i) || i === cCard.wrongIndex;
+      const showHint = revealAnswer && isCorrect;
 
       const fill = showHint ? '#dcfce7' : isWrong ? '#f1f5f9' : '#ffffff';
       const stroke = showHint ? '#10b981' : isWrong ? '#94a3b8' : '#1e293b';
@@ -414,9 +432,9 @@ export class WordBurstDirector {
 
       const numFill = showHint ? '#10b981' : isWrong ? '#94a3b8' : sMeta.color;
       a.ellipse(bx + 46, by + 44, 24, 24, numFill, '#141026', 2.6);
-      a.label(showHint ? '✓' : String(i + 1), bx + 46, by + 45, 20, '#ffffff', '#141026');
+      a.label(showHint ? '✓' : isWrong ? '×' : String(i + 1), bx + 46, by + 45, 20, '#ffffff', '#141026');
 
-      a.counter(cCard.options[i], bx + 92, by + 45, bw - 196, 24.5, isWrong ? '#94a3b8' : '#0f172a', 'left');
+      a.counter(cCard.options[i], bx + 92, by + 45, showHint ? bw - 214 : bw - 116, 22.5, isWrong ? '#94a3b8' : '#0f172a', 'left');
       if (showHint) {
         a.rect(bx + bw - 116, by + 24, 96, 40, '#10b981', 14, '#141026', 2.2);
         a.label('★ 정답!', bx + bw - 68, by + 44, 16, '#ffffff', '#141026');
@@ -424,7 +442,7 @@ export class WordBurstDirector {
     }
 
     a.rect(68, 846, 584, 68, cCard.phase === 'hint' ? '#fef3c7' : '#0f172a', 20, cCard.phase === 'hint' ? '#f59e0b' : '#38bdf8', 2.5);
-    const footerTxt = cCard.phase === 'hint' ? `★ 풀이: ${cCard.tip}` : `★ 보상: ${cCard.rewardText}`;
+    const footerTxt = cCard.phase === 'hint' ? `★ 생각 단서: ${cCard.tip}` : `★ 보상: ${cCard.rewardText}`;
     a.counter(footerTxt, 360, 874, 548, 16, cCard.phase === 'hint' ? '#92400e' : '#7dd3fc');
 
     if (cCard.phase !== 'win') {

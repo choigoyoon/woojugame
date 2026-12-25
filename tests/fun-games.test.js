@@ -752,6 +752,7 @@ test('270-question 3-subject Curriculum Engine enforces spaced review, subject f
   }
 
   const allIds = new Set();
+  const allQuestions = new Set();
   for (const band of ['7-8', '9-10', '11']) {
     const pool = CURRICULUM_BANK[band];
     assert.equal(pool.length, 90, `${band} has 90 questions`);
@@ -761,15 +762,18 @@ test('270-question 3-subject Curriculum Engine enforces spaced review, subject f
     }
     for (const item of pool) {
       assert.ok(!allIds.has(item.id), `unique id ${item.id}`);
+      assert.ok(!allQuestions.has(item.q), `unique question text ${item.id}`);
       allIds.add(item.id);
+      allQuestions.add(item.q);
       assert.equal(item.choices.length, 3);
       assert.equal(new Set(item.choices).size, 3, `distinct choices for ${item.id}`);
       assert.ok(item.stage >= 1 && item.stage <= 5);
-      assert.ok(item.tip.length >= 10);
+      assert.ok(item.tip.length >= 14);
       assert.ok(!forbidden.test(item.cat + ' ' + item.q + ' ' + item.tip + ' ' + item.choices.join(' ')), item.id);
     }
   }
   assert.equal(allIds.size, 270);
+  assert.equal(allQuestions.size, 270);
 
   const p = new Profile(memory());
   p.setAgeBand('9-10');
@@ -1079,37 +1083,54 @@ test('StarCode solves all 16 codeSpark visual block-coding stages at 3-star par 
   const noopCtx = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
   const sc = new StarCodeDirector(noopCtx, p, null, app);
 
-  // 1. Prove ALL 16 codeSpark Puzzle Stages clear at ★★★ (3-Star Optimal Block Par)!
-  const optimalPrograms = [
-    // Ch 1: Sequencing
-    [{ kind: 'walk' }, { kind: 'walk' }, { kind: 'walk' }],
-    [{ kind: 'walk' }, { kind: 'jump' }, { kind: 'walk' }],
-    [{ kind: 'walk' }, { kind: 'blast' }, { kind: 'walk' }, { kind: 'walk' }],
-    [{ kind: 'walk' }, { kind: 'jump' }, { kind: 'blast' }, { kind: 'walk' }, { kind: 'walk' }],
-    // Ch 2: Loops
-    [{ kind: 'loop', times: 4, body: ['walk'] }],
-    [{ kind: 'loop', times: 3, body: ['jump'] }],
-    [{ kind: 'loop', times: 3, body: ['blast', 'walk'] }],
-    [{ kind: 'loop', times: 3, body: ['jump'] }, { kind: 'walk' }],
-    // Ch 3: Switches & Warp Portals
-    [{ kind: 'blast' }, { kind: 'loop', times: 4, body: ['walk'] }],
-    [{ kind: 'jump' }, { kind: 'blast' }, { kind: 'loop', times: 2, body: ['walk'] }],
-    [{ kind: 'turn' }, { kind: 'walk' }, { kind: 'turn' }, { kind: 'loop', times: 4, body: ['walk'] }],
-    [{ kind: 'blast' }, { kind: 'loop', times: 4, body: ['walk'] }, { kind: 'walk' }],
-    // Ch 4: Smart Conditionals
-    [{ kind: 'loop', times: 4, body: ['sense_jump'] }],
-    [{ kind: 'loop', times: 4, body: ['sense_blast'] }],
-    [{ kind: 'sense_blast' }, { kind: 'loop', times: 3, body: ['sense_jump'] }, { kind: 'walk' }],
-    [{ kind: 'loop', times: 2, body: ['sense_blast'] }, { kind: 'loop', times: 4, body: ['sense_jump'] }],
+  // 1. Prove ALL 16 Algorithmic Thinking Puzzle Stages clear at ★★★ (with strict slot limits, keys, toggle bridges, ceiling arches, and ƒ subroutines)!
+  const optimalSolutions = [
+    // Ch 1: Spatial Deduction, Backtracking & Line-of-Sight
+    { prog: [{ kind: 'jump' }, { kind: 'turn' }, { kind: 'jump' }, { kind: 'walk' }] },
+    { prog: [{ kind: 'jump' }, { kind: 'blast' }, { kind: 'walk' }, { kind: 'jump' }] },
+    { prog: [{ kind: 'blast' }, { kind: 'walk' }, { kind: 'blast' }, { kind: 'jump' }] },
+    { prog: [{ kind: 'jump' }, { kind: 'turn' }, { kind: 'jump' }, { kind: 'jump' }] },
+    // Ch 2: Strict Slot Compression
+    { prog: [{ kind: 'loop', times: 3, body: ['blast', 'jump'] }] },
+    { prog: [{ kind: 'loop', times: 3, body: ['jump'] }, { kind: 'turn' }, { kind: 'loop', times: 4, body: ['walk'] }] },
+    { prog: [{ kind: 'loop', times: 3, body: ['blast', 'walk'] }, { kind: 'loop', times: 2, body: ['jump'] }] },
+    { prog: [{ kind: 'loop', times: 2, body: ['jump'] }, { kind: 'turn' }, { kind: 'loop', times: 4, body: ['jump'] }] },
+    // Ch 3: Subroutine ƒ + Toggle Switches + Bidirectional Portals
+    { fn: ['blast', 'walk', 'jump'], prog: [{ kind: 'loop', times: 3, body: ['call_fn'] }] },
+    { prog: [{ kind: 'turn' }, { kind: 'loop', times: 2, body: ['jump'] }, { kind: 'turn' }, { kind: 'loop', times: 4, body: ['walk'] }] },
+    { fn: ['blast', 'walk', 'walk'], prog: [{ kind: 'loop', times: 2, body: ['call_fn'] }, { kind: 'turn' }, { kind: 'loop', times: 4, body: ['walk'] }] },
+    { fn: ['blast', 'walk', 'jump'], prog: [{ kind: 'loop', times: 2, body: ['call_fn'] }, { kind: 'turn' }, { kind: 'jump' }] },
+    // Ch 4: Smart Conditionals + Ceiling Arches + Subroutines
+    { prog: [{ kind: 'loop', times: 3, body: ['sense_jump'] }, { kind: 'turn' }, { kind: 'loop', times: 2, body: ['sense_jump'] }] },
+    { prog: [{ kind: 'loop', times: 3, body: ['sense_blast', 'sense_jump'] }] },
+    { fn: ['sense_blast', 'sense_jump', 'sense_blast'], prog: [{ kind: 'loop', times: 2, body: ['call_fn'] }, { kind: 'turn' }, { kind: 'loop', times: 3, body: ['sense_jump'] }] },
+    { fn: ['sense_blast', 'sense_jump', 'sense_jump'], prog: [{ kind: 'loop', times: 2, body: ['call_fn'] }, { kind: 'turn' }, { kind: 'walk' }] },
   ];
 
+  // Verify anti-brute-force guardrails: sealed goal rejects early arrival, slot budget blocks spam, and clue unlocks only after 2 failed attempts!
   sc.open('puzzle');
+  sc.selectStage(0); // 1-1: start=2, sealed goal=1, key=4
+  assert.equal(sc.act('puz-hint').type, 'locked', 'clue locked before 2 experiment attempts');
+  sc.program = [{ kind: 'turn' }, { kind: 'walk' }]; // walks onto goal=1 without key=4!
+  sc.startRun();
+  for (let s = 0; s < 10 && sc.world.status === 'running'; s++) sc.update(360);
+  assert.equal(sc.world.status, 'stuck', 'sealed goal rejects arrival without collecting key');
+  sc.startRun();
+  for (let s = 0; s < 10 && sc.world.status === 'running'; s++) sc.update(360);
+  assert.equal(sc.clueOpen, true, 'progressive thinking clue auto-unlocks after 2 failed runs');
+
+  sc.selectStage(4); // 2-1: maxSlots = 1
+  assert.equal(sc.addCommand('walk').type, 'pickup');
+  assert.equal(sc.addCommand('walk').type, 'locked', 'strict 1-slot budget blocks brute-force command spam');
+
   for (let idx = 0; idx < 16; idx++) {
     sc.selectStage(idx);
-    sc.program = structuredClone(optimalPrograms[idx]);
+    sc.fnBody = [...(optimalSolutions[idx].fn ?? [])];
+    sc.program = structuredClone(optimalSolutions[idx].prog);
+    assert.ok(sc.program.length <= sc.maxMainSlots, `stage ${PUZZLE_STAGES[idx].code} fits maxSlots`);
     sc.startRun();
-    for (let step = 0; step < 30 && sc.world.status === 'running'; step++) {
-      sc.update(380);
+    for (let step = 0; step < 40 && sc.world.status === 'running'; step++) {
+      sc.update(360);
     }
     assert.equal(sc.world.status, 'won', `stage ${PUZZLE_STAGES[idx].code} cleared`);
     assert.equal(sc.world.earnedStars, 3, `stage ${PUZZLE_STAGES[idx].code} earned 3-star par`);

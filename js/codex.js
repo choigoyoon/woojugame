@@ -7,16 +7,24 @@ import { drawBg, drawSpriteFit, ensureSprites } from './sprites.js';
 
 const PAGE_SIZE = 4;
 
-function wrapTwo(text, maxChars = 25) {
+function wrapLines(text, maxChars = 26) {
   const safe = text.replace(/\[\s*\?\s*\]/g, '[\u00A0?\u00A0]');
-  if (safe.length <= maxChars) return [safe, ''];
-  const mid = Math.min(safe.length - 1, maxChars);
-  let split = safe.lastIndexOf(' ', mid);
-  if (split < 8) {
-    const br = safe.indexOf('[\u00A0?\u00A0]');
-    split = br >= 8 && br <= mid ? br : mid;
+  const words = safe.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (!cur) {
+      cur = w;
+    } else if (cur.length + 1 + w.length <= maxChars) {
+      cur += ' ' + w;
+    } else {
+      lines.push(cur);
+      cur = w;
+    }
   }
-  return [safe.slice(0, split).trim(), safe.slice(split).trim()];
+  if (cur) lines.push(cur);
+  if (lines.length <= 3) return lines;
+  return [lines[0], lines[1], lines.slice(2).join(' ')];
 }
 
 export class CodexDirector {
@@ -118,6 +126,7 @@ export class CodexDirector {
       courseKind,
       phase: 'ask',
       wrongIndex: -1,
+      triedWrong: [],
       winMs: 0,
     };
     this.audio?.speak(q.q.replace('[ ? ]', '빈칸'), 'friend');
@@ -200,6 +209,8 @@ export class CodexDirector {
       const msg = c.isReview && firstTry ? `★ 약점 완벽 극복! +${coins} 코인!` : `★ 도감 마스터! +${coins} 코인!`;
       return { type: 'power-up', coins, callout: [msg, '#fde047'], x: 360, y: 540 };
     }
+    if (!Array.isArray(c.triedWrong)) c.triedWrong = [];
+    if (!c.triedWrong.includes(index)) c.triedWrong.push(index);
     if (c.phase === 'ask') {
       recordCurriculumResult(this.profile, c.id, false);
       c.phase = 'hint';
@@ -207,7 +218,8 @@ export class CodexDirector {
       this.audio?.speak(c.tip, 'friend');
       return { type: 'puzzle-miss' };
     }
-    return { type: 'select' };
+    c.wrongIndex = index;
+    return { type: 'puzzle-miss' };
   }
 
   handleAcademyPrimary() {
@@ -604,38 +616,44 @@ export class CodexDirector {
     a.rect(582, 278, 56, 52, '#0284c7', 16, '#fde047', 2.4);
     a.label('♪', 610, 304, 24, '#ffffff', '#141026');
 
+    const revealAnswer = cCard.phase === 'win' || (cCard.triedWrong?.length ?? 0) >= 2;
     const titleLine = isPlace
       ? (cCard.prevNote || '현재 실력에 딱 맞는 난이도를 찾는 진단 문항이에요!')
       : cCard.phase === 'win' ? '✓ 정답! 도감 마스터에 기록되었어요!'
-      : cCard.phase === 'hint' ? '핵심 풀이를 읽고 반짝이는 정답을 눌러 보세요!'
+      : revealAnswer ? '정답이 열렸어요! 초록색 정답을 확인해 보세요!'
+      : cCard.phase === 'hint' ? '아래 생각 단서를 읽고 남은 두 보기 중 추론해 보세요!'
       : cCard.isReview ? '아까 헷갈렸던 개념이에요! 맞히면 약점 극복 +15 코인!' : '첫 시도에 맞히면 도감 등록 + 10 코인!';
     a.counter(titleLine, 154, 334, 416, 15, '#fde047', 'left');
 
     a.rect(68, 376, 584, 136, '#eff6ff', 24, '#0284c7', 3);
-    const [l1, l2] = wrapTwo(cCard.q, 23);
-    if (l2) {
-      a.counter(l1, 360, 424, 544, 23.5, '#0f172a');
-      a.counter(l2, 360, 468, 544, 23.5, '#0f172a');
+    const qLines = wrapLines(cCard.q, 26);
+    if (qLines.length >= 3) {
+      a.counter(qLines[0], 360, 408, 548, 20, '#0f172a');
+      a.counter(qLines[1], 360, 444, 548, 20, '#0f172a');
+      a.counter(qLines[2], 360, 480, 548, 20, '#0f172a');
+    } else if (qLines.length === 2) {
+      a.counter(qLines[0], 360, 424, 548, 22.5, '#0f172a');
+      a.counter(qLines[1], 360, 468, 548, 22.5, '#0f172a');
     } else {
-      a.counter(l1, 360, 444, 544, 25, '#0f172a');
+      a.counter(qLines[0] ?? '', 360, 444, 548, 24.5, '#0f172a');
     }
 
     for (let i = 0; i < 3; i++) {
       const bx = 76, by = 532 + i * 102, bw = 568, bh = 88;
       const isCorrect = i === cCard.correctIndex;
-      const isWrong = i === cCard.wrongIndex;
+      const isWrong = (cCard.triedWrong ?? []).includes(i) || i === cCard.wrongIndex;
+      const showHint = revealAnswer && isCorrect;
       let fill = '#ffffff', border = '#1e293b', textCol = '#0f172a', numFill = sMeta.color;
-      if (cCard.phase === 'win' && isCorrect) {
-        fill = '#dcfce7'; border = '#059669'; numFill = '#10b981';
-      } else if (cCard.phase === 'hint') {
-        if (isCorrect) { fill = '#dcfce7'; border = '#10b981'; numFill = '#059669'; }
-        else if (isWrong) { fill = '#f1f5f9'; border = '#94a3b8'; textCol = '#94a3b8'; numFill = '#94a3b8'; }
+      if (showHint) {
+        fill = '#dcfce7'; border = '#10b981'; numFill = '#10b981';
+      } else if (isWrong) {
+        fill = '#f1f5f9'; border = '#94a3b8'; textCol = '#94a3b8'; numFill = '#94a3b8';
       }
-      a.rect(bx, by, bw, bh, fill, 22, border, (cCard.phase !== 'ask' && isCorrect) ? 4.5 : 3.2);
+      a.rect(bx, by, bw, bh, fill, 22, border, showHint ? 4.5 : 3.2);
       a.ellipse(bx + 46, by + 44, 24, 24, numFill, '#141026', 2.6);
-      a.label(cCard.phase !== 'ask' && isCorrect ? '✓' : String(i + 1), bx + 46, by + 44, 21, '#ffffff', '#141026');
-      a.counter(cCard.options[i], bx + 92, by + 44, 420, 24.5, textCol, 'left');
-      if (cCard.phase === 'hint' && isCorrect) {
+      a.label(showHint ? '✓' : isWrong ? '×' : String(i + 1), bx + 46, by + 44, 21, '#ffffff', '#141026');
+      a.counter(cCard.options[i], bx + 92, by + 44, showHint ? 356 : 454, 22.5, textCol, 'left');
+      if (showHint && cCard.phase === 'hint') {
         a.rect(bx + bw - 112, by + 26, 92, 36, '#10b981', 18, '#141026', 2.2);
         a.label('★ 정답!', bx + bw - 66, by + 44, 15, '#ffffff', '#141026');
       }
@@ -644,7 +662,7 @@ export class CodexDirector {
     a.rect(68, 842, 584, 56, cCard.phase === 'hint' ? '#fef3c7' : '#0f172a', 18, cCard.phase === 'hint' ? '#f59e0b' : '#38bdf8', 2.2);
     a.counter(
       cCard.phase === 'hint'
-        ? `★ 풀이: ${cCard.tip}`
+        ? `★ 생각 단서: ${cCard.tip}`
         : isPlace
           ? `★ 6문항 맞춤 레벨 진단 (${cCard.stepIndex + 1}/${cCard.stepTotal}) · 아는 만큼 편하게 골라 보세요!`
           : `★ ${sMeta.name} Stage ${cCard.stage} · ${cCard.cat}`,

@@ -106,11 +106,14 @@ button('mod-reset','mod-reset','공식 규칙으로 원래대로 복원',34,1110
 button('mod-play','mod-play','우주가 설계한 게임 지금 플레이',246,1110,440,110);
 for(let i=0;i<4;i++)button('puz-ch-'+i,'puz-ch-'+i,'코딩 챕터 '+(i+1),34+i*166,162,154,46);
 for(let i=0;i<4;i++)button('puz-st-'+i,'puz-st-'+i,'코딩 스테이지 '+(i+1),34+i*166,216,154,48);
-for(let i=0;i<6;i++)button('puz-cmd-'+i,'puz-cmd-'+i,'명령 블록 '+(i+1),30+i*112,680,102,98);
-for(let i=0;i<6;i++)button('puz-slot-'+i,'puz-slot-'+i,'프로그램 슬롯 '+(i+1),44+i*106,840,98,160);
-button('puz-undo','puz-undo','한 칸 삭제',34,1032,146,92);
-button('puz-clear','puz-clear','전체 비우기',192,1032,146,92);
-button('puz-run','puz-run','출발 코드 실행 또는 다음 퍼즐',350,1032,336,92);
+for(let i=0;i<7;i++)button('puz-cmd-'+i,'puz-cmd-'+i,'명령 블록 '+(i+1),28+i*96,678,88,98);
+for(let i=0;i<4;i++)button('puz-slot-'+i,'puz-slot-'+i,'메인 슬롯 '+(i+1),40+i*106,836,96,164);
+button('puz-fn-toggle','puz-fn-toggle','마법함수 조립 모드 전환',480,790,212,44);
+for(let i=0;i<3;i++)button('puz-fn-'+i,'puz-fn-'+i,'마법함수 슬롯 '+(i+1),490+i*66,842,60,156);
+button('puz-undo','puz-undo','한 칸 삭제',34,1030,146,92);
+button('puz-clear','puz-clear','전체 비우기',192,1030,146,92);
+button('puz-run','puz-run','출발 코드 실행 또는 다음 퍼즐',350,1030,336,92);
+button('puz-hint','puz-hint','생각 단서 열기 또는 닫기',544,1147,132,62);
 button('plaza-field','move','광장 이동 조이스틱',0,310,720,970);
 button('fun-field','fun-act','게임 조작 영역',0,112,720,1168);
 button('fun-home','home','오락실 목록으로 돌아가기',132,742,456,66).style.zIndex=3;
@@ -543,7 +546,7 @@ function syncUI(){
         ||!burstOpen&&puzzle&&['choice-0','choice-1','speech'].includes(id)
         ||!burstOpen&&arcade.mode==='runner'&&id==='runner-jump'
         ||!burstOpen&&arcade.mode==='starrun'&&((!funOver&&['star-slide','star-jump'].includes(id))||(funOver&&['fun-field','fun-home'].includes(id)))
-        ||!burstOpen&&arcade.mode==='starcode'&&(id.startsWith('code-tab-')||(starCode.tab==='studio'&&(id.startsWith('mod-game-')||id.startsWith('mod-rule-')||['mod-preset-a','mod-preset-b','mod-clear-grid','mod-canvas','mod-reset','mod-play'].includes(id)||(id.startsWith('mod-brush-')&&Number(id.slice(10))<MOD_SPECS[starCode.targetGame].brushes.length)))||(starCode.tab==='puzzle'&&(id.startsWith('puz-ch-')||id.startsWith('puz-st-')||id.startsWith('puz-cmd-')||id.startsWith('puz-slot-')||['puz-undo','puz-clear','puz-run'].includes(id))))
+        ||!burstOpen&&arcade.mode==='starcode'&&(id.startsWith('code-tab-')||(starCode.tab==='studio'&&(id.startsWith('mod-game-')||id.startsWith('mod-rule-')||['mod-preset-a','mod-preset-b','mod-clear-grid','mod-canvas','mod-reset','mod-play'].includes(id)||(id.startsWith('mod-brush-')&&Number(id.slice(10))<MOD_SPECS[starCode.targetGame].brushes.length)))||(starCode.tab==='puzzle'&&(id.startsWith('puz-ch-')||id.startsWith('puz-st-')||id.startsWith('puz-cmd-')||id.startsWith('puz-slot-')||id.startsWith('puz-fn-')||['puz-fn-toggle','puz-undo','puz-clear','puz-run','puz-hint'].includes(id))))
         ||!burstOpen&&arcade.mode==='plaza'&&(id==='mission-speech'||arcade.plaza.state.phase==='active'&&id==='plaza-field'||['briefing','success'].includes(arcade.plaza.state.phase)&&id==='plaza-start')
         ||!burstOpen&&['merge','breaker','shooter','survivor'].includes(arcade.mode)&&((id==='fun-field'&&!survChoices)||(funOver&&id==='fun-home')||(survChoices&&id.startsWith('perk-')))
         ||['profile','parents'].includes(arcade.mode)&&(center.stage==='shop'&&(id.startsWith('tab-')||id.startsWith('part-')||id==='buy')||center.keypad&&(id.startsWith('digit-')||['erase','confirm','cancel'].includes(id))||center.stage==='dashboard'&&(['bgm','sfx','haptics','limit-cycle','limit-extend','backup-export','backup-import','change-pin'].includes(id)||id.startsWith('age-')||id.startsWith('subj-'))));

@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK & Play Store AAB
 on:
   push:
     branches: [main]
@@ -28,44 +28,62 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: 8.11.1
+
+      - name: Ensure Android 16 (API 36) SDK platform & build-tools are installed
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Stage standalone offline game bundle & icons
         run: npm run stage:android
 
-      - name: Assemble signed APK using permanent release keystore
+      - name: Run full Shift-Left unit, bundle & Java contract test suite
+        run: npm test
+
+      - name: Assemble signed sideload APK & Google Play App Bundle (.aab)
         env:
+          PLAY_UPLOAD_KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_KEYSTORE_PASS: ${{ secrets.PLAY_KEYSTORE_PASS }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASS: ${{ secrets.PLAY_KEY_PASS }}
           UJU_KEYSTORE_PASS: ujustar2026
           UJU_KEY_ALIAS: ujustar
           UJU_KEY_PASS: ujustar2026
         run: |
           cd android
-          gradle assembleRelease --no-daemon
+          gradle assembleRelease bundlePlayRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../dist/uju-star-arcade.apk
+          cp app/build/outputs/bundle/playRelease/app-playRelease.aab ../dist/uju-star-arcade.aab
 
-      - name: Verify APK v1/v2/v3 signature, fixed cert fingerprint & embedded assets
+      - name: Verify APK/AAB signature & embedded offline assets
         run: |
           APKSIGNER="$(ls -1 ${ANDROID_HOME}/build-tools/*/apksigner | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --min-sdk-version 21 --verbose --print-certs dist/uju-star-arcade.apk | tee "${RUNNER_TEMP}/apk-cert.txt"
+          "$APKSIGNER" verify --min-sdk-version 23 --verbose --print-certs dist/uju-star-arcade.apk | tee "${RUNNER_TEMP}/apk-cert.txt"
           grep -q "94eb24f9ec77cac50e7a3fedc3829949f49e037d2c209057fde34fbee5528a0a" "${RUNNER_TEMP}/apk-cert.txt"
-          unzip -l dist/uju-star-arcade.apk | grep "assets/index.html"
-          unzip -l dist/uju-star-arcade.apk | grep "assets/assets/sprites.webp"
+          jarsigner -verify -certs dist/uju-star-arcade.aab > "${RUNNER_TEMP}/aab-verify.txt"
+          grep -q "jar verified." "${RUNNER_TEMP}/aab-verify.txt"
+          unzip -l dist/uju-star-arcade.apk | grep -q "assets/index.html"
+          unzip -l dist/uju-star-arcade.aab | grep -q "base/assets/index.html"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: uju-star-arcade-apk
-          path: dist/uju-star-arcade.apk
+          name: uju-star-arcade-play-bundle
+          path: |
+            dist/uju-star-arcade.aab
+            dist/uju-star-arcade.apk
 
-      - name: Publish direct-download APK to GitHub Releases
+      - name: Publish APK & Play Store AAB to GitHub Releases
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.0"
+          VER="$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' android/app/build.gradle | tr -d '[:space:]')"
+          TAG="v${VER}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/uju-star-arcade.apk --clobber
+            gh release upload "$TAG" dist/uju-star-arcade.apk dist/uju-star-arcade.aab --clobber
           else
-            gh release create "$TAG" dist/uju-star-arcade.apk \
-              --title "우주 스타 특급 오락실 Android APK" \
-              --notes "스마트폰·태블릿에서 인터넷 없이 100% 오프라인으로 실행되는 정식 고정 서명 Android 설치 파일(uju-star-arcade.apk)입니다."
+            gh release create "$TAG" dist/uju-star-arcade.apk dist/uju-star-arcade.aab \
+              --title "우주 스타 특급 오락실 ${TAG} (Android APK & Play Store AAB)" \
+              --notes "1·2층 다층 도크 12종 오프라인 아케이드·사고력 게임 및 인앱 업데이트 허브 정식 빌드 (직접 설치용 고정 서명 덮어쓰기 업데이트 APK + Google Play 제출용 API 36 AAB 번들)."
           fi

@@ -13,7 +13,7 @@ test('interleaved input and older RAF timestamps do not count an interval twice'
   assert.deepEqual(intervals,[10,10,0,10]);assert.equal(intervals.reduce((a,b)=>a+b),30);
   assert.equal(clock.tick(NaN),0);clock.reset(9000);assert.equal(clock.tick(9016),16);
 });
-function climb(g){if(g.state.facing!==g.nextDirection)g.act(ACTION.TURN);return g.act(ACTION.CLIMB);}
+function climb(g){return g.act(g.state.facing===g.nextDirection?ACTION.CLIMB:ACTION.TURN);}
 function reach(step){const g=new Game(()=>.5,{events:false});while(g.state.step<step)climb(g);g.eventsEnabled=true;return g;}
 
 test('shared wallet survives reload, validates bad data, and exposes copies of equipment',()=>{
@@ -47,7 +47,7 @@ test('home waits 800ms plus release; inactive modes freeze and both games credit
 test('brake warning permits input until exactly 500ms; hold input fails without coin loss',()=>{
   const g=new Game(()=>0);for(let i=0;i<15;i++)climb(g);
   assert.equal(g.state.mode,MODE.BRAKE_WARNING);g.advance(499);
-  assert.equal(g.act(ACTION.TURN).type,'turn');g.advance(1);assert.equal(g.state.mode,MODE.BRAKE_HOLD);
+  assert.equal(climb(g).type,'jump');g.advance(1);assert.equal(g.state.mode,MODE.BRAKE_HOLD);
   const before={coins:g.state.coins,step:g.state.step};assert.equal(g.act(ACTION.CLIMB).type,'stumble');
   assert.equal(g.state.coins,before.coins);assert.equal(g.state.step,before.step);assert.equal(g.state.combo,0);
   g.advance(999);assert.equal(g.state.mode,MODE.STUMBLE);g.advance(1);assert.equal(g.state.mode,MODE.PLAYING);

@@ -28,8 +28,11 @@ test('StoryDirector provides 10 omnibus chapters (40 scenes) and launches sector
   assert.equal(EPILOGUE_PANELS.length, 4);
   assert.equal(CHAPTER_TABS.length, 10);
   assert.equal(Object.keys(SECTOR_EPISODES).length, 8);
-  assert.equal(Object.keys(SECTOR_STORY).length, 9);
+  assert.equal(Object.keys(SECTOR_STORY).length, 12);
   assert.equal(SECTOR_STORY.starrun.beats.length, 4);
+  assert.equal(SECTOR_STORY.starcode.beats.length, 4);
+  assert.equal(SECTOR_STORY.prism.beats.length, 4);
+  assert.equal(SECTOR_STORY.orbit.beats.length, 4);
 
   for (const mode of Object.keys(SECTOR_EPISODES)) {
     assert.equal(SECTOR_EPISODES[mode].length, 4, `${mode} episode has 4 acts`);

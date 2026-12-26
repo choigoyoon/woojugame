@@ -3,15 +3,17 @@ import { PLAY_MODES } from './arcade.js';
 import { readFunRecords, markGuideSeen } from './fun-games.js';
 
 export const GUIDE_SPECS = Object.freeze({
-  starcode: { y: 896, kind: 'split-tap', badge: '스페셜 · 코딩 공방', hint: '그림 블록으로 퍼즐을 풀고 · 5종 게임을 직접 재설계해 출동!' },
+  starcode: { y: 1223, h: 52, compact: true, kind: 'split-tap', badge: '코딩 공방', hint: '그림 블록으로 퍼즐을 풀고 · 5종 게임을 직접 재설계해 출동!' },
+  prism: { y: 1142, kind: 'split-tap', badge: '2층 신작 · 광학 미로', hint: '빈 칸 탭 = 거울·분광기 배치 · 한 번 더 탭 = 45° 각도 회전!' },
+  orbit: { y: 1134, kind: 'drag-2d', badge: '2층 신작 · 중력 슬링샷', hint: '우주 공간 드래그로 발사 각도·추력 조준 · [▶ 발사!]로 스윙바이!' },
   starrun: { y: 882, kind: 'cookie-run', badge: '스페셜 · 쿠키런 조작', hint: '왼쪽 [슬라이드]로 숙이기 · 오른쪽 [2단 점프]로 별조각 수집!' },
   merge: { y: 520, kind: 'aim-drop', badge: '1구역 · 조준 드롭', hint: '좌우로 드래그해 조준 · 손을 떼면 행성 드롭!' },
   breaker: { y: 926, kind: 'drag-x', badge: '2구역 · 반사 패들', hint: '좌우로 드래그해 패들로 스타볼 튕기기!' },
   shooter: { y: 786, kind: 'drag-2d', badge: '3구역 · 자유 비행', hint: '전투기를 드래그해 탄막 회피 · 신호 링 돌파!' },
   survivor: { y: 944, kind: 'orbit', badge: '4구역 · 360° 기동', hint: '360° 드래그 이동 · 직전 문양 카드로 슈퍼 진화!' },
   battle: { y: 636, kind: 'drag-x', badge: '5구역 · 선로 지휘', hint: '좌우 드래그로 유리한 게이트 통과 · 공격 회피!' },
-  stairs: { y: 872, kind: 'split-tap', badge: '6구역 · 리듬 점프', hint: '방향이 다르면 [방향 전환], 같으면 [점프 오르기]!' },
-  runner: { y: 938, kind: 'hold-jump', badge: '7구역 · 터보 점프', hint: '짧게 탭 = 낮은 점프 · 길게 누르기 = 높은 점프!' },
+  stairs: { y: 872, kind: 'split-tap', badge: '6구역 · 무한 계단 질주', hint: '꺾이면 [방향전환 오르기] · 직진은 [그대로 오르기]! 멈추면 붕괴!' },
+  runner: { y: 924, kind: 'drag-x', badge: '7구역 · 3선로 레일 체인지', hint: '[◀ 좌선로 · 우선로 ▶]로 게이트 통과 · [점프]로 메카 격파!' },
   plaza: { y: 958, kind: 'drag-2d', badge: '8구역 · 부품 탐색', hint: '드래그로 다가가 부품 확인 · 모두 모아 도크로!' },
 });
 
@@ -22,11 +24,61 @@ export class TouchGuide {
     this.seen = new Set();
     this.active = null;
     this.pendingPlaza = false;
+    this.pendingBattle = false;
     this.reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   }
 
   hasSeen(mode) {
     return this.seen.has(mode) || Boolean(readFunRecords(this.profile).guides?.[mode]);
+  }
+
+  retire(mode) {
+    markGuideSeen(this.profile, mode);
+    this.seen.add(mode);
+    if (this.active?.mode === mode) this.active = null;
+  }
+
+  isSolved(arcade = null) {
+    const m = arcade?.mode;
+    if (m === 'prism') return Boolean(arcade.studios?.prismMaze?.wonLatch);
+    if (m === 'orbit') return Boolean(arcade.studios?.orbitSling?.wonLatch);
+    if (m === 'starcode') {
+      const sc = arcade.studios?.starCode;
+      return Boolean(sc && sc.tab === 'puzzle' && sc.world?.status === 'won');
+    }
+    return false;
+  }
+
+  isStudioAuthoring(arcade = null) {
+    const m = arcade?.mode;
+    if (m === 'prism') return Boolean(arcade.studios?.prismMaze?.labMode && arcade.studios?.prismMaze?.labEditing);
+    if (m === 'orbit') return Boolean(arcade.studios?.orbitSling?.labMode && arcade.studios?.orbitSling?.labEditing);
+    if (m === 'starcode') {
+      const sc = arcade.studios?.starCode;
+      return Boolean(sc && sc.tab === 'puzzle' && sc.customMode && sc.authorEditing);
+    }
+    return false;
+  }
+
+  isOverlayActive(arcade = null) {
+    return (
+      this.isStudioAuthoring(arcade) ||
+      (arcade?.mode === 'stairs' && arcade.stairs.state.mode === 'puzzle') ||
+      (arcade?.mode === 'battle' && arcade.battle.state.phase !== 'combat') ||
+      (arcade?.mode === 'plaza' && arcade.plaza.state.phase !== 'active') ||
+      (arcade?.mode === 'survivor' && Boolean(arcade.survivor.state.choices)) ||
+      (['starrun', 'merge', 'breaker', 'shooter', 'survivor'].includes(arcade?.mode) && Boolean(arcade[arcade.mode]?.state?.over))
+    );
+  }
+
+  isBlocking(arcade = null) {
+    const act = this.active;
+    if (!act || (arcade && act.mode !== arcade.mode)) return false;
+    if (this.isSolved(arcade)) {
+      this.retire(act.mode);
+      return false;
+    }
+    return !this.isOverlayActive(arcade);
   }
 
   start(mode) {
@@ -38,19 +90,33 @@ export class TouchGuide {
   onEnter(mode, arcade = null) {
     this.active = null;
     this.pendingPlaza = false;
+    this.pendingBattle = false;
     if (!PLAY_MODES.includes(mode) || this.hasSeen(mode)) return false;
+    if (this.isSolved(arcade)) {
+      this.retire(mode);
+      return false;
+    }
     if (mode === 'plaza' && arcade?.plaza?.state?.phase !== 'active') {
       this.pendingPlaza = true;
+      return false;
+    }
+    if (mode === 'battle' && arcade?.battle?.state && arcade.battle.state.phase !== 'combat') {
+      this.pendingBattle = true;
       return false;
     }
     return this.start(mode);
   }
 
-  onAction(mode) {
+  onAction(mode, arcade = null) {
     const act = this.active;
     if (!act || act.mode !== mode) return;
+    if (this.isSolved(arcade)) {
+      this.retire(mode);
+      return;
+    }
+    if (this.isOverlayActive(arcade)) return;
     act.actions += 1;
-    if (!act.closing && act.elapsedMs >= 600 && act.actions >= 2) {
+    if (!act.closing && ((act.elapsedMs >= 600 && act.actions >= 2) || act.actions >= 3)) {
       act.closing = true;
       act.remainMs = Math.min(act.remainMs, 260);
       markGuideSeen(this.profile, mode);
@@ -63,23 +129,25 @@ export class TouchGuide {
       this.pendingPlaza = false;
       if (!this.hasSeen('plaza')) this.start('plaza');
     }
+    if (this.pendingBattle && arcade?.mode === 'battle' && arcade.battle.state.phase === 'combat') {
+      this.pendingBattle = false;
+      if (!this.hasSeen('battle')) this.start('battle');
+    }
     const act = this.active;
     if (!act || !Number.isFinite(ms) || ms <= 0 || arcade?.paused) return;
     if (arcade && act.mode !== arcade.mode) {
       this.active = null;
       return;
     }
-    const pausedOverlay =
-      (arcade?.mode === 'stairs' && arcade.stairs.state.mode === 'puzzle') ||
-      (arcade?.mode === 'survivor' && Boolean(arcade.survivor.state.choices)) ||
-      (['starrun', 'merge', 'breaker', 'shooter', 'survivor'].includes(arcade?.mode) && Boolean(arcade[arcade.mode]?.state?.over));
-    if (pausedOverlay) return;
+    if (this.isSolved(arcade)) {
+      this.retire(act.mode);
+      return;
+    }
+    if (this.isOverlayActive(arcade)) return;
     act.elapsedMs += ms;
     act.remainMs -= ms;
     if (act.remainMs <= 0) {
-      markGuideSeen(this.profile, act.mode);
-      this.seen.add(act.mode);
-      this.active = null;
+      this.retire(act.mode);
     }
   }
 
@@ -124,18 +192,34 @@ export class TouchGuide {
   render(arcade) {
     const act = this.active;
     if (!act || (arcade && act.mode !== arcade.mode)) return;
+    if (this.isSolved(arcade)) {
+      this.retire(act.mode);
+      return;
+    }
     const spec = GUIDE_SPECS[act.mode];
     if (!spec) return;
-    const pausedOverlay =
-      (arcade?.mode === 'stairs' && arcade.stairs.state.mode === 'puzzle') ||
-      (arcade?.mode === 'survivor' && Boolean(arcade.survivor.state.choices)) ||
-      (['starrun', 'merge', 'breaker', 'shooter', 'survivor'].includes(arcade?.mode) && Boolean(arcade[arcade.mode]?.state?.over));
-    if (pausedOverlay) return;
+    if (this.isOverlayActive(arcade)) return;
 
     const a = this.art, c = a.c;
     const enter = Math.min(1, act.elapsedMs / 180);
     const exit = Math.min(1, act.remainMs / 260);
     const k = Math.max(0, Math.min(enter, exit));
+    if (spec.compact) {
+      const x = 34, y = spec.y + (1 - k) * 2, w = 652, h = spec.h ?? 52;
+      c.save();
+      c.globalAlpha = k * 0.96;
+      a.rect(x, y, w, h, '#0f172af0', 18, '#fde047', 2.8);
+      a.rect(x + 12, y + 9, 134, 24, '#0369a1', 12, '#141026', 2);
+      a.label(`★ ${spec.badge}`, x + 79, y + 21, 12, '#ffffff', '#141026');
+      const secLeft = Math.max(0.1, act.remainMs / 1000).toFixed(1);
+      a.counter(spec.hint, x + 158, y + 21, w - 236, 13.5, '#ffffff', 'left');
+      a.text(`${secLeft}초`, x + w - 16, y + 21, 12.5, '#fde047', 'right', 850);
+      const ratio = Math.max(0, Math.min(1, act.remainMs / act.durationMs));
+      a.rect(x + 16, y + h - 10, w - 32, 5, '#1e293b', 3);
+      a.rect(x + 16, y + h - 10, Math.max(8, (w - 32) * ratio), 5, '#2dd4bf', 3);
+      c.restore();
+      return;
+    }
     const x = 84, y = spec.y + (1 - k) * 14, w = 552, h = 112;
 
     c.save();
@@ -145,7 +229,7 @@ export class TouchGuide {
 
     this.drawGesture(spec.kind, x + 64, y + 54, act.elapsedMs);
 
-    a.rect(x + 124, y + 16, 174, 26, '#0284c7', 13, '#141026', 2.2);
+    a.rect(x + 124, y + 16, 174, 26, '#0369a1', 13, '#141026', 2.2);
     a.label(`★ ${spec.badge}`, x + 211, y + 29, 13, '#ffffff', '#141026');
     const secLeft = Math.max(0.1, act.remainMs / 1000).toFixed(1);
     a.text(`3초 가이드 · ${secLeft}초`, x + w - 24, y + 29, 13, '#fde047', 'right', 850);

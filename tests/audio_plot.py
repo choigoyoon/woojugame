@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from browser_support import OUTPUT
 
 out=OUTPUT/'audio-audit'
-groups={'soundtracks':['lobby-all','stairs-all','battle-all','runner-all','plaza-all'],
+groups={'soundtracks':['lobby-all','stairs-all','battle-all','runner-all','plaza-all','starcode-all','prism-all','orbit-all'],
         'safety':['battle-overload','calm-musicbox','background-silence','mode-transitions','effects-showcase','harbor-effects']}
 for group,names in groups.items():
     fig,axes=plt.subplots(len(names),2,figsize=(14,len(names)*2.4),layout='constrained')

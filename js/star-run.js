@@ -1,6 +1,7 @@
-import { Art } from './art.js';
+import { Art, accessibleBadgeFill } from './art.js';
 import { CONFIG, ageRules } from './config.js';
 import { readFunRecords, writeFunRecord } from './fun-games.js';
+import { drawFocusRing, gameOverRemixSpec } from './fun-renderer.js';
 import { getActiveMod } from './game-mods.js';
 import { getActivePet } from './progression.js';
 import { drawSpriteFit, drawBg, ensureSprites } from './sprites.js';
@@ -1260,6 +1261,8 @@ export class StarRunRenderer {
     this.arcade = arcade;
     this.profile = profile;
     this.time = 0;
+    this.overFocus = 0;
+    this.overCursorActive = false;
     ensureSprites();
   }
 
@@ -1643,24 +1646,24 @@ export class StarRunRenderer {
     const slidePressed = s.slideHeld;
     const sy = 1034 + (slidePressed ? 4 : 0);
     if (!slidePressed) a.rect(27, 1041, 324, 208, '#141026aa', 32);
-    a.rect(24, sy, 324, 208, slidePressed ? '#7c3aed' : '#8b5cf6', 32, slidePressed ? '#fde047' : '#141026', 4);
+    a.rect(24, sy, 324, 208, slidePressed ? '#5b21b6' : '#6d28d9', 32, slidePressed ? '#fde047' : '#141026', 4);
     a.rect(42, sy + 12, 120, 9, '#ffffff55', 4.5);
     a.poly([[186, sy + 76], [158, sy + 48], [214, sy + 48]], '#fde047', '#141026', 3);
     a.label(isBonus ? '아래로 활공' : '슬라이드', 186, sy + 124, 34, '#ffffff', '#141026');
-    a.counter(isBonus ? '꾹 눌러 낮은 별젤리 수거' : '꾹 눌러 숙이기 · 공중 급강하!', 186, sy + 168, 286, 15, '#e9d5ff');
+    a.counter(isBonus ? '꾹 눌러 낮은 별젤리 수거' : '꾹 눌러 숙이기 · 공중 급강하!', 186, sy + 168, 286, 15, '#f3e8ff');
 
     // Right Thumb Button: #star-jump (x=372, y=1034, w=324, h=208)
     const jumpPressed = s.jumpHeld;
     const jy = 1034 + (jumpPressed ? 4 : 0);
     if (!jumpPressed) a.rect(375, 1041, 324, 208, '#141026aa', 32);
-    a.rect(372, jy, 324, 208, jumpPressed ? '#d97706' : '#f59e0b', 32, jumpPressed ? '#fef08a' : '#141026', 4);
+    a.rect(372, jy, 324, 208, jumpPressed ? '#f59e0b' : '#fbbf24', 32, jumpPressed ? '#fef08a' : '#141026', 4);
     a.rect(390, jy + 12, 120, 9, '#ffffff66', 4.5);
-    a.poly([[534, jy + 42], [506, jy + 72], [562, jy + 72]], '#ffffff', '#141026', 3);
-    a.label(isBonus ? '위로 비행!' : '점프 · 2단 점프', 534, jy + 124, 32, '#ffffff', '#141026');
-    a.counter(isBonus ? '별바다 하늘 높이 상승!' : '한 번 더 탭해 2단 공중제비!', 534, jy + 168, 286, 15, '#fef9c3');
+    a.poly([[534, jy + 42], [506, jy + 72], [562, jy + 72]], '#141026', '#fde047', 3);
+    a.counter(isBonus ? '위로 비행!' : '점프 · 2단 점프', 534, jy + 124, 286, 32, '#141026');
+    a.counter(isBonus ? '별바다 하늘 높이 상승!' : '한 번 더 탭해 2단 공중제비!', 534, jy + 168, 286, 15, '#78350f');
   }
 
-  render(canHome = true) {
+  render(canHome = true, includeOverlay = true) {
     const a = this.art, c = a.c;
     const g = this.arcade.starrun, s = g.state;
     const curConst = CONSTELLATIONS[s.constellationIdx % CONSTELLATIONS.length];
@@ -1706,7 +1709,7 @@ export class StarRunRenderer {
     a.rect(134, 29, 378, 58, '#14102644', 29);
     a.rect(131, 26, 378, 58, '#fffdf9', 29, '#f59e0b', 3.5);
     a.counter(`STAGE ${s.stage + 1} · ${stageSpec.name} (★${s.constellations})`, 320, 44, 344, 18, '#141026');
-    a.counter(`점수 ${s.score} · 별곰 ${s.bearCount} · 최고 ${Math.max(s.best, s.score)}점`, 320, 68, 344, 13.5, '#d97706');
+    a.counter(`점수 ${s.score} · 별곰 ${s.bearCount} · 최고 ${Math.max(s.best, s.score)}점`, 320, 68, 344, 13.5, '#b45309');
 
     a.rect(533, 28, 160, 54, '#141026e6', 27, '#fbbf24', 3.2);
     a.coin(566, 55, 0.78);
@@ -1720,7 +1723,7 @@ export class StarRunRenderer {
       a.rect(37, 165, Math.max(22, 398 * ratio), 24, barCol, 12);
       a.rect(44, 168, Math.max(12, 384 * ratio), 6, '#ffffff55', 3);
     }
-    a.ellipse(42, 177, 19, 19, '#fb7185', '#141026', 3);
+    a.ellipse(42, 177, 19, 19, '#be123c', '#141026', 3);
     a.text('♥', 42, 178, 18, '#ffffff', 'center', 900);
     a.label(`생명 ${Math.ceil(s.energy)} / ${s.maxEnergy}`, 238, 177, 14.5, '#ffffff', '#141026');
 
@@ -1738,7 +1741,8 @@ export class StarRunRenderer {
 
     // Active Power-Up & Companion Pet Skill Cooldown Chips
     const buffs = [];
-    if (getActiveMod(this.profile, 'starrun')) buffs.push(['★ 우주 재설계 ON', '#059669']);
+    const activeMod = getActiveMod(this.profile, 'starrun');
+    if (activeMod) buffs.push([activeMod.imported ? '★ 친구 리믹스 도전' : '★ 우주 재설계 ON', activeMod.imported ? '#0284c7' : '#059669']);
     if (s.partyMs > 0) buffs.push([`곰젤리파티 ${(s.partyMs / 1000).toFixed(1)}초`, '#db2777']);
     if (s.blastMs > 0) buffs.push([`광속 ${(s.blastMs / 1000).toFixed(1)}초`, '#0284c7']);
     if (s.giantMs > 0) buffs.push([`거대화 ${(s.giantMs / 1000).toFixed(1)}초`, '#ea580c']);
@@ -1751,7 +1755,7 @@ export class StarRunRenderer {
     }
     buffs.slice(0, 4).forEach(([txt, col], idx) => {
       const bx = 34 + idx * 164;
-      a.rect(bx, 202, 156, 24, col, 12, '#141026', 2);
+      a.rect(bx, 202, 156, 24, accessibleBadgeFill(col), 12, '#141026', 2);
       a.counter(txt, bx + 78, 214, 140, 12, '#ffffff');
     });
 
@@ -1764,21 +1768,45 @@ export class StarRunRenderer {
     this.renderControlDeck(s);
 
     // 6. Game Over Summary Card
-    if (s.over) {
-      const info = SECTOR_STORY.starrun;
-      a.rect(0, 0, 720, 1280, '#141026cc');
-      a.home(true);
-      a.rect(72, 344, 576, 496, '#fffdf9', 34, '#141026', 4);
-      a.rect(92, 362, 536, 86, s.constellations > 0 ? '#10b981' : '#f59e0b', 24, '#141026', 3.5);
-      a.counter(s.constellations > 0 ? `★ 별자리 ${s.constellations}개 · STAGE ${s.stage + 1} 완주!` : '우주의 별빛 런 완주!', 360, 405, 496, 28, '#ffffff');
-      a.text(`이번 점수  ${s.score}점`, 360, 492, 36, '#141026', 'center', 900);
-      a.text(`최고 기록  ${Math.max(s.best, s.score)}점`, 360, 540, 22, '#0284c7', 'center', 850);
-      a.counter(`별젤리 ${s.jellies}개 (왕곰 ${s.bearCount}) · 별자리 ${s.constellations}개 · 코인 +${s.earnedCoins}`, 360, 582, 516, 15.5, '#059669');
-      a.counter(s.constellations > 0 ? (info?.clearText ?? '★ 밤하늘 별자리가 환하게 빛나요!') : '별조각 5개를 모으면 별바다 보너스 타임이 열려요!', 360, 616, 512, 15, '#d97706');
-      a.rect(132, 642, 456, 88, '#f97316', 28, '#141026', 4);
-      a.label('★ 터치하여 다시 달리기!', 360, 686, 29, '#ffffff', '#141026');
-      a.rect(132, 742, 456, 66, '#0284c7', 22, '#141026', 3.5);
-      a.label('◀ 오락실 목록으로 돌아가기', 360, 775, 22, '#ffffff', '#141026');
+    if (!s.over && this.overCursorActive) {
+      this.overFocus = 0;
+      this.overCursorActive = false;
+    }
+    if (includeOverlay) this.renderGameOver();
+  }
+
+  renderGameOver() {
+    const a = this.art, s = this.arcade.starrun.state;
+    if (!s.over) return;
+    const info = SECTOR_STORY.starrun;
+    const activeMod = getActiveMod(this.profile, 'starrun');
+    a.rect(0, 0, 720, 1280, '#141026cc');
+    a.home(true);
+    if (activeMod) {
+      const pillTxt = activeMod.imported
+        ? '★ 친구 UJP1 리믹스 도전 기록 · [코딩 공방]에서 복수전 개조!'
+        : '★ 우주 커스텀 재설계 트랙 완주 · [코딩 공방] UJP1 코드 공유 가능!';
+      a.rect(108, 298, 504, 36, activeMod.imported ? '#0369a1' : '#047857', 18, '#fde047', 2.8);
+      a.counter(pillTxt, 360, 316, 476, 13.5, '#ffffff');
+    }
+    a.rect(72, 344, 576, 570, '#fffdf9', 34, '#141026', 4);
+    a.rect(92, 362, 536, 86, s.constellations > 0 ? '#047857' : '#fbbf24', 24, '#141026', 3.5);
+    a.counter(s.constellations > 0 ? `★ 별자리 ${s.constellations}개 · STAGE ${s.stage + 1} 완주!` : '우주의 별빛 런 완주!', 360, 405, 496, 28, s.constellations > 0 ? '#ffffff' : '#141026');
+    a.text(`이번 점수  ${s.score}점`, 360, 492, 36, '#141026', 'center', 900);
+    a.text(`최고 기록  ${Math.max(s.best, s.score)}점`, 360, 540, 22, '#0369a1', 'center', 850);
+    a.counter(`별젤리 ${s.jellies}개 (왕곰 ${s.bearCount}) · 별자리 ${s.constellations}개 · 코인 +${s.earnedCoins}`, 360, 582, 516, 15.5, '#047857');
+    a.counter(s.constellations > 0 ? (info?.clearText ?? '★ 밤하늘 별자리가 환하게 빛나요!') : '별조각 5개를 모으면 별바다 보너스 타임이 열려요!', 360, 616, 512, 15, '#b45309');
+    a.rect(132, 642, 456, 88, '#c2410c', 28, '#141026', 4);
+    a.label('★ 터치하여 다시 달리기!', 360, 686, 29, '#ffffff', '#141026');
+    a.rect(132, 742, 456, 66, '#0369a1', 22, '#141026', 3.5);
+    a.label('◀ 오락실 목록으로 돌아가기', 360, 775, 22, '#ffffff', '#141026');
+    const rSpec = gameOverRemixSpec(this.profile, 'starrun');
+    a.rect(132, 822, 456, 64, rSpec.bg, 22, '#141026', 3.5);
+    a.label(rSpec.label, 360, 854, 20.5, '#ffffff', '#141026');
+    if (this.overCursorActive) {
+      if (this.overFocus === 2) drawFocusRing(a.c, 127, 817, 466, 74, 26);
+      else if (this.overFocus === 1) drawFocusRing(a.c, 127, 737, 466, 76, 26);
+      else drawFocusRing(a.c, 127, 637, 466, 98, 32);
     }
   }
 }

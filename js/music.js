@@ -12,6 +12,8 @@ export const SCORES=Object.freeze({
   survivor:{title:'스타 서바이벌 비트',bpm:156,root:55,scale:[0,2,3,5,7,10],chords:[0,3,4,2],lead:'brass',melody:[0,2,3,5,4,3,2,0,2,3,5,7,5,-1,3,2],bass:[0,0,12,7,0,0,10,7],swing:0},
   starrun:{title:'별사탕 은하수 질주',bpm:166,root:65,scale:[0,2,4,7,9],chords:[0,4,2,3],lead:'bell',melody:[0,2,4,7,5,4,2,4,5,7,9,7,5,-1,4,2],bass:[0,12,7,12,0,12,9,7],swing:.04},
   starcode:{title:'별빛 알고리즘 공방',bpm:120,root:60,scale:[0,2,4,7,9],chords:[0,3,4,2],lead:'marimba',melody:[0,2,4,-1,7,4,2,0,2,4,7,-1,4,2,1,0],bass:[0,-1,7,-1,12,-1,9,7],swing:.14},
+  prism:{title:'프리즘 광학 연구소',bpm:114,root:62,scale:[0,2,4,7,9],chords:[0,4,2,3],lead:'bell',melody:[4,-1,2,0,4,7,4,-1,2,4,7,9,7,-1,4,2],bass:[0,-1,7,-1,9,-1,5,7],swing:.1},
+  orbit:{title:'보이저 스윙바이 궤도',bpm:118,root:58,scale:[0,2,4,7,9],chords:[0,3,4,1],lead:'marimba',melody:[0,-1,2,4,7,-1,4,2,0,2,4,7,9,-1,7,4],bass:[0,-1,7,-1,12,-1,7,5],swing:.08},
 });
 export const midi=note=>440*2**((note-69)/12);
 export function scoreFor(mode){return SCORES[mode]??SCORES.lobby;}

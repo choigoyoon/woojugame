@@ -1,8 +1,94 @@
-import { Art } from './art.js';
+import { Art, accessibleBadgeFill } from './art.js';
 import { PLANET_TIERS, SURVIVOR_PERKS, COG_RUNES } from './fun-games.js';
-import { getActiveMod } from './game-mods.js';
+import { MOD_SPECS, getActiveMod, getPassStatus } from './game-mods.js';
 import { drawSprite, drawBg, ensureSprites, SPRITE_RECTS } from './sprites.js';
 import { restorationStatus, SECTOR_STORY } from './story.js';
+
+export function gameOverRemixSpec(profile, mode) {
+  const spec = MOD_SPECS[mode];
+  const gName = spec?.name ?? '이 게임';
+  const activeMod = getActiveMod(profile, mode);
+  const trialLocked = getPassStatus(profile).restricted && mode !== 'starrun';
+  if (activeMod?.imported) {
+    return {
+      label: trialLocked ? `🔒 [${gName}] 복수전 개조 (패스)` : `★ [${gName}] 복수전 개조하기 ▶`,
+      bg: '#6d28d9',
+    };
+  }
+  if (activeMod) {
+    return {
+      label: `★ 내 [${gName}] 수정 · 코드 공유 ▶`,
+      bg: '#047857',
+    };
+  }
+  return {
+    label: trialLocked ? `🔒 [${gName}] 내 맘대로 개조 (패스)` : `★ [${gName}] 내 맘대로 개조하기 ▶`,
+    bg: '#be185d',
+  };
+}
+
+export function drawFocusRing(c, x, y, w, h, r = 28) {
+  c.save();
+  c.strokeStyle = '#fde047';
+  c.lineWidth = 5.5;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.stroke();
+  c.strokeStyle = '#38bdf8';
+  c.lineWidth = 2.6;
+  c.beginPath();
+  c.roundRect(x + 3, y + 3, Math.max(8, w - 6), Math.max(8, h - 6), Math.max(4, r - 3));
+  c.stroke();
+  c.restore();
+}
+
+export function stepGameOverCursor(view, gameState, action = '', recordId = '') {
+  if ((gameState?.overMs ?? 0) < 420) return { type: 'guard' };
+  if (action === 'fun-remix') {
+    view.overFocus = 0;
+    view.overCursorActive = false;
+    return { type: 'remix' };
+  }
+  if (typeof recordId === 'string' && recordId.startsWith('key:')) {
+    if (recordId === 'key:Space' || recordId === 'key:Enter') {
+      const pick = view.overFocus === 2 ? 'remix' : view.overFocus === 1 ? 'home' : 'restart';
+      view.overFocus = 0;
+      view.overCursorActive = false;
+      return { type: pick };
+    }
+    if (action === 'up' || action === 'left') {
+      const next = view.overCursorActive ? Math.max(0, (view.overFocus ?? 0) - 1) : 0;
+      view.overCursorActive = true;
+      view.overFocus = next;
+      return { type: 'focus', focus: next };
+    }
+    if (action === 'down' || action === 'right') {
+      const next = view.overCursorActive ? Math.min(2, (view.overFocus ?? 0) + 1) : 1;
+      view.overCursorActive = true;
+      view.overFocus = next;
+      return { type: 'focus', focus: next };
+    }
+    if (action === 'digit-1') {
+      view.overFocus = 0;
+      view.overCursorActive = false;
+      return { type: 'restart' };
+    }
+    if (action === 'digit-2') {
+      view.overFocus = 0;
+      view.overCursorActive = false;
+      return { type: 'home' };
+    }
+    if (action === 'digit-3') {
+      view.overFocus = 0;
+      view.overCursorActive = false;
+      return { type: 'remix' };
+    }
+    return { type: 'ignore' };
+  }
+  view.overFocus = 0;
+  view.overCursorActive = false;
+  return { type: 'restart' };
+}
 
 export class FunRenderer {
   constructor(ctx, arcade, profile) {
@@ -11,10 +97,57 @@ export class FunRenderer {
     this.profile = profile;
     this.time = 0;
     this.joystick = null;
+    this.overFocus = 0;
+    this.overCursorActive = false;
+    this.perkFocus = 0;
+    this.perkCursorActive = false;
+    this._lastChoices = null;
     this.reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
     ensureSprites();
   }
   update(ms) { this.time += ms; }
+  resetOverCursor() { this.overFocus = 0; this.overCursorActive = false; }
+  resetPerkCursor() { this.perkFocus = 0; this.perkCursorActive = false; this._lastChoices = null; }
+
+  handlePerkInput(survivor, action = '', recordId = '') {
+    const choices = survivor?.state?.choices;
+    if (!Array.isArray(choices) || choices.length === 0) return { type: 'ignore' };
+    if (this._lastChoices !== choices) {
+      this._lastChoices = choices;
+      this.perkFocus = 0;
+      this.perkCursorActive = false;
+    }
+    if (typeof action === 'string' && action.startsWith('perk-')) {
+      const idx = Number(action.slice(5));
+      this.resetPerkCursor();
+      return { type: 'perk', index: idx };
+    }
+    if (typeof recordId === 'string' && recordId.startsWith('key:')) {
+      if (/^digit-[1-3]$/.test(action)) {
+        const idx = Number(action.slice(6)) - 1;
+        if (idx < choices.length) {
+          this.resetPerkCursor();
+          return { type: 'perk', index: idx };
+        }
+      }
+      if (recordId === 'key:Space' || recordId === 'key:Enter') {
+        const idx = Math.max(0, Math.min(choices.length - 1, this.perkFocus));
+        this.resetPerkCursor();
+        return { type: 'perk', index: idx };
+      }
+      if (action === 'up' || action === 'left') {
+        this.perkCursorActive = true;
+        this.perkFocus = Math.max(0, this.perkFocus - 1);
+        return { type: 'focus', focus: this.perkFocus };
+      }
+      if (action === 'down' || action === 'right') {
+        this.perkCursorActive = true;
+        this.perkFocus = Math.min(choices.length - 1, this.perkFocus + 1);
+        return { type: 'focus', focus: this.perkFocus };
+      }
+    }
+    return { type: 'ignore' };
+  }
 
   drawSpriteFit(name, cx, cy, maxDim, angle = 0, flipX = false) {
     const rect = SPRITE_RECTS[name];
@@ -26,15 +159,16 @@ export class FunRenderer {
   hudBar(mode, title, subtitle, score, canHome, accent = '#fde047') {
     const a = this.art;
     const restored = restorationStatus(this.arcade, this.profile).done[mode];
-    const modded = Boolean(getActiveMod(this.profile, mode));
+    const activeMod = getActiveMod(this.profile, mode);
+    const modded = Boolean(activeMod);
     const info = SECTOR_STORY[mode];
     a.home(canHome);
     a.rect(134, 29, 378, 58, '#14102644', 29);
-    a.rect(131, 26, 378, 58, restored ? '#ecfdf5' : '#fffdf9', 29, modded ? '#ec4899' : restored ? '#10b981' : '#141026', 3.5);
-    const headTitle = modded ? `${title} · ★ 우주 설계 ON` : restored ? `${title} · ★ 복구됨` : title;
-    a.counter(headTitle, 320, 44, 340, 19.5, modded ? '#be185d' : restored ? '#047857' : '#141026');
+    a.rect(131, 26, 378, 58, restored ? '#ecfdf5' : '#fffdf9', 29, activeMod?.imported ? '#0284c7' : modded ? '#ec4899' : restored ? '#10b981' : '#141026', 3.5);
+    const headTitle = activeMod?.imported ? `${title} · ★ 친구 설계 ON` : modded ? `${title} · ★ 우주 설계 ON` : restored ? `${title} · ★ 복구됨` : title;
+    a.counter(headTitle, 320, 44, 340, 19.5, activeMod?.imported ? '#0369a1' : modded ? '#be185d' : restored ? '#047857' : '#141026');
     const goalHint = restored ? `${subtitle} · 점수 ${score}` : `${info?.goalText ?? subtitle} · 점수 ${score}`;
-    a.counter(goalHint, 320, 68, 348, 14, restored ? '#059669' : '#0284c7');
+    a.counter(goalHint, 320, 68, 348, 14, restored ? '#047857' : '#0369a1');
 
     a.rect(533, 28, 160, 54, '#141026e6', 27, '#fbbf24', 3.2);
     a.coin(566, 55, 0.78);
@@ -44,19 +178,36 @@ export class FunRenderer {
   gameOverOverlay(mode, title, score, best, canHome = true) {
     const a = this.art;
     const restored = restorationStatus(this.arcade, this.profile).done[mode];
+    const activeMod = getActiveMod(this.profile, mode);
     const info = SECTOR_STORY[mode];
     a.rect(0, 0, 720, 1280, '#141026cc');
     a.home(canHome);
-    a.rect(76, 364, 568, 474, '#fffdf9', 34, '#141026', 4);
-    a.rect(94, 382, 532, 86, restored ? '#10b981' : '#fbbf24', 24, '#141026', 3.5);
+    if (activeMod) {
+      const trialLocked = getPassStatus(this.profile).restricted;
+      const pillTxt = activeMod.imported
+        ? (trialLocked ? '★ 친구 UJP1 설계 도전! 나만의 개조 복수전은 [코딩 공방] 패스!' : '★ 친구 UJP1 설계 도전 기록! [코딩 공방]에서 복수전 개조!')
+        : '★ 우주 커스텀 설계 기록 · [코딩 공방]에서 UJP1 코드 공유 가능!';
+      a.rect(104, 318, 512, 36, activeMod.imported ? '#0369a1' : '#047857', 18, '#fde047', 2.8);
+      a.counter(pillTxt, 360, 336, 484, 13.5, '#ffffff');
+    }
+    a.rect(76, 364, 568, 550, '#fffdf9', 34, '#141026', 4);
+    a.rect(94, 382, 532, 86, restored ? '#047857' : '#fbbf24', 24, '#141026', 3.5);
     a.counter(title, 360, 425, 496, 30, restored ? '#ffffff' : '#141026');
     a.text(`이번 점수  ${score}`, 360, 514, 36, '#141026', 'center', 900);
-    a.text(`최고 기록  ${Math.max(best, score)}`, 360, 566, 23, '#0284c7', 'center', 850);
-    a.counter(restored ? (info?.clearText ?? '★ 이 구역 복구 완료!') : (info?.goalText ?? ''), 360, 608, 490, 16.5, restored ? '#059669' : '#d97706');
-    a.rect(132, 638, 456, 90, '#f97316', 28, '#141026', 4);
+    a.text(`최고 기록  ${Math.max(best, score)}`, 360, 566, 23, '#0369a1', 'center', 850);
+    a.counter(restored ? (info?.clearText ?? '★ 이 구역 복구 완료!') : (info?.goalText ?? ''), 360, 608, 490, 16.5, restored ? '#047857' : '#b45309');
+    a.rect(132, 638, 456, 90, '#c2410c', 28, '#141026', 4);
     a.label('★ 터치하여 다시 한 판!', 360, 683, 30, '#ffffff', '#141026');
-    a.rect(132, 742, 456, 66, '#0284c7', 22, '#141026', 3.5);
+    a.rect(132, 742, 456, 66, '#0369a1', 22, '#141026', 3.5);
     a.label('◀ 오락실 목록으로 돌아가기', 360, 775, 22, '#ffffff', '#141026');
+    const rSpec = gameOverRemixSpec(this.profile, mode);
+    a.rect(132, 822, 456, 64, rSpec.bg, 22, '#141026', 3.5);
+    a.label(rSpec.label, 360, 854, 20.5, '#ffffff', '#141026');
+    if (this.overCursorActive) {
+      if (this.overFocus === 2) drawFocusRing(a.c, 127, 817, 466, 74, 26);
+      else if (this.overFocus === 1) drawFocusRing(a.c, 127, 737, 466, 76, 26);
+      else drawFocusRing(a.c, 127, 633, 466, 100, 32);
+    }
   }
 
   // ==========================================================================
@@ -93,7 +244,7 @@ export class FunRenderer {
   // ==========================================================================
   // 1. 행성 팡팡 머지 — Deep Cosmic Crystal Jar + Jelly Bounce + Merge Shockwaves!
   // ==========================================================================
-  renderMerge(canHome) {
+  renderMerge(canHome, includeOverlay = true) {
     const a = this.art, c = a.c, g = this.arcade.merge, s = g.state;
     if (!drawBg(c, 'bgSpace', 0, 0, 720, 1280)) {
       a.rect(0, 0, 720, 1280, '#312e81');
@@ -191,13 +342,15 @@ export class FunRenderer {
     });
 
     this.hudBar('merge', '★ 행성 팡팡 머지', `최고 ${Math.max(g.best, s.best, s.score)}`, s.score, canHome, '#fde047');
-    if (s.over) this.gameOverOverlay('merge', '유리병이 가득 찼어요!', s.score, Math.max(g.best, s.best), canHome);
+    if (s.over) {
+      if (includeOverlay) this.gameOverOverlay('merge', '유리병이 가득 찼어요!', s.score, Math.max(g.best, s.best), canHome);
+    } else if (this.overCursorActive) this.resetOverCursor();
   }
 
   // ==========================================================================
   // 2. 멀티볼 벽돌깨기 — Painted Space Pinball + Illustrated Bomb/Gem Bricks & Hero!
   // ==========================================================================
-  renderBreaker(canHome) {
+  renderBreaker(canHome, includeOverlay = true) {
     const a = this.art, c = a.c, g = this.arcade.breaker, s = g.state;
     if (!drawBg(c, 'bgSpace', 0, 0, 720, 1280)) {
       a.rect(0, 0, 720, 1280, '#1e1b4b');
@@ -311,13 +464,15 @@ export class FunRenderer {
     }
 
     this.hudBar('breaker', '★ 멀티볼 벽돌깨기', `${s.wave}단계`, s.score, canHome, '#fde047');
-    if (s.over) this.gameOverOverlay('breaker', '아깝다! 다시 부숴볼까?', s.score, Math.max(g.best, s.best), canHome);
+    if (s.over) {
+      if (includeOverlay) this.gameOverOverlay('breaker', '아깝다! 다시 부숴볼까?', s.score, Math.max(g.best, s.best), canHome);
+    } else if (this.overCursorActive) this.resetOverCursor();
   }
 
   // ==========================================================================
   // 3. 은하 제트 슈팅 — Scrolling Painted Nebula + Illustrated Starfighter, Vipers, Meteors & UFO Boss!
   // ==========================================================================
-  renderShooter(canHome) {
+  renderShooter(canHome, includeOverlay = true) {
     const a = this.art, c = a.c, g = this.arcade.shooter, s = g.state;
     const bossActive = g.enemies.some(e => e.kind === 'boss');
     const rawScroll = this.reduced ? 0 : this.time * (bossActive ? 0.28 : 0.22);
@@ -389,7 +544,7 @@ export class FunRenderer {
     // Power-up Orbs
     for (const it of g.items) {
       const col = it.kind === 'power' ? '#fbbf24' : it.kind === 'shield' ? '#2dd4bf' : '#f43f5e';
-      const label = it.kind === 'power' ? '★ 진화' : it.kind === 'shield' ? '★ 실드' : '★ 폭탄';
+      const label = it.kind === 'power' ? '★ 진화' : it.kind === 'shield' ? '★ 실드' : '★ 노바';
       a.ellipse(it.x, it.y, 35, 35, col + '44');
       a.ellipse(it.x, it.y, 29, 29, col, '#141026', 3.5);
       a.label(label, it.x, it.y + 1, 14.5, '#ffffff', '#141026');
@@ -484,13 +639,15 @@ export class FunRenderer {
     a.label(`무기 ${s.power}단 · 실드 ${s.shield} · 드래그 조종`, 478, 1225, 16.5, '#fde047', '#141026');
 
     this.hudBar('shooter', '★ 은하 제트 슈팅', `${s.wave}웨이브`, s.score, canHome, '#fde047');
-    if (s.over) this.gameOverOverlay('shooter', '전투기 귀환! 다시 출격할까?', s.score, Math.max(g.best, s.best), canHome);
+    if (s.over) {
+      if (includeOverlay) this.gameOverOverlay('shooter', '전투기 귀환! 다시 출격할까?', s.score, Math.max(g.best, s.best), canHome);
+    } else if (this.overCursorActive) this.resetOverCursor();
   }
 
   // ==========================================================================
   // 4. 스타 서바이벌 — Hand-Painted Meadow Arena + Illustrated Hero, Chakrams, Slimes, Bats & Golems!
   // ==========================================================================
-  renderSurvivor(canHome) {
+  renderSurvivor(canHome, includeOverlay = true) {
     const a = this.art, c = a.c, g = this.arcade.survivor, s = g.state;
     if (!drawBg(c, 'bgMeadow', 0, 0, 720, 1280)) {
       a.rect(0, 0, 720, 1280, '#22c55e');
@@ -624,9 +781,36 @@ export class FunRenderer {
     }
 
     this.hudBar('survivor', '★ 스타 서바이벌', `Lv.${s.level}`, s.score, canHome, '#fde047');
+    if (!s.choices && this.perkCursorActive) this.resetPerkCursor();
+    if (!s.over && this.overCursorActive) this.resetOverCursor();
+    if (includeOverlay) this.renderModalOverlay('survivor', canHome);
+  }
 
+  renderModalOverlay(mode, canHome = true) {
+    if (mode === 'merge') {
+      const g = this.arcade.merge, s = g.state;
+      if (s.over) this.gameOverOverlay('merge', '유리병이 가득 찼어요!', s.score, Math.max(g.best, s.best), canHome);
+      return;
+    }
+    if (mode === 'breaker') {
+      const g = this.arcade.breaker, s = g.state;
+      if (s.over) this.gameOverOverlay('breaker', '아깝다! 다시 부숴볼까?', s.score, Math.max(g.best, s.best), canHome);
+      return;
+    }
+    if (mode === 'shooter') {
+      const g = this.arcade.shooter, s = g.state;
+      if (s.over) this.gameOverOverlay('shooter', '전투기 귀환! 다시 출격할까?', s.score, Math.max(g.best, s.best), canHome);
+      return;
+    }
+    if (mode !== 'survivor') return;
+    const a = this.art, g = this.arcade.survivor, s = g.state, perks = s.perks ?? {};
     // Roguelite 3-Card Skill Evolution Selection Overlay + Neutral 1-Back Crest Badges!
     if (s.choices && !s.over) {
+      if (this._lastChoices !== s.choices) {
+        this._lastChoices = s.choices;
+        this.perkFocus = 0;
+        this.perkCursorActive = false;
+      }
       a.rect(0, 126, 720, 1154, '#0f172abb');
       a.rect(64, 308, 592, 86, '#141026f5', 26, '#fde047', 3.5);
       a.label(`★ Lv.${s.level} 무기 진화! 카드 1장을 선택하세요`, 360, 338, 21.5, '#fde047', '#141026');
@@ -640,8 +824,8 @@ export class FunRenderer {
         a.rect(84, cy, 552, 142, '#fffdf9', 26, info.color, 4);
         a.rect(104, cy + 21, 100, 100, info.color + '28', 22, '#141026', 2.8);
         this.drawSpriteFit(info.sprite, 154, cy + 71, 74);
-        a.rect(224, cy + 20, 116, 26, info.color, 13, '#141026', 2.2);
-        a.label(curRank === 0 ? '★ 신규 진화' : `Lv.${curRank} → ${curRank + 1}`, 282, cy + 33, 13, '#ffffff', '#141026');
+        a.rect(224, cy + 20, 134, 26, accessibleBadgeFill(info.color), 13, '#141026', 2.2);
+        a.label(`${idx + 1} · ${curRank === 0 ? '★ 신규 진화' : `Lv.${curRank} → ${curRank + 1}`}`, 291, cy + 33, 13, '#ffffff', '#141026');
         if (hasCrests) {
           const cRune = COG_RUNES.find(r => r.id === s.choiceCrests[idx]) ?? COG_RUNES[0];
           a.rect(468, cy + 17, 148, 32, '#1e293b', 16, '#94a3b8', 2.2);
@@ -650,6 +834,9 @@ export class FunRenderer {
         }
         a.text(info.name, 224, cy + 74, 24, '#141026', 'left', 900);
         a.counter(info.desc, 224, cy + 110, 386, 15.5, '#334155', 'left');
+        if (this.perkCursorActive && this.perkFocus === idx) {
+          drawFocusRing(a.c, 79, cy - 5, 562, 152, 30);
+        }
       });
     }
     if (s.over) this.gameOverOverlay('survivor', '포위망 돌파 종료! 다시 도전!', s.score, Math.max(g.best, s.best), canHome);

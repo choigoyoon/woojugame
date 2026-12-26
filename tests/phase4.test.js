@@ -20,8 +20,7 @@ function memoryStorage() {
 }
 
 function climbOne(game) {
-  if (game.state.facing !== game.nextDirection) game.act(ACTION.TURN);
-  return game.act(ACTION.CLIMB);
+  return game.act(game.state.facing === game.nextDirection ? ACTION.CLIMB : ACTION.TURN);
 }
 
 test('Profile persists ageBand, isolates corrupt primary saves, and normalizes malformed activeRun safely', () => {

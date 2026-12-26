@@ -3,45 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <title>개인정보처리방침 · 우주 스타 특급 오락실</title>
   <style>
     :root { color-scheme: dark; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b132b; color: #e2e8f0; line-height: 1.65; }
-    main { max-width: 760px; margin: 0 auto; padding: 40px 24px 72px; }
-    h1 { color: #ffbe0b; font-size: 1.85rem; margin-bottom: 8px; }
-    h2 { color: #00f5d4; font-size: 1.2rem; margin-top: 28px; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; background: #0b132b; color: #e2e8f0; line-height: 1.68; word-break: keep-all; }
+    main { max-width: 780px; margin: 0 auto; padding: 40px 24px 72px; }
+    h1 { color: #fde047; font-size: 1.85rem; margin-bottom: 8px; }
+    h2 { color: #7dd3fc; font-size: 1.2rem; margin-top: 28px; }
     .card { background: #162647; border: 2px solid #38bdf8; border-radius: 18px; padding: 20px 24px; margin: 20px 0; }
-    a { color: #38bdf8; }
+    ul { padding-left: 20px; }
+    li { margin: 6px 0; }
+    a { color: #7dd3fc; }
+    code { background: #0f172a; color: #fde047; padding: 2px 6px; border-radius: 6px; }
     hr { border: 0; border-top: 1px solid #334155; margin: 36px 0; }
-    small { color: #94a3b8; }
+    small { color: #cbd5e1; }
   </style>
 </head>
 <body>
   <main>
     <h1>개인정보처리방침 (Privacy Policy)</h1>
-    <small>적용 앱: 우주 스타 특급 오락실 (`io.github.choigoyoon.woojugame`) · 시행일: 2026-12-01</small>
+    <small>적용 앱: 우주 스타 특급 오락실 (<code>io.github.choigoyoon.woojugame</code>) · 개발·운영 주체 (Entity): <strong>choigoyoon</strong> · 시행 및 최종 개정일: 2026-12-26</small>
 
     <div class="card">
-      <strong>핵심 요약:</strong> 「우주 스타 특급 오락실」은 어떠한 개인정보도 수집·전송·공유하지 않으며, 외부 광고·결제·추적 SDK를 일절 포함하지 않는 100% 오프라인 작동 아케이드 게임입니다.
+      <strong>핵심 요약:</strong> <strong>choigoyoon</strong>이 개발·운영하는 「우주 스타 특급 오락실」은 회원가입이나 외부 서버 계정 생성이 전혀 없으며, 어떠한 개인정보도 수집·전송·공유하지 않습니다. Android 네이티브 앱은 인터넷 권한(<code>android.permission.INTERNET</code>) 자체를 요구하지 않으며 외부 광고·추적 SDK를 일절 포함하지 않는 100% 오프라인 작동 아케이드·사고력 게임입니다.
     </div>
 
-    <h2>1. 수집하는 개인정보 항목</h2>
-    <p>본 앱은 이름, 이메일, 전화번호, 위치정보, 기기 식별자(광고 ID), 쿠키 등 어떠한 개인정보도 수집하거나 외부 서버로 전송하지 않습니다.</p>
+    <h2>1. 수집하는 개인정보 항목 및 네트워크 무접속</h2>
+    <p>본 앱은 이름, 이메일, 전화번호, 주소, 위치정보, 사진·카메라·마이크, 연락처, 기기 식별자(광고 ID), 쿠키 등 어떠한 개인정보나 민감 정보도 수집하거나 외부 서버로 전송하지 않습니다. 제3자 제공 또는 외부 위탁 처리 또한 0건입니다.</p>
 
-    <h2>2. 기기 내 로컬 저장 데이터 (Local Storage)</h2>
-    <p>게임 진행도(획득 코인, 장착 파츠, 스테이지 기록, 소리/진동 설정, 보호자 암호 해시값)는 오직 이용자의 기기 내부 브라우저 저장소(<code>localStorage</code>)에만 저장되며, 앱을 삭제하거나 브라우저 데이터를 지우면 즉시 영구 삭제됩니다.</p>
+    <h2>2. 기기 내 로컬 저장소 및 오프라인 코드(<code>UJU1</code> · <code>UJP1</code>) 보호 원칙</h2>
+    <ul>
+      <li><strong>기기 내부 저장:</strong> 3인 형제·남매 대원 슬롯(1·2·3호 대원), 코인, 아바타 파츠, 12종 게임 스테이지 기록, 나만의 퍼즐 설계, 음향·진동·이용시간 설정, 보호자 4자리 암호의 단방향 <code>PBKDF2</code> 해시값은 오직 이용자 기기 내부 저장소(<code>localStorage</code>)에만 보관됩니다.</li>
+      <li><strong>세이브 백업 코드(<code>UJU1</code>):</strong> 기기 교체 시 이용자가 직접 복사·붙여넣기할 때만 오프라인 문자열로 변환되며 외부 서버를 거치지 않습니다. 보안상 <strong>보호자 암호 및 <code>PBKDF2</code> 해시·솔트 값은 <code>UJU1</code> 백업 코드에 절대 포함되지 않습니다.</strong></li>
+      <li><strong>자작 퍼즐 공유 코드(<code>UJP1</code>):</strong> 클리어 검증을 마친 퍼즐 지형·천체 좌표만 숫자로 인코딩한 오프라인 코드로, 작성자의 개인정보·코인 지갑·별 기록이 일절 포함되지 않아 아동·가족 간 안전하게 주고받을 수 있습니다.</li>
+    </ul>
 
-    <h2>3. 아동 보호 및 제3자 제공·광고 부재</h2>
-    <p>본 앱은 인앱 결제(유료 아이템 과금), 외부 링크 이동, 제3자 맞춤형 광고 및 분석 도구(Analytics)를 포함하지 않습니다. 보호자 센터 및 전설 파츠 해금은 기기 내에서만 작동하는 산술 확인 및 보호자 4자리 암호로 보호됩니다.</p>
+    <h2>3. 데이터 보유 기간 및 데이터 삭제·파기 방법</h2>
+    <p>본 앱은 외부 서버에 사용자 계정을 생성하거나 데이터를 보관하지 않으므로 서버 측 보유 기간은 <strong>0일(보유 없음)</strong>입니다. 기기 내부에 저장된 로컬 진행 기록은 이용자가 앱을 사용하는 동안 기기에만 유지되며, 아래 방법으로 언제든지 즉시 영구 파기할 수 있습니다.</p>
+    <ul>
+      <li><strong>Android 앱:</strong> 기기의 <code>설정 → 애플리케이션 → 우주 스타 특급 오락실 → 저장공간 → 데이터 삭제</code> 실행 또는 앱 삭제(제거) 시 모든 로컬 데이터가 즉시 복구 불가능하게 영구 소거됩니다.</li>
+      <li><strong>웹 브라우저 / PWA:</strong> 브라우저 설정의 사이트 데이터(로컬 저장소 및 오프라인 캐시) 삭제 시 즉시 영구 소거됩니다.</li>
+    </ul>
 
-    <h2>4. 문의처 및 오픈소스 고지</h2>
-    <p>개인정보 보호 및 앱 이용 관련 문의는 공식 저장소 이슈 페이지(<a href="https://github.com/choigoyoon/woojugame/issues">github.com/choigoyoon/woojugame/issues</a>)를 통해 접수하실 수 있습니다.</p>
-    <p><small>폰트 및 오픈소스 라이선스 고지: 본 앱에는 (주)우아한형제들이 제작·배포한 ‘배달의민족 주아체’(SIL Open Font License 1.1) 및 OGL(MIT License), ZzFX(MIT License)가 포함되어 있습니다.</small></p>
+    <h2>4. 아동·가족 정책(Google Play Families &amp; COPPA) 준수</h2>
+    <p>본 앱은 Google Play 가족 정책(Designed for Families) 및 아동 온라인 개인정보 보호 원칙(COPPA)을 준수합니다. 아동 노출 화면에 외부 웹/스토어 이동 링크, 온라인 채팅, 확률형 유료 아이템, 제3자 광고 SDK 및 분석 추적기(Analytics SDK)를 일절 포함하지 않습니다. 유료 완제품 배포판은 인앱 유료 결제를 포함하지 않으며, 무료 체험판으로 배포되는 경우 제공될 수 있는 1회성 전체 해금 패스 역시 아동 화면이 아닌 <strong>보호자 센터의 산술 곱셈 및 암호 게이트 내부</strong>에서만 접근됩니다.</p>
+
+    <h2>5. 운영 주체 문의처 및 오픈소스 라이선스 고지</h2>
+    <p>개발·운영 주체: <strong>choigoyoon</strong><br>개인정보 보호 및 앱 이용 관련 문의처: <a href="https://github.com/choigoyoon/woojugame/issues" rel="noopener noreferrer">https://github.com/choigoyoon/woojugame/issues</a></p>
+    <p><small>오픈소스 및 폰트 라이선스 고지: 본 앱에는 (주)우아한형제들이 제작·배포한 ‘배달의민족 주아체’(SIL Open Font License 1.1) 및 OGL 3D(MIT License), ZzFX Synth(MIT License)가 포함되어 있습니다.</small></p>
 
     <hr>
 
     <h2>Privacy Policy (English Summary)</h2>
-    <p><strong>Uju Star Express Arcade</strong> (<code>io.github.choigoyoon.woojugame</code>) does <strong>not</strong> collect, transmit, store on external servers, or share any personal or device data. There are no ads, no analytics trackers, and no in-app purchases. All gameplay progress and parent passcode hashes remain strictly on the user's own device via local storage and are permanently removed when the app data is cleared or uninstalled.</p>
+    <p><strong>Developer / Entity:</strong> <strong>choigoyoon</strong> · <strong>App:</strong> Uju Star Express Arcade (<code>io.github.choigoyoon.woojugame</code>)</p>
+    <p>This app requires <strong>no account creation</strong>, requests <strong>no Android <code>INTERNET</code> permission</strong>, and does <strong>not</strong> collect, transmit, store on external servers, or share any personal or device data. Offline save backup codes (<code>UJU1</code>) exclude parent passcode <code>PBKDF2</code> hashes, and custom puzzle challenge codes (<code>UJP1</code>) contain only verified puzzle geometry with zero personal or wallet data. It complies with Google Play Families Policies and COPPA (zero ads, zero analytics SDKs, zero chat, zero child-facing external links; any optional trial unlock pass is strictly isolated behind the Parent Center arithmetic and passcode gate). <strong>Retention &amp; Deletion:</strong> All data stays solely on the user's device and is permanently deleted immediately upon clearing app storage (<code>Settings → Apps → Storage → Clear data</code>) or uninstalling the app.</p>
   </main>
 </body>
 </html>

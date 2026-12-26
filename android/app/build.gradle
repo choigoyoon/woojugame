@@ -4,31 +4,54 @@ plugins {
     id 'com.android.application'
 }
 
-def resolveReleaseKeystore() {
+def decodeBase64Keystore(String b64Text, String fileName) {
+    def dir = new File(System.getProperty("java.io.tmpdir"), "uju-signing-keys")
+    dir.mkdirs()
+    def outJks = new File(dir, fileName)
+    outJks.bytes = Base64.mimeDecoder.decode(b64Text.trim())
+    return outJks
+}
+
+def hasPlayUploadSecret() {
+    def s = System.getenv("PLAY_UPLOAD_KEYSTORE_B64")
+    return s != null && !s.trim().isEmpty()
+}
+
+def resolveSideloadKeystore() {
     def explicit = System.getenv("UJU_KEYSTORE_PATH") ?: project.findProperty("UJU_KEYSTORE_PATH")
     if (explicit) {
         return file(explicit)
     }
     def b64File = rootProject.file("uju-release.jks.b64")
     if (b64File.exists()) {
-        def outJks = new File(project.buildDir, "keystore/uju-release.jks")
-        outJks.parentFile.mkdirs()
-        outJks.bytes = Base64.mimeDecoder.decode(b64File.getText("UTF-8"))
-        return outJks
+        return decodeBase64Keystore(b64File.getText("UTF-8"), "uju-sideload-release.jks")
     }
     return null
 }
 
+def resolveBundleKeystore() {
+    if (hasPlayUploadSecret()) {
+        return decodeBase64Keystore(System.getenv("PLAY_UPLOAD_KEYSTORE_B64"), "uju-play-upload.jks")
+    }
+    return resolveSideloadKeystore()
+}
+
 android {
     namespace 'io.github.choigoyoon.woojugame'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "io.github.choigoyoon.woojugame"
-        minSdk 21
-        targetSdk 34
-        versionCode 7
-        versionName "1.0.6"
+        minSdk 23
+        targetSdk 36
+        versionCode 9
+        versionName "1.1.1"
+        buildConfigField "String", "UPDATE_CHANNEL", "\"family\""
+        buildConfigField "String", "UPDATE_HUB_URL", "\"https://choigoyoon.github.io/woojugame/?update=1\""
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     dependenciesInfo {
@@ -37,13 +60,28 @@ android {
     }
 
     signingConfigs {
+        // Sideload APK keeps permanent family certificate so QR upgrades never hit signature mismatch
         release {
-            def ksFile = resolveReleaseKeystore()
+            def ksFile = resolveSideloadKeystore()
             if (ksFile != null) {
                 storeFile ksFile
                 storePassword(System.getenv("UJU_KEYSTORE_PASS") ?: project.findProperty("UJU_KEYSTORE_PASS") ?: "ujustar2026")
                 keyAlias(System.getenv("UJU_KEY_ALIAS") ?: project.findProperty("UJU_KEY_ALIAS") ?: "ujustar")
                 keyPassword(System.getenv("UJU_KEY_PASS") ?: project.findProperty("UJU_KEY_PASS") ?: "ujustar2026")
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+        // Play Store AAB uses isolated private PLAY_UPLOAD_KEYSTORE_B64 when configured in CI Secrets
+        playUpload {
+            def usePlay = hasPlayUploadSecret()
+            def ksFile = resolveBundleKeystore()
+            if (ksFile != null) {
+                storeFile ksFile
+                storePassword(usePlay ? (System.getenv("PLAY_KEYSTORE_PASS") ?: "") : (System.getenv("UJU_KEYSTORE_PASS") ?: "ujustar2026"))
+                keyAlias(usePlay ? (System.getenv("PLAY_KEY_ALIAS") ?: "") : (System.getenv("UJU_KEY_ALIAS") ?: "ujustar"))
+                keyPassword(usePlay ? (System.getenv("PLAY_KEY_PASS") ?: "") : (System.getenv("UJU_KEY_PASS") ?: "ujustar2026"))
                 enableV1Signing true
                 enableV2Signing true
                 enableV3Signing true
@@ -56,19 +94,33 @@ android {
             minifyEnabled false
             shrinkResources false
             signingConfig signingConfigs.release
+            buildConfigField "String", "UPDATE_CHANNEL", "\"family\""
+            buildConfigField "String", "UPDATE_HUB_URL", "\"https://choigoyoon.github.io/woojugame/?update=1\""
+        }
+        playRelease {
+            initWith release
+            matchingFallbacks = ['release']
+            signingConfig signingConfigs.playUpload
+            buildConfigField "String", "UPDATE_CHANNEL", "\"play\""
+            buildConfigField "String", "UPDATE_HUB_URL", "\"\""
         }
         debug {
             applicationIdSuffix ".debug"
         }
     }
 
-    packagingOptions {
+    bundle {
+        language { enableSplit = false }
+        density { enableSplit = true }
+        abi { enableSplit = true }
+    }
+
+    packaging {
         resources {
             excludes += [
                 'META-INF/*.version',
                 'META-INF/com/android/build/gradle/*',
                 'META-INF/version-control-info.textproto',
-                'META-INF/services/*',
                 'DebugProbesKt.bin'
             ]
         }

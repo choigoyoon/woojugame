@@ -1,4 +1,4 @@
-import { Art } from './art.js';
+import { Art, accessibleBadgeFill } from './art.js';
 import { CONFIG, MODE } from './config.js';
 import { PLAY_MODES } from './arcade.js';
 import { CURRICULUM_BANK, SUBJECT_META, selectAdaptiveQuestion, recordCurriculumResult } from './curriculum.js';
@@ -13,13 +13,15 @@ export const WORD_BANK = Object.freeze({
 
 export const BURST_REWARDS = Object.freeze({
   starcode: { badge: '알고리즘 통찰 찬스', rewardText: '보너스 코인 + 코딩 공방 응원 에너지 충전!' },
+  prism: { badge: '프리즘 광학 통찰 찬스', rewardText: '보너스 코인 + 발사기 광선 가이드 공명!' },
+  orbit: { badge: '스윙바이 항법 통찰 찬스', rewardText: '보너스 코인 + 천체 중력장 에너지 충전!' },
   starrun: { badge: '별바다 광속 질주 필살기', rewardText: '생명 회복 + 거대 광속 질주 + 별조각 1개 즉시 획득!' },
   merge: { badge: '중력 정화 필살기', rewardText: '잔해 행성 3개 소멸 + 푸른지구 충전!' },
   breaker: { badge: '프리즘 멀티볼 필살기', rewardText: '관통 파이어볼 + 와이드 패들 + 볼 2개 추가!' },
   shooter: { badge: '전탄 유도 미사일 필살기', rewardText: '무기 강화 + 실드 충전 + 유도탄 8발 발사!' },
   survivor: { badge: '초신성 낙뢰 필살기', rewardText: '태양광 충격파 + 6연속 번개 + 체력·경험치!' },
   battle: { badge: '분대 증원 피버 필살기', rewardText: '지원군 +4명 합류 + 스타 피버 화력 폭주!' },
-  stairs: { badge: '5계단 로켓 점프 찬스', rewardText: '5계단 무적 초고속 자동 상승 발동!' },
+  stairs: { badge: '15층 초신성 폭격 돌파', rewardText: '궤도 레이저 폭격 + 15계단 초광속 무적 돌파 (+30코인 폭우)!' },
   runner: { badge: '도킹 부스터 합체 찬스', rewardText: '객차 부스터 1단 즉시 장착 (또는 황금 질주)!' },
   plaza: { badge: '스타 자석 레이더 찬스', rewardText: '목표 부품 1개 즉시 자석 수거 + 가속!' },
 });
@@ -44,6 +46,10 @@ function wrapLines(text, maxChars = 25) {
   return [lines[0], lines[1], lines.slice(2).join(' ')];
 }
 
+const BURST_KEY_GUARD_MS = 380;
+const BURST_DIGIT_GUARD_MS = 240;
+const BURST_MOVE_GUARD_MS = 180;
+
 export class WordBurstDirector {
   constructor(ctx, arcade, profile, audio = null, random = Math.random) {
     this.art = new Art(ctx);
@@ -56,14 +62,29 @@ export class WordBurstDirector {
     this.lastStepTrigger = 0;
     this.bossTriggeredWave = -1;
     this.deckState = { key: '', queue: [] };
+    this.studios = null;
     ensureSprites();
+  }
+
+  attachStudios(studios = null) {
+    this.studios = studios;
+    return this;
   }
 
   get isOpen() {
     return Boolean(this.card);
   }
 
+  cushionStairsGauge(minGauge = 0.78) {
+    const s = this.arcade?.stairs?.state;
+    if (s && s.step > 0) s.gauge = Math.max(s.gauge, minGauge);
+  }
+
   close() {
+    if (this.card) {
+      if (this.card.mode === 'stairs') this.cushionStairsGauge(this.card.phase === 'win' ? 1 : 0.78);
+      this.cooldownMs = Math.max(this.cooldownMs, 18500);
+    }
     this.card = null;
   }
 
@@ -95,12 +116,123 @@ export class WordBurstDirector {
       triedWrong: [],
       interacted: false,
       outsideTaps: 0,
+      openMs: 0,
+      cursorActive: false,
+      focusTarget: 'burst-0',
       timerMs: limitMs,
       maxTimerMs: limitMs,
       winMs: 0,
     };
-    this.audio?.speak(q.q.replace('[ ? ]', '빈칸'), 'friend');
+    if (mode === 'stairs') this.arcade?.stairs?.recordRoundQuiz?.(false);
+    this.audio?.speak(q.q.replace(/\[\s*\?\s*\]/g, '빈칸'), 'friend');
     return true;
+  }
+
+  validChoiceTargets() {
+    const c = this.card;
+    if (!c) return ['burst-0'];
+    const valid = [0, 1, 2].filter(i => !(c.triedWrong ?? []).includes(i) && i !== c.wrongIndex);
+    return (valid.length > 0 ? valid : [c.correctIndex ?? 0]).map(i => `burst-${i}`);
+  }
+
+  focusOrder() {
+    return [...this.validChoiceTargets(), 'burst-tts'];
+  }
+
+  syncFocusTarget(fromWrongIdx = -1) {
+    const c = this.card;
+    if (!c) return 'burst-0';
+    const choices = this.validChoiceTargets();
+    const all = [...choices, 'burst-tts'];
+    if (fromWrongIdx >= 0) {
+      for (let step = 1; step <= 3; step++) {
+        const cand = `burst-${(fromWrongIdx + step) % 3}`;
+        if (choices.includes(cand)) {
+          c.focusTarget = cand;
+          return c.focusTarget;
+        }
+      }
+    }
+    if (!all.includes(c.focusTarget)) {
+      c.focusTarget = choices[0] ?? 'burst-0';
+    }
+    return c.focusTarget;
+  }
+
+  focusRect(target) {
+    if (target === 'burst-tts') return [582, 278, 56, 52, 16];
+    if (/^burst-[0-2]$/.test(target ?? '')) {
+      const i = Number(target.slice(6));
+      return [76, 532 + i * 102, 568, 88, 22];
+    }
+    return null;
+  }
+
+  speakFocusedTarget() {
+    const c = this.card;
+    if (!c) return false;
+    c.timerMs = Math.max(c.timerMs, 9000);
+    if (c.focusTarget === 'burst-tts') return this.speakCurrent();
+    if (/^burst-[0-2]$/.test(c.focusTarget ?? '')) {
+      const idx = Number(c.focusTarget.slice(6));
+      const opt = c.options?.[idx];
+      if (opt) return Boolean(this.audio?.speak(`${idx + 1}번, ${opt}`, 'friend'));
+    }
+    return false;
+  }
+
+  handleInput(action = '', recordId = '') {
+    const c = this.card;
+    if (!c || c.phase === 'win') return { type: 'noop', handled: false };
+    const isKey = typeof recordId === 'string' && recordId.startsWith('key:');
+    if (!isKey) {
+      if (action === 'burst-tts') return { type: 'tts', handled: true };
+      if (/^burst-[0-2]$/.test(action)) return { type: 'choose', index: Number(action.slice(6)), handled: true };
+      return { type: 'noop', handled: false };
+    }
+    const openMs = c.openMs ?? 0;
+    const isActKey = recordId === 'key:Space' || recordId === 'key:Enter';
+    this.syncFocusTarget();
+    if (action === 'burst-tts' || action === 'digit-0' || action === 'turn') {
+      c.cursorActive = true;
+      if (openMs < BURST_KEY_GUARD_MS) return { type: 'guard', handled: true };
+      return { type: 'tts', handled: true };
+    }
+    if (/^digit-[1-3]$/.test(action)) {
+      const idx = Number(action.slice(6)) - 1;
+      c.cursorActive = true;
+      if (openMs < BURST_DIGIT_GUARD_MS) return { type: 'guard', handled: true };
+      const cand = `burst-${idx}`;
+      if (this.validChoiceTargets().includes(cand)) c.focusTarget = cand;
+      return { type: 'choose', index: idx, handled: true };
+    }
+    if (isActKey) {
+      c.cursorActive = true;
+      if (openMs < BURST_KEY_GUARD_MS) return { type: 'guard', handled: true };
+      if (c.focusTarget === 'burst-tts') return { type: 'tts', handled: true };
+      if (/^burst-[0-2]$/.test(c.focusTarget)) {
+        return { type: 'choose', index: Number(c.focusTarget.slice(6)), handled: true };
+      }
+      return { type: 'guard', handled: true };
+    }
+    if (['up', 'down', 'left', 'right'].includes(action)) {
+      c.cursorActive = true;
+      if (openMs < BURST_MOVE_GUARD_MS) return { type: 'guard', handled: true };
+      if (action === 'left' || action === 'right') {
+        const choices = this.validChoiceTargets();
+        const cur = Math.max(0, choices.indexOf(c.focusTarget));
+        const next = action === 'right' ? (cur + 1) % choices.length : (cur + choices.length - 1) % choices.length;
+        c.focusTarget = choices[next];
+      } else {
+        const all = this.focusOrder();
+        const cur = Math.max(0, all.indexOf(c.focusTarget));
+        const next = action === 'down' ? (cur + 1) % all.length : (cur + all.length - 1) % all.length;
+        c.focusTarget = all[next];
+      }
+      this.speakFocusedTarget();
+      return { type: 'focus', focusTarget: c.focusTarget, handled: true };
+    }
+    return { type: 'noop', handled: false };
   }
 
   onOutsideTap(point) {
@@ -109,6 +241,7 @@ export class WordBurstDirector {
     if (c.maxTimerMs - c.timerMs < 650) return false;
     c.outsideTaps += 1;
     if (c.outsideTaps >= 3) {
+      if (c.mode === 'stairs') this.cushionStairsGauge(0.78);
       this.card = null;
       this.cooldownMs = 18500;
       return true;
@@ -120,7 +253,9 @@ export class WordBurstDirector {
     if (!this.card) return false;
     this.card.interacted = true;
     this.card.timerMs = Math.max(this.card.timerMs, 9000);
-    return Boolean(this.audio?.speak(this.card.q.replace('[ ? ]', '빈칸'), 'friend'));
+    const qTxt = this.card.q.replace(/\[\s*\?\s*\]/g, '빈칸');
+    const text = this.card.phase === 'hint' && this.card.tip ? `${qTxt}. 생각 단서. ${this.card.tip}` : qTxt;
+    return Boolean(this.audio?.speak(text, 'friend'));
   }
 
   choose(index) {
@@ -135,6 +270,7 @@ export class WordBurstDirector {
         overcameReview = overcameReview || res.overcameReview;
       }
       recordDailyEvent(this.profile, 'burst', 1);
+      if (c.mode === 'stairs') this.arcade?.stairs?.recordRoundQuiz?.(true);
       c.phase = 'win';
       c.winMs = 520;
       const pet = getActivePet(this.profile);
@@ -153,16 +289,46 @@ export class WordBurstDirector {
       c.phase = 'hint';
       c.wrongIndex = index;
       c.timerMs = Math.max(c.timerMs, 15000);
+      this.syncFocusTarget(index);
+      if (c.tip) this.audio?.speak(c.tip, 'friend');
       return { type: 'puzzle-miss' };
     }
     c.wrongIndex = index;
     c.timerMs = Math.max(c.timerMs, 12000);
+    this.syncFocusTarget(index);
     return { type: 'puzzle-miss' };
   }
 
   applyModeUltimate(mode, fullPower = true) {
     const a = this.arcade;
     if (!a) return {};
+    if (mode === 'starcode') {
+      const sc = this.studios?.starCode;
+      if (sc) {
+        sc.clueOpen = true;
+        sc.clueLockedMs = 0;
+      }
+      if (fullPower) this.profile?.credit(6);
+      return { x: 360, y: 520 };
+    }
+    if (mode === 'prism') {
+      const pr = this.studios?.prismMaze;
+      if (pr) {
+        pr.grantUltimateHint?.();
+        pr.clueOpen = true;
+        pr.clueLockedMs = 0;
+      }
+      return { x: 360, y: 580 };
+    }
+    if (mode === 'orbit') {
+      const ob = this.studios?.orbitSling;
+      if (ob) {
+        ob.grantUltimateHint?.();
+        ob.clueOpen = true;
+        ob.clueLockedMs = 0;
+      }
+      return { x: 360, y: 580 };
+    }
     if (mode === 'starrun') {
       const g = a.starrun, s = g.state;
       s.energy = Math.min(s.maxEnergy, s.energy + (fullPower ? 30 : 18));
@@ -238,12 +404,17 @@ export class WordBurstDirector {
     }
     if (mode === 'stairs') {
       const st = a.stairs, s = st.state;
-      if ([MODE.PLAYING, MODE.BRAKE_WARNING].includes(s.mode) && s.nextPuzzle - s.step > 6) {
+      s.gauge = 1;
+      s.lastClimbAt = null;
+      const safeCap = Math.max(0, s.nextPuzzle - s.step);
+      const blastSteps = Math.min(fullPower ? 15 : 8, safeCap > 0 ? safeCap : (fullPower ? 15 : 8));
+      if ([MODE.PLAYING, MODE.BRAKE_WARNING].includes(s.mode) && blastSteps >= 1) {
+        s.supernovaMs = fullPower ? 2600 : 1800;
         s.mode = MODE.AUTO_CLIMB;
-        s.autoRemaining = fullPower ? 5 : 3;
-        s.brakeRemainingMs = CONFIG.brake.autoStepMs;
+        s.autoRemaining = blastSteps;
+        s.brakeRemainingMs = 55;
       }
-      return { x: 360, y: 680 };
+      return { x: 360, y: 640, supernova: true };
     }
     if (mode === 'runner') {
       const r = a.runner, s = r.state;
@@ -293,10 +464,22 @@ export class WordBurstDirector {
     if (mode === 'battle') return a.battle.state.phase === 'combat' && !a.battle.state.attack;
     if (mode === 'stairs') {
       const s = a.stairs.state;
-      return [MODE.PLAYING, MODE.BRAKE_WARNING].includes(s.mode) && Math.abs(s.nextPuzzle - s.step) > 6;
+      return s.step > 0 && [MODE.PLAYING, MODE.BRAKE_WARNING].includes(s.mode) && Math.abs(s.nextPuzzle - s.step) > 6;
     }
     if (mode === 'runner') return a.runner.state.goldMs <= 0 && a.runner.state.y <= 4;
     if (mode === 'plaza') return a.plaza.state.phase === 'active' && !a.plaza.ready;
+    if (mode === 'starcode') {
+      const sc = this.studios?.starCode;
+      return Boolean(sc && sc.tab === 'puzzle' && !sc.authorEditing && sc.world?.status !== 'running' && sc.world?.status !== 'won' && sc.attempts >= 2);
+    }
+    if (mode === 'prism') {
+      const pr = this.studios?.prismMaze;
+      return Boolean(pr && !pr.labEditing && !pr.wonLatch && pr.moves >= 3);
+    }
+    if (mode === 'orbit') {
+      const ob = this.studios?.orbitSling;
+      return Boolean(ob && !ob.labEditing && !ob.flight && !ob.wonLatch && ob.shots >= 2);
+    }
     return false;
   }
 
@@ -315,17 +498,30 @@ export class WordBurstDirector {
       if (this.card.phase === 'win') {
         this.card.winMs -= ms;
         if (this.card.winMs <= 0) {
+          if (this.card.mode === 'stairs') this.cushionStairsGauge(1);
           this.card = null;
           this.cooldownMs = 17500;
         }
         return;
       }
+      this.card.openMs = (this.card.openMs ?? 0) + ms;
       this.card.timerMs -= ms;
       if (this.card.timerMs <= 0) {
+        if (this.card.mode === 'stairs') this.cushionStairsGauge(0.78);
         this.card = null;
         this.cooldownMs = 18500;
       }
       return;
+    }
+
+    if (mode === 'stairs') {
+      const stStep = this.arcade.stairs.state.step;
+      if (stStep === 0) {
+        this.lastStepTrigger = 0;
+        this.cooldownMs = Math.max(this.cooldownMs, 14000);
+      } else if (stStep < this.lastStepTrigger) {
+        this.lastStepTrigger = 0;
+      }
     }
 
     if (!this.canTriggerInMode(mode)) return;
@@ -378,23 +574,23 @@ export class WordBurstDirector {
     a.rect(52, 256, 624, 688, '#14102699', 34);
     a.rect(48, 248, 624, 688, '#fffdf9', 34, cCard.phase === 'win' ? '#10b981' : cCard.isReview ? '#f59e0b' : '#fbbf24', 4.5);
 
-    const hdrCol = cCard.phase === 'win' ? '#059669' : cCard.phase === 'hint' ? '#0284c7' : '#1e1b4b';
+    const hdrCol = cCard.phase === 'win' ? '#065f46' : cCard.phase === 'hint' ? '#075985' : '#1e1b4b';
     a.rect(68, 268, 584, 92, hdrCol, 24, '#141026', 3.2);
     drawSpriteFit(ctx, 'buddy_pico', 112, 314, 64);
 
     // Subject Badge + Stage/Category/Review Chip + Age Chip
-    a.rect(152, 280, 108, 28, sMeta.color, 14, '#141026', 2);
+    a.rect(152, 280, 108, 28, accessibleBadgeFill(sMeta.color), 14, '#141026', 2);
     a.label(`★ ${sMeta.name}`, 206, 294, 13, '#ffffff', '#141026');
 
     const midLabel = cCard.isReview ? '★ 오답 복습!' : `S${cCard.stage} · ${cCard.cat}`;
-    const midCol = cCard.isReview ? '#f59e0b' : '#334155';
+    const midCol = cCard.isReview ? '#b45309' : '#334155';
     a.rect(266, 280, 140, 28, midCol, 14, '#141026', 2);
     a.text(midLabel, 336, 294, 12, '#ffffff', 'center', 900);
 
     a.rect(412, 280, 74, 28, '#fbbf24', 14, '#141026', 2);
     a.text(cCard.band === '11' ? '11세+' : `${cCard.band}세`, 449, 294, 12.5, '#141026', 'center', 900);
 
-    a.rect(582, 278, 56, 52, '#0284c7', 16, '#fde047', 2.4);
+    a.rect(582, 278, 56, 52, '#0369a1', 16, '#fde047', 2.4);
     a.label('♪', 610, 304, 24, '#ffffff', '#141026');
 
     const revealAnswer = cCard.phase === 'win' || (cCard.triedWrong?.length ?? 0) >= 2;
@@ -430,13 +626,13 @@ export class WordBurstDirector {
       a.rect(bx + 3, by + 5, bw, bh, '#14102633', 22);
       a.rect(bx, by, bw, bh, fill, 22, stroke, showHint ? 4.5 : 3.2);
 
-      const numFill = showHint ? '#10b981' : isWrong ? '#94a3b8' : sMeta.color;
+      const numFill = showHint ? '#047857' : isWrong ? '#475569' : accessibleBadgeFill(sMeta.color);
       a.ellipse(bx + 46, by + 44, 24, 24, numFill, '#141026', 2.6);
       a.label(showHint ? '✓' : isWrong ? '×' : String(i + 1), bx + 46, by + 45, 20, '#ffffff', '#141026');
 
-      a.counter(cCard.options[i], bx + 92, by + 45, showHint ? bw - 214 : bw - 116, 22.5, isWrong ? '#94a3b8' : '#0f172a', 'left');
+      a.counter(cCard.options[i], bx + 92, by + 45, showHint ? bw - 214 : bw - 116, 22.5, isWrong ? '#64748b' : '#0f172a', 'left');
       if (showHint) {
-        a.rect(bx + bw - 116, by + 24, 96, 40, '#10b981', 14, '#141026', 2.2);
+        a.rect(bx + bw - 116, by + 24, 96, 40, '#047857', 14, '#141026', 2.2);
         a.label('★ 정답!', bx + bw - 68, by + 44, 16, '#ffffff', '#141026');
       }
     }
@@ -449,6 +645,16 @@ export class WordBurstDirector {
       const ratio = Math.max(0, Math.min(1, cCard.timerMs / cCard.maxTimerMs));
       a.rect(96, 900, 528, 7, '#1e293b', 3.5);
       a.rect(96, 900, Math.max(10, 528 * ratio), 7, cCard.phase === 'hint' ? '#10b981' : '#fbbf24', 3.5);
+    }
+    if (cCard.cursorActive && cCard.phase !== 'win') {
+      const rect = this.focusRect(this.syncFocusTarget());
+      if (rect) {
+        const [rx, ry, rw, rh, rr] = rect;
+        ctx.strokeStyle = '#fde047';
+        a.rect(rx - 5, ry - 5, rw + 10, rh + 10, 'transparent', rr + 5, '#fde047', 4.5);
+        ctx.strokeStyle = '#38bdf8';
+        a.rect(rx - 9, ry - 9, rw + 18, rh + 18, 'transparent', rr + 8, '#38bdf8', 2.2);
+      }
     }
     ctx.restore();
   }
@@ -467,6 +673,8 @@ export class WordBurstDirector {
       options: [...this.card.options],
       correctIndex: this.card.correctIndex,
       phase: this.card.phase,
+      focusTarget: this.card.focusTarget,
+      cursorActive: Boolean(this.card.cursorActive),
       timerMs: Math.round(this.card.timerMs),
     };
   }

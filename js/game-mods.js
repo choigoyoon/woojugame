@@ -1,4 +1,7 @@
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 export const STARCODE_SAVE_KEY = 'uju-starcode-v1';
+export const PASS_SKU = 'uju_all_in_one_star_pass';
+const VALID_PASS_SOURCES = Object.freeze(['included', 'play_billing', 'parent_pass', 'restore']);
 
 export const MOD_TARGETS = Object.freeze(['starrun', 'breaker', 'shooter', 'survivor', 'merge']);
 
@@ -293,8 +296,50 @@ function emptyModEntry(id) {
   const spec = MOD_SPECS[id];
   return {
     enabled: false,
+    imported: false,
     grid: [...spec.presetA],
     rules: [0, 0, 0],
+  };
+}
+
+export function emptyCustomPuzzle() {
+  return {
+    heights: [0, 0, 1, 1, -1, 1, 0, 0],
+    crates: [3],
+    slimes: [2],
+    keys: [5],
+    ceilings: [0],
+    startCol: 1,
+    goalCol: 0,
+    maxSlots: 3,
+    verified: false,
+    imported: false,
+    verifiedPar: 5,
+  };
+}
+
+export function emptyCustomPrism() {
+  return {
+    emitterRow: 2,
+    walls: [[2, 3]],
+    gates: [[0, 3]],
+    targetRow: 0,
+    targetCol: 5,
+    mirrors: 2,
+    splits: 0,
+    verified: false,
+    imported: false,
+  };
+}
+
+export function emptyCustomOrbit() {
+  return {
+    planets: [{ x: 350, y: 590, r: 44, gm: 22000000, repulsive: false, sprite: 'planet_3' }],
+    beacons: [{ x: 255, y: 450, r: 32 }],
+    goalX: 590,
+    goalY: 410,
+    verified: false,
+    imported: false,
   };
 }
 
@@ -305,6 +350,12 @@ export function emptyStarCode() {
     puzzles: {},
     unlockedStage: 0,
     mods,
+    customPuzzle: emptyCustomPuzzle(),
+    prismPuzzles: {},
+    customPrism: emptyCustomPrism(),
+    orbitPuzzles: {},
+    customOrbit: emptyCustomOrbit(),
+    pass: { trialMode: false, unlocked: false, source: 'included' },
   };
 }
 
@@ -331,6 +382,7 @@ function normalizeStarCode(parsed) {
     const rawMod = parsed.mods?.[id];
     if (rawMod && typeof rawMod === 'object') {
       base.mods[id].enabled = Boolean(rawMod.enabled);
+      base.mods[id].imported = Boolean(base.mods[id].enabled && rawMod.imported);
       if (Array.isArray(rawMod.grid) && rawMod.grid.length === len) {
         base.mods[id].grid = rawMod.grid.map(v => (Number.isInteger(v) && v >= 0 && v <= maxBrush ? v : 0));
       }
@@ -338,6 +390,90 @@ function normalizeStarCode(parsed) {
         base.mods[id].rules = rawMod.rules.map(v => (Number.isInteger(v) && v >= 0 && v <= 2 ? v : 0));
       }
     }
+  }
+  if (parsed.customPuzzle && typeof parsed.customPuzzle === 'object') {
+    const cp = parsed.customPuzzle;
+    const validCols = arr => (Array.isArray(arr) ? [...new Set(arr.filter(c => Number.isInteger(c) && c >= 0 && c <= 7))] : []);
+    if (Array.isArray(cp.heights) && cp.heights.length === 8) {
+      base.customPuzzle.heights = cp.heights.map(h => (Number.isInteger(h) && h >= -1 && h <= 3 ? h : 0));
+    }
+    const sCol = Number.isInteger(cp.startCol) && cp.startCol >= 0 && cp.startCol <= 7 ? cp.startCol : 1;
+    let gCol = Number.isInteger(cp.goalCol) && cp.goalCol >= 0 && cp.goalCol <= 7 ? cp.goalCol : 0;
+    if (gCol === sCol) gCol = (sCol + 4) % 8;
+    base.customPuzzle.startCol = sCol;
+    base.customPuzzle.goalCol = gCol;
+    if (base.customPuzzle.heights[sCol] < 0) base.customPuzzle.heights[sCol] = 0;
+    if (base.customPuzzle.heights[gCol] < 0) base.customPuzzle.heights[gCol] = 0;
+    base.customPuzzle.slimes = validCols(cp.slimes).filter(c => c !== sCol && c !== gCol);
+    base.customPuzzle.crates = validCols(cp.crates).filter(c => c !== sCol && !base.customPuzzle.slimes.includes(c));
+    base.customPuzzle.keys = validCols(cp.keys).filter(c => c !== sCol);
+    base.customPuzzle.ceilings = validCols(cp.ceilings);
+    base.customPuzzle.maxSlots = Number.isInteger(cp.maxSlots) && cp.maxSlots >= 1 && cp.maxSlots <= 4 ? cp.maxSlots : 3;
+    base.customPuzzle.verified = Boolean(cp.verified);
+    base.customPuzzle.imported = Boolean(cp.verified && cp.imported);
+    base.customPuzzle.verifiedPar = Number.isInteger(cp.verifiedPar) && cp.verifiedPar >= 1 && cp.verifiedPar <= 15 ? cp.verifiedPar : 5;
+  }
+
+  if (parsed.prismPuzzles && typeof parsed.prismPuzzles === 'object') {
+    for (const [k, v] of Object.entries(parsed.prismPuzzles)) {
+      const idx = Number(k);
+      if (Number.isInteger(idx) && idx >= 0 && idx < 24 && Number.isInteger(v) && v >= 1 && v <= 3) {
+        base.prismPuzzles[idx] = v;
+      }
+    }
+  }
+  if (parsed.customPrism && typeof parsed.customPrism === 'object') {
+    const pr = parsed.customPrism;
+    const okCell = p => Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && p[0] >= 0 && p[0] <= 5 && Number.isInteger(p[1]) && p[1] >= 0 && p[1] <= 5;
+    base.customPrism.emitterRow = Number.isInteger(pr.emitterRow) && pr.emitterRow >= 0 && pr.emitterRow <= 5 ? pr.emitterRow : 2;
+    base.customPrism.targetRow = Number.isInteger(pr.targetRow) && pr.targetRow >= 0 && pr.targetRow <= 5 ? pr.targetRow : 0;
+    base.customPrism.targetCol = Number.isInteger(pr.targetCol) && pr.targetCol >= 1 && pr.targetCol <= 5 ? pr.targetCol : 5;
+    base.customPrism.walls = Array.isArray(pr.walls) ? pr.walls.filter(okCell).slice(0, 14) : [[2, 3]];
+    base.customPrism.gates = Array.isArray(pr.gates) ? pr.gates.filter(okCell).slice(0, 6) : [[0, 3]];
+    base.customPrism.mirrors = Number.isInteger(pr.mirrors) && pr.mirrors >= 1 && pr.mirrors <= 5 ? pr.mirrors : 2;
+    base.customPrism.splits = Number.isInteger(pr.splits) && pr.splits >= 0 && pr.splits <= 2 ? pr.splits : 0;
+    base.customPrism.verified = Boolean(pr.verified);
+    base.customPrism.imported = Boolean(pr.verified && pr.imported);
+  }
+
+  if (parsed.orbitPuzzles && typeof parsed.orbitPuzzles === 'object') {
+    for (const [k, v] of Object.entries(parsed.orbitPuzzles)) {
+      const idx = Number(k);
+      if (Number.isInteger(idx) && idx >= 0 && idx < 16 && Number.isInteger(v) && v >= 1 && v <= 3) {
+        base.orbitPuzzles[idx] = v;
+      }
+    }
+  }
+  if (parsed.customOrbit && typeof parsed.customOrbit === 'object') {
+    const co = parsed.customOrbit;
+    if (Array.isArray(co.planets) && co.planets.length >= 1) {
+      base.customOrbit.planets = co.planets.slice(0, 3).map(pl => ({
+        x: Number.isFinite(pl?.x) ? clamp(Math.round(pl.x), 170, 560) : 350,
+        y: Number.isFinite(pl?.y) ? clamp(Math.round(pl.y), 370, 820) : 590,
+        r: Number.isInteger(pl?.r) ? clamp(pl.r, 28, 54) : 44,
+        gm: Number.isFinite(pl?.gm) ? clamp(pl.gm, -55000000, 55000000) : 22000000,
+        repulsive: Boolean(pl?.repulsive),
+        sprite: ['planet_1', 'planet_2', 'planet_3', 'planet_4'].includes(pl?.sprite) ? pl.sprite : 'planet_3',
+      }));
+    }
+    if (Array.isArray(co.beacons)) {
+      base.customOrbit.beacons = co.beacons.slice(0, 2).map(b => ({
+        x: Number.isFinite(b?.x) ? clamp(Math.round(b.x), 140, 620) : 255,
+        y: Number.isFinite(b?.y) ? clamp(Math.round(b.y), 350, 840) : 450,
+        r: 32,
+      }));
+    }
+    base.customOrbit.goalX = Number.isFinite(co.goalX) ? clamp(Math.round(co.goalX), 260, 630) : 590;
+    base.customOrbit.goalY = Number.isFinite(co.goalY) ? clamp(Math.round(co.goalY), 340, 840) : 410;
+    base.customOrbit.verified = Boolean(co.verified);
+    base.customOrbit.imported = Boolean(co.verified && co.imported);
+  }
+  if (parsed.pass && typeof parsed.pass === 'object') {
+    base.pass.trialMode = Boolean(parsed.pass.trialMode);
+    base.pass.unlocked = Boolean(parsed.pass.unlocked);
+    base.pass.source = VALID_PASS_SOURCES.includes(parsed.pass.source)
+      ? parsed.pass.source
+      : (base.pass.unlocked ? 'play_billing' : 'included');
   }
   return base;
 }
@@ -388,8 +524,19 @@ export function getActiveMod(profile, mode) {
 export function countActiveMods(profile) {
   const sc = readStarCode(profile);
   let n = 0;
-  for (const id of MOD_TARGETS) if (sc.mods[id]?.enabled) n += 1;
+  for (const id of MOD_TARGETS) if (sc.mods[id]?.enabled && !sc.mods[id]?.imported) n += 1;
   return n;
+}
+
+export function hasShareableChallenge(profile) {
+  const sc = readStarCode(profile);
+  if (sc.customPuzzle?.verified && !sc.customPuzzle?.imported) return true;
+  if (sc.customPrism?.verified && !sc.customPrism?.imported) return true;
+  if (sc.customOrbit?.verified && !sc.customOrbit?.imported) return true;
+  for (const id of MOD_TARGETS) {
+    if (sc.mods[id]?.enabled && !sc.mods[id]?.imported) return true;
+  }
+  return false;
 }
 
 export function getPuzzleStarsTotal(profile) {
@@ -402,4 +549,88 @@ export function getPuzzleStarsTotal(profile) {
     }
   }
   return { stars, maxStars: 48, cleared, totalStages: 16 };
+}
+
+export function getPrismStarsTotal(profile) {
+  const sc = readStarCode(profile);
+  let stars = 0, cleared = 0;
+  for (const v of Object.values(sc.prismPuzzles ?? {})) {
+    if (v > 0) {
+      stars += v;
+      cleared += 1;
+    }
+  }
+  return { stars, maxStars: 36, cleared, totalStages: 12 };
+}
+
+export function getOrbitStarsTotal(profile) {
+  const sc = readStarCode(profile);
+  let stars = 0, cleared = 0;
+  for (const v of Object.values(sc.orbitPuzzles ?? {})) {
+    if (v > 0) {
+      stars += v;
+      cleared += 1;
+    }
+  }
+  return { stars, maxStars: 24, cleared, totalStages: 8 };
+}
+
+export function getStudioSummary(profile) {
+  const sc = readStarCode(profile);
+  const coding = getPuzzleStarsTotal(profile);
+  const prism = getPrismStarsTotal(profile);
+  const orbit = getOrbitStarsTotal(profile);
+  const remixedGames = countActiveMods(profile);
+  const verifiedCreations =
+    (sc.customPuzzle?.verified && !sc.customPuzzle?.imported ? 1 : 0) +
+    (sc.customPrism?.verified && !sc.customPrism?.imported ? 1 : 0) +
+    (sc.customOrbit?.verified && !sc.customOrbit?.imported ? 1 : 0);
+  return {
+    coding,
+    prism,
+    orbit,
+    totalStars: coding.stars + prism.stars + orbit.stars,
+    maxStars: coding.maxStars + prism.maxStars + orbit.maxStars,
+    totalCleared: coding.cleared + prism.cleared + orbit.cleared,
+    totalStages: coding.totalStages + prism.totalStages + orbit.totalStages,
+    remixedGames,
+    verifiedCreations,
+  };
+}
+
+export function getPassStatus(profile, searchStr = null) {
+  const sc = readStarCode(profile);
+  const q = typeof searchStr === 'string' ? searchStr : (globalThis.location?.search ?? '');
+  const hasTrialQuery = /(?:^\?|&)trial=1(?:&|$)/.test(q);
+  const isTrialEdition = Boolean(sc.pass?.trialMode) || hasTrialQuery;
+  const unlocked = !isTrialEdition || Boolean(sc.pass?.unlocked);
+  const restricted = isTrialEdition && !unlocked;
+  return {
+    sku: PASS_SKU,
+    edition: isTrialEdition ? 'trial' : 'full',
+    unlocked,
+    restricted,
+    source: sc.pass?.unlocked ? sc.pass.source : (isTrialEdition ? 'trial' : 'included'),
+  };
+}
+
+export function setTrialMode(profile, enabled) {
+  const sc = readStarCode(profile);
+  sc.pass.trialMode = Boolean(enabled);
+  return writeStarCode(profile, sc);
+}
+
+export function grantFullPass(profile, source = 'play_billing') {
+  const sc = readStarCode(profile);
+  sc.pass.unlocked = true;
+  sc.pass.source = VALID_PASS_SOURCES.includes(source) ? source : 'play_billing';
+  return writeStarCode(profile, sc);
+}
+
+export function canAccessStudioContent(profile, domain, chapterOrIndex = 0, searchStr = null) {
+  if (!getPassStatus(profile, searchStr).restricted) return true;
+  if (['coding-chapter', 'prism-chapter', 'orbit-chapter', 'remix-game'].includes(domain)) {
+    return chapterOrIndex === 0;
+  }
+  return true;
 }

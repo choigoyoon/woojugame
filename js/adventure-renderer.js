@@ -14,7 +14,49 @@ export class AdventureRenderer {
     this.powerups=Array.from({length:8},()=>({life:0}));this.puCursor=0;
     this.crushedMechs=Array.from({length:8},()=>({life:0}));this.cmCursor=0;
     this.flyingCargo=Array.from({length:6},()=>({life:0}));this.fcCursor=0;
-    const media=window.matchMedia('(prefers-reduced-motion: reduce)');this.reduced=media.matches;media.addEventListener('change',e=>this.reduced=e.matches);
+    this.overlayCursorActive=false;this.overlayTarget='plaza-start';this._lastPlazaPhase='';
+    const media=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;this.reduced=Boolean(media?.matches);media?.addEventListener?.('change',e=>this.reduced=e.matches);
+  }
+  syncOverlayPhase(){
+    const ph=this.plaza?.state?.phase??'';
+    if(ph!==this._lastPlazaPhase){
+      this._lastPlazaPhase=ph;
+      this.overlayTarget='plaza-start';
+      if(ph==='active'||ph==='retry')this.overlayCursorActive=false;
+    }
+  }
+  handleOverlayInput(action='',recordId=''){
+    this.syncOverlayPhase();
+    const s=this.plaza?.state;
+    if(!s||!['briefing','success'].includes(s.phase))return{type:'noop'};
+    const isKey=typeof recordId==='string'&&recordId.startsWith('key:');
+    if(!isKey){
+      if(action==='mission-speech')return{type:'speech'};
+      if(action==='plaza-start'){
+        if(s.phase==='success'&&s.resultMs<CONFIG.plaza.resultMs)return{type:'guard'};
+        return{type:'start'};
+      }
+      return{type:'noop'};
+    }
+    const isActKey=recordId==='key:Space'||recordId==='key:Enter';
+    if(action==='mission-speech'||action==='digit-0'){
+      this.overlayCursorActive=true;
+      this.overlayTarget='mission-speech';
+      return{type:'speech'};
+    }
+    if(isActKey){
+      this.overlayCursorActive=true;
+      if(this.overlayTarget==='mission-speech')return{type:'speech'};
+      const minMs=s.phase==='success'?CONFIG.plaza.resultMs:280;
+      if((s.resultMs??0)<minMs)return{type:'guard'};
+      return{type:'start'};
+    }
+    if(['up','down','left','right','turn'].includes(action)){
+      this.overlayCursorActive=true;
+      this.overlayTarget=this.overlayTarget==='plaza-start'?'mission-speech':'plaza-start';
+      return{type:'focus',target:this.overlayTarget};
+    }
+    return{type:'noop'};
   }
   update(ms){
     this.time+=ms;this.wagonHitMs=Math.max(0,this.wagonHitMs-ms);this.dockPulseMs=Math.max(0,this.dockPulseMs-ms);
@@ -25,10 +67,19 @@ export class AdventureRenderer {
     for(const m of this.crushedMechs){if(m.life<=0)continue;m.life=Math.max(0,m.life-ms);m.x+=m.vx*dt;m.y+=m.vy*dt;m.vy+=1100*dt;m.angle+=m.spin*dt;}
     for(const f of this.flyingCargo){if(f.life<=0)continue;f.life=Math.max(0,f.life-ms);}
   }
+  railPoint(laneFrac=0,trackX=CONFIG.runner.playerX,liftY=0){
+    const u=(940-trackX)/(940-CONFIG.runner.playerX);
+    const clampedU=Math.max(-0.08,Math.min(1.22,u));
+    const p=clampedU<=0?0.03+(clampedU+0.08)*0.25:0.05+(clampedU**1.35)*0.95;
+    const spread=42+p*170;
+    const scale=0.32+p*0.76;
+    const y=256+p*666-liftY*(0.42+0.58*Math.min(1.1,p));
+    return{x:360+laneFrac*spread,y,scale,p,spread};
+  }
   handle(e,mode){
     if(['word','sentence','smash'].includes(e.type))this.wagonHitMs=420;
     if(['pickup','mission-win','mission-miss'].includes(e.type))this.dockPulseMs=480;
-    let x=e.x??180,y=e.y??800;
+    let x=e.x??360,y=e.y??800;
     if(mode==='plaza'){
       const p=this.iso(e.x??this.plaza.state.x,e.z??this.plaza.state.z);x=p.x;y=p.y-40;
       if(e.type==='pickup'){
@@ -36,21 +87,22 @@ export class AdventureRenderer {
       }
     }
     if(mode==='runner'){
+      const rPt=this.railPoint(e.lane??this.runner.state.lanePos??0,e.x??CONFIG.runner.playerX,this.runner.state.y);
+      x=rPt.x;y=rPt.y-42;
       if(e.type==='word'||e.type==='word-miss'){
-        // Physical block transformation: hit block bounces up, turns into a solid riveted steel block, and pops out a physical star core!
-        Object.assign(this.spentBlocks[this.sbCursor++%this.spentBlocks.length],{x:e.x??240,y:e.y??590,bumpY:-6,vy:-240,life:2200,good:e.type==='word',word:e.word??'!'});
+        Object.assign(this.spentBlocks[this.sbCursor++%this.spentBlocks.length],{x:rPt.x,y:rPt.y-54,bumpY:-8,vy:-220,life:720,good:e.type==='word',word:e.word??'!'});
         if(e.type==='word'){
-          Object.assign(this.powerups[this.puCursor++%this.powerups.length],{sx:e.x??240,sy:(e.y??590)-30,tx:560,ty:815,life:520,duration:520});
+          Object.assign(this.powerups[this.puCursor++%this.powerups.length],{sx:rPt.x,sy:rPt.y-56,tx:360,ty:236,life:520,duration:520});
         }
       }
       if(e.type==='smash'){
-        // Stomped or smashed enemy mech gets flattened and knocked tumbling off the track!
-        Object.assign(this.crushedMechs[this.cmCursor++%this.crushedMechs.length],{x:e.x??260,y:e.y??835,vx:e.stomp?95:280,vy:e.stomp?-220:-340,angle:0,spin:e.stomp?6:11,stomp:!!e.stomp,life:750});
+        const dir=(e.lane??0)>=0?1:-1;
+        Object.assign(this.crushedMechs[this.cmCursor++%this.crushedMechs.length],{x:rPt.x,y:rPt.y-24,vx:e.stomp?dir*140:dir*260,vy:e.stomp?-240:-340,angle:0,spin:dir*(e.stomp?6:11),stomp:!!e.stomp,life:750});
       }
     }
-    if(!['word','word-miss','sentence','pickup','smash','bump','mission-win','mission-miss','land'].includes(e.type))return;
+    if(!['word','word-miss','sentence','pickup','smash','bump','mission-win','mission-miss','land','turn'].includes(e.type))return;
     const big=['sentence','mission-win'].includes(e.type),brick=['word','word-miss','smash','bump','pickup','mission-miss'].includes(e.type);
-    const count=this.reduced?4:big?48:brick?18:10;
+    const count=this.reduced?4:big?48:brick?18:8;
     for(let i=0;i<count;i++){const p=this.particles[this.cursor++%this.particles.length],a=i*2.4;Object.assign(p,{x,y,vx:Math.cos(a)*(big?260:155),vy:-140-Math.abs(Math.sin(a))*280,life:750,angle:a,brick:brick&&i%2===0,color:['#fff3ad','#ff7888','#8cffe5','#c3b5ff'][i%4]});}
   }
   effects(){const a=this.art,c=a.c;for(const p of this.particles){if(p.life<=0)continue;c.save();c.globalAlpha=Math.min(1,p.life/200);c.translate(p.x,p.y);c.rotate(p.angle);if(p.brick)a.poly([[0,-8],[7,0],[0,8],[-7,0]],p.color,'#0b132b',2.5);else a.star(0,0,6,p.color);c.restore();}}
@@ -63,259 +115,255 @@ export class AdventureRenderer {
     a.coin(566,55,.58);
     a.counter(this.profile.coins,634,56,92,26,'#ffbe0b');
   }
-  runnerView(canHome,pressed=false){
+  runnerView(canHome,pressed=false,leftPressed=false,rightPressed=false){
+    // Vertical Pseudo-3D 3-Lane Sky-Rail Express Switcher (Subway Surfers / Maglev Trestle Perspective — Zero side-scrolling!)
     const a=this.art,c=a.c,s=this.runner.state,t=this.reduced?0:this.time,d=s.distance;
     const hitReaction=this.wagonHitMs/420;
-    const wagonX=s.goldMs?540:642-s.slot*38+Math.sin(t/210)*8-(hitReaction*18);
     const zone=s.round%3;
-    const skies=[['#3769b5','#75d5dc','#f5ecb6'],['#3f4b9c','#8b7fd6','#ffd6b0'],['#16244f','#355a96','#8ee8e2']][zone];
-    const hasPaintedSky=drawBg(c,zone===2?'bgSpace':'bgLobby',0,0,720,922);
-    if(!hasPaintedSky){
-      c.fillStyle=a.gradient(0,0,0,1280,skies);c.fillRect(0,0,720,1280);
-      a.ellipse(590,367,64,64,zone===2?'#b9fff5':'#fff2bc');
-      for(let layer=0;layer<3;layer++)for(let i=0;i<6;i++){
-        const x=(i*310-d*(.12+layer*.12))%1600-310,y=550+layer*100;
-        a.poly([[x,y+220],[x+160,y-70],[x+320,y+220]],[['#89d4d2','#53b9b6','#398c9c'],['#9a93d8','#6d67b5','#4a468c'],['#4d7fb8','#325c91','#1f3d68']][zone][layer]);
-      }
-      const parts=trainParts(this.profile.data);
-      for(let i=0;i<7;i++){
-        const bx=((i*165-d*.22)%1155+1155)%1155-180,bh=110+(i*47)%115,bw=78+(i%3)*26,by=870-bh;
-        a.rect(bx,by,bw,bh,zone===2?'#18325cbb':'#2a587899',6);
-        for(let wy=by+18;wy<850;wy+=26)for(let wx=bx+14;wx<bx+bw-16;wx+=22){
-          a.rect(wx,wy,10,14,(i+wy)%3===0?'#ffe89499':'#8eeeff55',2);
-        }
-      }
-      for(let i=0;i<2;i++){
-        const tx=((i*580-d*.32)%1160+1160)%1160-200;
-        a.rect(tx,420,28,450,'#c84b5eaa',4);a.rect(tx+4,420,9,450,'#ff968288',2);
-        a.rect(tx-18,480,64,18,'#e0675acc',4);a.rect(tx-18,610,64,16,'#e0675acc',4);
-        a.ellipse(tx+14,416,12,4,'#ffb5a6aa');
-        a.line([[tx+14,430],[tx-190,690]],'#ffb5a655',3);
-        a.line([[tx+14,430],[tx+220,690]],'#ffb5a655',3);
-      }
-      a.rect(112,515,26,115,'#e8f1facc',4);a.rect(112,538,26,18,'#e0675acc',2);a.rect(112,576,26,18,'#e0675acc',2);
-      a.ellipse(125,511,11,4,'#ffe66dcc');
-      if(parts.beacon)a.poly([[125,511],[280,465+Math.sin(t/700)*18],[280,545+Math.sin(t/700)*18]],'#fff6b548');
-      for(let i=0;i<5;i++){const x=((i*251-d*.08)%1200+1200)%1200-220,y=335+(i%3)*55;a.ellipse(x,y,70,16,'#e8fff288');a.ellipse(x+20,y-14,35,25,'#f1fff388');}
-      a.line([[0,595],[720,595]],'#7bc8dc55',3);
-      for(let i=0;i<3;i++){
-        const gx=((i*360-d*.45)%1080+1080)%1080-180;
-        a.rect(gx,590,14,280,'#2b5468cc',3);a.rect(gx-22,582,58,18,'#498399dd',5);
-        a.ellipse(gx+7,591,5,5,s.goldMs||s.slot>=2?'#7effd8':'#ffd573');
-      }
+    const skies=[['#1d4ed8','#38bdf8','#fef3c7'],['#312e81','#7c3aed','#fed7aa'],['#090d24','#1e3a8a','#67e8f9']][zone];
+
+    // 1. Sky Horizon (y=0..258) & Shimmering Harbor Sea Canyon (y=256..1280)
+    if(!drawBg(c,zone===2?'bgSpace':'bgLobby',0,0,720,340)){
+      c.fillStyle=a.gradient(0,0,0,300,skies);c.fillRect(0,0,720,300);
     }else{
-      c.fillStyle=zone===2?'#0f172a38':'#0ea5e918';c.fillRect(0,0,720,922);
-      // Fast-scrolling Midground Cloud Wisps & Sky-Rail Signal Pylons over the painted backdrop for unmistakable forward velocity!
-      for(let i=0;i<5;i++){
-        const cx=((i*235-d*.52)%1175+1175)%1175-220,cy=265+(i%3)*78;
-        c.save();c.globalAlpha=.38;
-        a.rect(cx,cy,138+(i%2)*44,24,'#ffffff',12);
-        a.ellipse(cx+44,cy-4,34,18,'#ffffff');
-        c.restore();
-      }
-      for(let i=0;i<3;i++){
-        const gx=((i*340-d*.92)%1020+1020)%1020-160;
-        a.rect(gx,642,14,230,'#0b132b99',4);
-        a.rect(gx+3,646,8,222,'#38bdf888',3);
-        a.rect(gx-20,632,54,18,'#1e293bdd',8,'#00f5d4');
-        a.ellipse(gx+7,641,5,5,s.goldMs||s.slot>=2?'#fde047':'#00f5d4');
-      }
+      a.rect(0,0,720,260,zone===2?'#090d2444':'#0ea5e91f');
     }
-    // Cel-Shaded Sky-Rail Viaduct over Shimmering Starlight Harbor Ocean (replaces the 410px dark wall!)
-    c.fillStyle=a.gradient(0,922,0,1280,['#0284c7','#1d4ed8','#0f172a']);
-    c.fillRect(0,922,720,358);
-    // Shimmering Harbor Water Reflections & Ripples beneath the viaduct
+    c.fillStyle=a.gradient(0,256,0,1280,['#0369a1','#1e3a8a','#0b132b']);
+    c.fillRect(0,256,720,1024);
+
+    // Horizon Aurora & Flanking Harbor Sea Ripples rushing downward
+    a.ellipse(360,258,290,34,s.goldMs>0?'#fde04744':'#38bdf833');
     for(let i=0;i<14;i++){
-      const wy=946+(i*23)%310,wx=((i*179-d*(.25+(i%3)*.12))%900+900)%900-120;
-      a.line([[wx,wy],[wx+48+(i%4)*24,wy]],i%3===0?'#ffe89466':'#7effe855',3);
+      const prog=((i/14)+(d*0.0014))%1;
+      const wy=268+(prog**1.4)*820;
+      const side=i%2===0?-1:1;
+      const wx=360+side*(130+prog*220)+Math.sin(i*2.1)*24;
+      a.line([[wx-22,wy],[wx+22,wy]],i%3===0?'#fde04755':'#7effe855',2.5+prog*2);
     }
-    // Arched Cel-Shaded Sea Viaduct Piers & Water Foam Rings
-    for(let i=0;i<5;i++){
-      const px=((i*224-d*.65)%1120+1120)%1120-200;
-      a.ellipse(px+22,1054,42,11,'#bae6fd66');
-      a.rect(px,920,44,136,'#334155',8,'#0b132b');
-      a.rect(px+6,924,14,126,'#64748b',4);
-      a.ellipse(px+22,1054,28,7,'#ffffffaa');
-    }
-    a.rect(0,870,720,34,'#00f5d4',0,'#0b132b');
-    a.rect(0,904,720,20,'#1e3a8a',0,'#0b132b');
-    a.line([[0,874],[720,874]],'#e6ffda',3);
-    for(let i=0;i<9;i++){
-      const x=i*112-(d%112);
-      a.rect(x+16,866,32,12,'#ffbe0b',6,'#0b132b');
-      if(i%2===0){
-        const cx=x+68;
-        a.poly([[cx,880],[cx+18,887],[cx,894],[cx+6,887]],s.goldMs?'#fff18a':'#ffffff','#0b132b',2.5);
-      }
-    }
-    // Continuous High-Speed Arcade Wind Streaks scaling with booster stages & Gold Rush!
     if(!this.reduced){
-      const streakCount=s.goldMs>0?14:6+s.slot*2;
-      c.save();c.globalAlpha=s.goldMs>0?.52:.22+s.slot*.06;
+      const streakCount=s.goldMs>0?12:7;
+      c.save();c.globalAlpha=s.goldMs>0?.52:.28;
       for(let i=0;i<streakCount;i++){
-        const ly=240+(i*61)%610,lx=740-((d*(1.35+(i%3)*.22)+i*197)%940);
-        const len=s.goldMs>0?135+(i%3)*55:72+s.slot*20+(i%3)*28;
-        a.line([[lx,ly],[lx+len,ly]],s.goldMs>0?'#fff39e':i%2===0?'#ffffff':'#7effe8',s.goldMs>0?4:2.4);
+        const side=i%2===0?-1:1;
+        const prog=((i*0.17)+(d*0.0032))%1;
+        const x1=360+side*(90+prog*260),y1=262+prog*740;
+        const x2=360+side*(90+(prog+0.11)*260),y2=262+(prog+0.11)*740;
+        a.line([[x1,y1],[x2,y2]],s.goldMs>0?'#fde047':'#7effe8',s.goldMs>0?4:2.4);
       }
       c.restore();
     }
-    // Runaway Starlight Express wagon with Coco on top — visibly transforms and jolts with each booster hit!
-    const wagonDent=this.reduced?0:Math.sin(hitReaction*Math.PI)*.18;
-    // Wheel sparks flying from under the high-speed runaway train car!
-    if(!this.reduced){
-      for(let i=0;i<3;i++){
-        const sp=(t/40+i*1.7)%1;
-        a.star(wagonX-34-sp*38,864-sp*14,4+(1-sp)*4,s.goldMs?'#7effe8':'#ffd86b');
+
+    // 2. Central 3-Lane Perspective Sky-Rail Trestle Viaduct
+    const topL=360-76,topR=360+76,botL=360-346,botR=360+346,topY=256,botY=1066;
+    a.poly([[topL-10,topY],[topR+10,topY],[botR+18,botY],[botL-18,botY]],'#0b132b');
+    a.poly([[topL,topY],[topR,topY],[botR,botY],[botL,botY]],'#1e293b','#38bdf8',3);
+
+    // Highlight Active Player Lane (-1, 0, +1) along the perspective deck
+    for(const ln of [-1,0,1]){
+      const active=ln===s.lane;
+      const lTop1=360+(ln-0.46)*44,lTop2=360+(ln+0.46)*44;
+      const lBot1=360+(ln-0.46)*216,lBot2=360+(ln+0.46)*216;
+      const fill=s.goldMs>0?(active?'#fbbf2444':'#f59e0b22'):active?'#00f5d42c':'#0f172a66';
+      a.poly([[lTop1,topY+2],[lTop2,topY+2],[lBot2,botY],[lBot1,botY]],fill);
+    }
+
+    // Rushing Perspective Sleepers (Crossties)
+    const tieScroll=(d/58)%1;
+    for(let i=0;i<15;i++){
+      const u=(i+tieScroll)/15;
+      const p=u**1.42;
+      const y=topY+p*(botY-topY);
+      const halfW=74+p*264;
+      const h=Math.max(2.5,2.5+p*9);
+      a.rect(360-halfW,y-h*0.5,halfW*2,h,s.goldMs>0?'#92400e':'#334155',2,'#0b132b',1.4);
+    }
+
+    // 3 Pairs of Gleaming Maglev Steel Rails (-1, 0, +1)
+    for(const ln of [-1,0,1]){
+      const active=ln===s.lane;
+      const railCol=s.goldMs>0?'#fde047':active?'#00f5d4':'#94a3b8';
+      for(const railOff of [-0.24,0.24]){
+        const rx1=360+(ln+railOff)*43,rx2=360+(ln+railOff)*214;
+        a.line([[rx1,topY],[rx2,botY]],'#0b132b',active?8:6);
+        a.line([[rx1,topY],[rx2,botY]],railCol,active?4.2:2.8);
       }
     }
-    c.save();c.translate(wagonX,866);c.scale(1+wagonDent,1-wagonDent*.7);
-    wagon(a,0,0,.68,t,true);
-    // Stage 1 hit (slot >= 1): Golden Magnetic Docking Coupler snaps onto the front of the wagon!
-    if(s.slot>=1||s.goldMs){
-      a.rect(-60,-34,24,18,'#ffbe0b',8,'#0b132b');
-      a.ellipse(-48,-25,6,6,'#00f5d4');
+
+    // Passing Perspective Signal Gantry Arches
+    for(let g=0;g<2;g++){
+      const gu=((g*0.5)+(d*0.00085))%1;
+      if(gu<0.06||gu>0.90)continue;
+      const gp=gu**1.38;
+      const gy=topY+gp*(botY-topY);
+      const gw=82+gp*270,gh=36+gp*96;
+      c.save();c.globalAlpha=0.55;
+      a.rect(360-gw-6,gy-gh,8+gp*8,gh,'#334155',3,'#0b132b',2);
+      a.rect(360+gw-2,gy-gh,8+gp*8,gh,'#334155',3,'#0b132b',2);
+      a.rect(360-gw-8,gy-gh-10,(gw+8)*2,10+gp*8,'#1e3a8a',4,'#38bdf8',2);
+      c.restore();
     }
-    // Stage 2 hit (slot >= 2): Twin Cel-Shaded Golden Booster Wings bolt onto the wagon sides!
-    if(s.slot>=2||s.goldMs){
-      a.poly([[-24,-42],[-58,-74],[-44,-24]],'#ffbe0b','#0b132b',3.5);
-      a.poly([[24,-42],[58,-74],[44,-24]],'#ffbe0b','#0b132b',3.5);
-      a.ellipse(0,-58,9,5,'#00f5d4');
-    }
-    // Stage 3 hit (goldMs > 0): Turbo Starlight Jet Flame ignites!
-    if(s.goldMs){
-      a.poly([[42,-36],[84+Math.sin(t/45)*14,-52],[72,-22],[88+Math.cos(t/45)*12,-10],[42,-14]],'#00f5d4','#0b132b',3);
-      a.star(0,-30,18,'#fff8c4');
-    }
-    if(hitReaction>0){c.globalAlpha=hitReaction;a.star(-24,-32,34,'#fff7c4');}
+
+    // 3. Runaway Carriage Blue ('꼬마 객차 블루') Rolling Ahead at the Horizon!
+    const blueSway=this.reduced?0:Math.sin(t/380)*26;
+    const blueX=360+blueSway,blueY=254-hitReaction*8;
+    c.save();c.translate(blueX,blueY);
+    wagon(a,0,0,0.48+s.slot*0.04,t,true);
+    if(hitReaction>0){c.globalAlpha=hitReaction;a.star(0,-20,26,'#fef08a');}
     c.restore();
-    cocoToy(a,wagonX-6,804-hitReaction*14,.44,t);
-    if(s.goldMs||s.slot>0||hitReaction>0){
-      c.save();c.globalAlpha=s.goldMs?.9:Math.max(.35+s.slot*.2,hitReaction);
-      a.line([[CONFIG.runner.playerX+35,795],[wagonX-45,825]],s.goldMs||hitReaction>0?'#fff39e':'#7effe7',s.goldMs||hitReaction>0?7:3+s.slot);
-      c.restore();
-    }
-    for(const item of this.runner.items.active){
-      if(item.kind==='word'){
-        const stageIdx=(item.slot??s.slot)%3,stageTag=['★ 1단 연결기','★ 2단 부스터','★ 3단 스타제트'][stageIdx];
-        const wordText=SENTENCES[item.sentence]?.[item.slot]??stageTag;
-        // Commercial 2D Cel-Shaded Hover Booster Capsule displaying BOTH Stage Tag & Korean Rescue Action Word!
-        const bob=this.reduced?0:Math.sin(t/140+item.x*.02)*6;
-        const iy=item.y+bob;
-        a.poly([[item.x-72,iy+12],[item.x-98,iy-6],[item.x-72,iy+30]],'#00f5d4','#0b132b',3);
-        a.poly([[item.x+72,iy+12],[item.x+98,iy-6],[item.x+72,iy+30]],'#00f5d4','#0b132b',3);
-        a.rect(item.x-78,iy-16,156,74,'#0b132b',22);
-        a.rect(item.x-74,iy-13,148,68,a.gradient(item.x-74,iy-13,item.x-74,iy+55,['#ffe66d','#ff9f1c']),19,'#0b132b');
-        a.rect(item.x-64,iy+4,128,44,'#0b132bf2',13,'#00f5d4');
-        a.rect(item.x-50,iy-24,100,22,'#1e3a8a',11,'#ffbe0b',2.5);
-        a.text(stageTag,item.x,iy-13,11.5,'#fde047','center',900);
-        a.counter(wordText,item.x,iy+26,118,22,'#ffffff');
-      }else if(item.kind==='coin')a.coin(item.x,item.y+Math.sin(t/180+item.x)*5,.65);
-      else{
+    cocoToy(a,blueX,blueY-40,0.32,t);
+
+    // 4. Perspective Track Items Sorted Back-to-Front (Horizon -> Foreground)
+    const sortedItems=[...this.runner.items.active].filter(it=>!it.dead).sort((i1,i2)=>i2.x-i1.x);
+    for(const item of sortedItems){
+      const pt=this.railPoint(item.lane??0,item.x,0);
+      if(pt.y<248||pt.y>1070)continue;
+      const sc=pt.scale;
+      if(item.kind==='coin'){
+        const bob=this.reduced?0:Math.sin(t/160+item.x*0.04)*4*sc;
+        a.ellipse(pt.x,pt.y+6*sc,16*sc,6*sc,'#0b132b66');
+        a.coin(pt.x,pt.y-18*sc+bob,0.72*sc);
+      }else if(item.kind==='obstacle'){
         ensureSprites();
-        const walk=this.reduced?0:Math.sin(t/65+item.x*.05)*5;
-        a.ellipse(item.x,872,38,10,'#091d3455');
-        if(!drawSpriteFit(c,'slime',item.x,838+walk*.35,74)){
-          a.ellipse(item.x,838,38,29,'#0b132b');
-          a.ellipse(item.x,838,34,25,'#2b1e4a');
+        const walk=this.reduced?0:Math.sin(t/75+item.x*0.05)*4*sc;
+        a.ellipse(pt.x,pt.y+6*sc,40*sc,12*sc,'#0b132b88');
+        a.rect(pt.x-38*sc,pt.y-6*sc,76*sc,14*sc,'#e11d48',6*sc,'#0b132b',2.4);
+        if(!drawSpriteFit(c,'slime',pt.x,pt.y-28*sc+walk,76*sc)){
+          a.ellipse(pt.x,pt.y-28*sc,34*sc,25*sc,'#2b1e4a','#0b132b',3);
         }
-        // Neon Spring-Loaded Top Stomp Target Pad
-        a.ellipse(item.x,802,24,8,'#0b132b');
-        a.ellipse(item.x,802,21,6.5,'#ffbe0b');
-        a.ellipse(item.x,799,15,4.5,'#00f5d4');
+        a.ellipse(pt.x,pt.y-60*sc,22*sc,7.5*sc,'#0b132b');
+        a.ellipse(pt.x,pt.y-60*sc,19*sc,6*sc,'#ffbe0b');
+        a.ellipse(pt.x,pt.y-62*sc,13*sc,4*sc,'#00f5d4');
+      }else if(item.kind==='word'){
+        const stageIdx=(item.slot??s.slot)%3;
+        const stageTag=['★ 1단 연결기','★ 2단 부스터','★ 3단 스타제트'][stageIdx];
+        const wordText=SENTENCES[item.sentence]?.[item.slot]??stageTag;
+        const sameLane=item.lane===s.lane;
+        const archW=82*sc,archH=76*sc;
+        // Twin Maglev Portal Pillars straddling the rail!
+        a.rect(pt.x-archW-6*sc,pt.y-archH,12*sc,archH+4*sc,sameLane?'#00f5d4':'#fbbf24',5*sc,'#0b132b',2.4);
+        a.rect(pt.x+archW-6*sc,pt.y-archH,12*sc,archH+4*sc,sameLane?'#00f5d4':'#fbbf24',5*sc,'#0b132b',2.4);
+        c.save();c.globalAlpha=sameLane?0.34:0.18;
+        a.rect(pt.x-archW+6*sc,pt.y-archH+14*sc,(archW-6*sc)*2,archH-14*sc,sameLane?'#00f5d4':'#fde047',8*sc);
+        c.restore();
+        // High-Contrast Signboard Banner across Top of Arch
+        const cardW=Math.max(108,166*sc),cardH=Math.max(44,64*sc),cardY=pt.y-archH-cardH*0.62;
+        a.rect(pt.x-cardW*0.5,cardY,cardW,cardH,'#0b132b',16*sc,sameLane?'#00f5d4':'#ffbe0b',3);
+        a.rect(pt.x-cardW*0.42,cardY-12*sc,cardW*0.84,20*sc,'#1e3a8a',10*sc,'#ffbe0b',2);
+        a.counter(stageTag,pt.x,cardY-2*sc,cardW*0.78,Math.max(10,11.5*sc),'#fde047');
+        a.counter(wordText,pt.x,cardY+cardH*0.54,cardW-18,Math.max(15,22*sc),'#ffffff');
       }
     }
-    a.rect(wagonX-108,718,200,34,'#0b132bf0',12,hitReaction>0?'#00f5d4':'#ffbe0b');
-    a.label(s.goldMs?'★ 도킹 완료! 황금 질주!':`폭주 객차 ${Math.max(10,(3-s.slot)*40)}m · 부스터 ${s.slot}/3`,wagonX-8,735,14,'#fff3bd','#0b132b');
-    // Render spent/transformed solid blocks that were headbutted (hide once they approach the player or left edge so no cut-off grey box photobombs!)
-    for(const b of this.spentBlocks){
-      if(b.life<=0||b.x<340)continue;
-      c.save();c.globalAlpha=Math.min(1,b.life/350);
-      const by=b.y+b.bumpY;
-      a.rect(b.x-76,by-4,152,56,'#47627d',16,'#0b132b');
-      a.label(b.good?'✓ 작동 완료':b.word,b.x,by+24,22,'#d8eeff','#0b132b');
-      c.restore();
-    }
-    // Render physical ejected Star Core powerups flying from the hit block into the runaway train car!
+
+    // Ejected Star Core flying from docked arch to Runaway Carriage Blue!
     for(const u of this.powerups){
       if(u.life<=0)continue;
-      a.ellipse(u.x,u.y,24,24,'#fff4a366');
-      a.star(u.x,u.y,21,'#0b132b');
-      a.star(u.x,u.y,18,'#ffbe0b');
+      a.ellipse(u.x,u.y,22,22,'#fff4a366');
+      a.star(u.x,u.y,19,'#0b132b');
+      a.star(u.x,u.y,16,'#ffbe0b');
     }
-    // Render stomped / flattened 2D slime raiders tumbling off the track!
     for(const m of this.crushedMechs){
       if(m.life<=0)continue;
       c.save();c.globalAlpha=Math.min(1,m.life/220);
       c.translate(m.x,m.y);c.rotate(m.angle);
       c.scale(m.stomp?1.35:1,m.stomp?.48:.85);
-      if(!drawSpriteFit(c,'slime',0,0,68)){
-        a.ellipse(0,0,34,18,'#281d3d');
-        a.line([[-16,-6],[-6,4]],'#ff4f79',3);a.line([[-6,-6],[-16,4]],'#ff4f79',3);
-      }
+      if(!drawSpriteFit(c,'slime',0,0,66))a.ellipse(0,0,32,18,'#281d3d');
       c.restore();
     }
-    const squash=s.squashMs?Math.sin(s.squashMs/200*Math.PI):0,scale=s.goldMs?1.38:.86;
-    const jumpFactor=Math.min(1.15,s.y/82),pitch=this.reduced?0:Math.max(-.22,Math.min(.24,-s.vy/2300));
-    // Sonic Speed Afterimage Ghosts behind Star Pilot Uju!
-    if(!this.reduced&&(s.goldMs>0||s.slot>=1||s.y>14)){
-      const ghosts=s.goldMs>0?2:1;
-      for(let gIdx=ghosts;gIdx>=1;gIdx--){
-        c.save();
-        c.translate(CONFIG.runner.playerX-gIdx*34,870-Math.max(0,s.y-gIdx*10));
-        c.globalAlpha=(s.goldMs>0?.34:.22)/gIdx;
-        a.toy(0,0,scale*.96,{time:t-gIdx*45,run:s.y<=0,jump:jumpFactor,pitch,squash:0,gold:s.goldMs>0,glow:1,palette:this.profile.palette});
+
+    // 5. Coupled Booster Carriages + Uju's Banking Maglev Hover-Trolley on Active Rail!
+    const groundPt=this.railPoint(s.lanePos??0,CONFIG.runner.playerX,0);
+    const cartPt=this.railPoint(s.lanePos??0,CONFIG.runner.playerX,s.y);
+    const bank=this.reduced?0:Math.max(-0.26,Math.min(0.26,(s.lane-(s.lanePos??0))*0.34));
+    const squash=s.squashMs?Math.sin(s.squashMs/200*Math.PI):0;
+    const scale=s.goldMs?1.14:0.94;
+    const jumpFactor=Math.min(1.15,s.y/82);
+
+    // Shadow on the rail surface
+    const shScale=Math.max(0.5,1-s.y/260);
+    a.ellipse(groundPt.x,groundPt.y+8,62*shScale,18*shScale,'#0b132b88');
+
+    // Coupled Booster Pods trailing behind on the rail as slot 1 & slot 2 dock!
+    if(s.slot>=1||s.goldMs){
+      for(let pod=Math.min(2,s.goldMs?2:s.slot);pod>=1;pod--){
+        const podPt=this.railPoint((s.lanePos??0)*0.94,CONFIG.runner.playerX-pod*36,s.y*0.65);
+        c.save();c.translate(podPt.x,podPt.y+12);c.rotate(bank*0.6);
+        a.rect(-46,-16,92,28,s.goldMs?'#f59e0b':pod===2?'#8b5cf6':'#0284c7',12,'#0b132b',3);
+        a.rect(-34,-10,68,10,'#fef08a',5);
         c.restore();
       }
     }
-    c.save();c.translate(CONFIG.runner.playerX,870-s.y);
+
+    // Maglev Rail-Cart + Star Pilot Uju
+    c.save();
+    c.translate(cartPt.x,cartPt.y);
+    c.rotate(bank);
     if(s.goldMs||s.slot>0){
-      const auraR=s.goldMs?165:75+s.slot*22;
-      const glow=c.createRadialGradient(0,-90,10,0,-90,auraR);
+      const auraR=s.goldMs?155:82+s.slot*18;
+      const glow=c.createRadialGradient(0,-72,10,0,-72,auraR);
       glow.addColorStop(0,s.goldMs?'#fff5ae99':s.slot===2?'#c7b3ff77':'#7effe866');
-      glow.addColorStop(1,'#ffe18c00');c.fillStyle=glow;c.fillRect(-170,-260,340,340);
-      if(s.goldMs)for(let i=0;i<5;i++)a.star(Math.sin(t/260+i)*105,-105+Math.cos(t/260+i)*95,8,'#fff6c0');
+      glow.addColorStop(1,'#ffe18c00');c.fillStyle=glow;c.fillRect(-160,-230,320,300);
     }
-    const eq=this.profile?.equipped??{};
-    if(eq.body==='armor'||eq.body==='solar'){
-      c.save();c.strokeStyle=eq.body==='solar'?'#ffbe0b':'#00f5d4';c.lineWidth=3.5;
-      c.beginPath();c.ellipse(0,2,46*scale,14*scale,0,0,Math.PI*2);c.stroke();c.restore();
-    }
-    if((eq.head==='cat'||eq.back==='wings')&&s.y>8){
-      for(let i=0;i<3;i++){const ang=t/200+i*2.1;a.star(Math.cos(ang)*58*scale,-84*scale+Math.sin(ang)*24*scale,7,eq.head==='cat'?'#ff4d8d':'#00f5d4');}
+    // Maglev Hover-Trolley Chassis & Twin Thrusters beneath Uju's boots
+    a.poly([[-54,-8],[54,-8],[66,18],[-66,18]],s.goldMs?'#fbbf24':'#0284c7','#0b132b',3.6);
+    a.rect(-46,-14,92,14,s.goldMs?'#fef08a':'#38bdf8',7,'#0b132b',2.6);
+    for(const tx of [-32,32]){
+      a.ellipse(tx,16,13,9,'#0b132b');
+      a.ellipse(tx,18,9,7,s.goldMs?'#fde047':'#00f5d4');
+      if(!this.reduced){
+        const fl=12+(s.goldMs?18:8)+Math.sin(t/45+tx)*5;
+        a.poly([[tx-7,20],[tx+7,20],[tx,20+fl]],s.goldMs?'#fde047':'#7effe8');
+      }
     }
     c.globalAlpha=s.invulnerableMs&&Math.floor(t/90)%2?.45:1;
-    a.toy(0,0,scale,{time:t,run:s.y<=0,jump:jumpFactor,pitch,squash,gold:s.goldMs>0,glow:s.slot/3,palette:this.profile.palette});
+    a.toy(0,-8,scale,{time:t,run:false,jump:jumpFactor,squash,turn:bank*1.6,gold:s.goldMs>0,glow:s.slot/3,palette:this.profile.palette});
     c.restore();
-    this.effects();this.header('작전 3 · 폭주 기차칸 추격',canHome);
-    // Cookie Run Minimalist Open-Sky Rescue Sentence + Working-Memory Blueprint Pills
+
+    this.effects();this.header('작전 3 · 3선로 특급 객차 도킹',canHome);
+
+    // 6. Top Rescue Sentence Working-Memory Blueprint Pills (WCAG AAA Contrast)
     const sent=this.runner.sentence,showCue=(this.runner.briefMs??0)>0||ageRules(this.profile).id==='7-8';
     for(let i=0;i<3;i++){
       const x=132+i*128,filled=i<s.slot||s.goldMs>0,active=i===s.slot&&!s.goldMs;
       const pillLabel=filled?'✓ '+sent[i]:showCue?(active?'★ '+sent[i]:(i+1)+'단 '+sent[i]):active?'★ '+(i+1)+'단 기억!':(i+1)+'단 [ ? ]';
       a.rect(x-2,32,120,44,'#0b132b',22);
-      a.rect(x,34,116,40,filled?'#ffbe0b':active?'#1d4ed8':'#1e293b',20,filled?'#0b132b':active?'#00f5d4':'#475569');
-      a.counter(pillLabel,x+58,54,104,14.5,filled?'#141026':active?'#00f5d4':'#94a3b8');
+      a.rect(x,34,116,40,filled?'#ffbe0b':active?'#1e3a8a':'#1e293b',20,filled?'#0b132b':active?'#00f5d4':'#475569');
+      a.counter(pillLabel,x+58,54,104,14.5,filled?'#141026':active?'#7effe8':'#cbd5e1');
     }
     if(s.goldMs){
       a.rect(180,88,360,14,'#0b132b',7);
       a.rect(183,91,354*s.goldMs/CONFIG.runner.goldMs,8,'#ffbe0b',4);
     }else if((this.runner.briefMs??0)>0){
-      a.rect(192,81,336,22,'#0b132be6',11,'#00f5d4',2);
-      a.counter('★ 도킹 순서 기억 · 접근 캡슐 2개 중 선택!',360,92,316,12,'#fde047');
+      a.rect(172,81,376,24,'#0b132bf0',12,'#00f5d4',2);
+      a.counter('★ 도킹 순서 기억 · 좌우 선로로 맞는 게이트 통과!',360,93,352,12,'#fde047');
     }
-    if(s.messageMs>0&&s.message){
-      c.save();c.globalAlpha=Math.min(1,s.messageMs/220);
-      a.rect(168,180,384,38,'#0b132be8',19,'#ffbe0b',2.6);
-      a.counter(s.message,360,199,356,17,'#fde047');
-      c.restore();
-    }
-    a.cached(pressed?'jump-held':'jump-ready',[64,1076,592,156],()=>{
-      a.rect(66,1090,588,134,'#0b132b',38);
-      a.rect(66,1078+(pressed?8:0),588,132,a.gradient(66,1078,66,1210,['#ffbe0b','#fb5607']),38,'#0b132b');
-      a.rect(82,1086+(pressed?8:0),556,46,'#ffffff28',24);
-      a.poly([[156,1158+(pressed?8:0)],[182,1122+(pressed?8:0)],[208,1158+(pressed?8:0)]],'#ffffff','#0b132b',3.5);
-      a.label('★ 터보 점프',382,1144+(pressed?8:0),42,'#ffffff','#0b132b');
-    });
+    const statusTxt=(s.messageMs>0&&s.message)?s.message:s.goldMs?'★ 도킹 완료! 황금 특급 폭주!':`전방 객차 블루 · 도킹 ${s.slot}/3`;
+    a.rect(172,166,376,30,'#0b132bf2',15,hitReaction>0||s.messageMs>0?'#00f5d4':'#ffbe0b',2.4);
+    a.counter(statusTxt,360,181,352,14.5,'#fde047');
+
+    // 7. Bottom 3-Pad Tactile Rail Control Deck (◀ 좌선로 | ★ 터보 점프 | 우선로 ▶ — Pure-Fill WCAG AAA Contrast)
+    const lOff=leftPressed?6:0,jOff=pressed?6:0,rOff=rightPressed?6:0;
+    a.rect(0,1054,720,226,'#0b132be6');
+
+    // #runner-left (#6d28d9 -> #4c1d95 + #ffffff >= 7.10:1 AAA)
+    a.rect(32,1076,196,136,'#2e1065',32);
+    a.rect(32,1068+lOff,196,136,'#6d28d9',32,'#0b132b',3.5);
+    a.rect(32,1068+lOff,196,136,a.gradient(32,1068,32,1204,['#7c3aed','#4c1d95']),32,'#0b132b',3.5);
+    a.rect(44,1076+lOff,172,38,'#ffffff22',20);
+    a.label('◀ 좌선로',130,1138+lOff,26,'#ffffff','#0b132b');
+
+    // #runner-jump (#fbbf24 -> #f59e0b + #0b132b >= 9.47:1 AAA)
+    a.rect(242,1076,236,136,'#78350f',34);
+    a.rect(242,1068+jOff,236,136,'#f59e0b',34,'#0b132b',3.8);
+    a.rect(242,1068+jOff,236,136,a.gradient(242,1068,242,1204,['#fbbf24','#f59e0b']),34,'#0b132b',3.8);
+    a.rect(256,1076+jOff,208,38,'#ffffff38',20);
+    a.counter('★ 터보 점프',360,1138+jOff,204,28,'#0b132b');
+
+    // #runner-right (#0284c7 -> #075985 + #ffffff >= 5.8:1 AA/AAA — use #0369a1 -> #075985 worstBg #0369a1 = 6.30:1!)
+    a.rect(492,1076,196,136,'#082f49',32);
+    a.rect(492,1068+rOff,196,136,'#0369a1',32,'#0b132b',3.5);
+    a.rect(492,1068+rOff,196,136,a.gradient(492,1068,492,1204,['#0369a1','#075985']),32,'#0b132b',3.5);
+    a.rect(504,1076+rOff,172,38,'#ffffff22',20);
+    a.label('우선로 ▶',590,1138+rOff,26,'#ffffff','#0b132b');
   }
   iso(x,z){return{x:360+(x-z)*52,y:648+(x+z)*39};}
   good(kind,x,y,scale=1){
@@ -551,14 +599,14 @@ export class AdventureRenderer {
         for(let n=0;n<m.count;n++){
           const sx=196+slotIdx*58,filled=n<got;
           a.rect(sx-22,34,44,44,filled?'#1d4ed8':'#0f172a',12,filled?'#00f5d4':'#475569');
-          if(filled)this.good(m.kind,sx,62,.42);else a.label('?',sx,56,20,'#94a3b8','#0b132b');
+          if(filled)this.good(m.kind,sx,62,.42);else a.label('?',sx,56,20,'#cbd5e1','#0b132b');
           slotIdx++;
         }
       });
       a.label(this.plaza.ready?'도킹!':`${collectedTotal}/${totalNeeded}`,442,56,22,this.plaza.ready?'#ffbe0b':'#00f5d4','#0b132b');
     }
     a.rect(602,162,66,56,'#0b132b',17);
-    a.rect(605,165,60,50,'#1d4ed8',15,'#00f5d4');a.label('♪',635,191,28,'#ffffff','#0b132b');
+    a.rect(605,165,60,50,'#1e3a8a',15,'#00f5d4');a.label('♪',635,191,28,'#ffffff','#0b132b');
     if(s.phase==='briefing'||s.remindMs>0){
       a.rect(64,246,592,216,'#0b132bf2',28,'#00f5d4');a.label('★ 기차 엔진에 조립할 스타 코어 도면!',360,282,25,'#ffbe0b','#0b132b');
       this.plaza.mission.forEach((m,i)=>{this.good(m.kind,220+i*270,346,.92);a.label(m.count+'개',280+i*270,338,28,'#00f5d4','#0b132b');a.label(GOODS[m.kind].name,225+i*270,388,20,'#d8edff','#0b132b');});
@@ -574,7 +622,15 @@ export class AdventureRenderer {
     if(['briefing','success'].includes(s.phase)){
       a.rect(125,1058,470,134,'#0b132b',36);
       a.rect(127,1046,466,130,s.phase==='success'?'#ffbe0b':'#00f5d4',35,'#0b132b');
-      a.label(s.phase==='success'?'다음 심부름':'출동!',360,1110,40,'#ffffff','#0b132b');
+      a.counter(s.phase==='success'?'다음 심부름':'출동!',360,1110,412,40,'#0b132b');
+      this.syncOverlayPhase();
+      if(this.overlayCursorActive){
+        const [rx,ry,rw,rh,rr]=this.overlayTarget==='mission-speech'?[605,165,60,50,15]:[127,1046,466,130,35];
+        c.strokeStyle='#fde047';
+        a.rect(rx-5,ry-5,rw+10,rh+10,'transparent',rr+5,'#fde047',4.5);
+        c.strokeStyle='#38bdf8';
+        a.rect(rx-9,ry-9,rw+18,rh+18,'transparent',rr+8,'#38bdf8',2.2);
+      }
     }else{
       if(!this.joystick){
         a.ellipse(360,1148,46,46,'#0b132b88');

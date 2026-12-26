@@ -6,7 +6,7 @@ export { BASE_AVATAR, AVATAR_PALETTE };
 const clone = value => JSON.parse(JSON.stringify(value));
 const count = n => Number.isSafeInteger(n) && n >= 0 ? Math.min(n, CONFIG.arcade.maxCoins) : 0;
 const metric = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
-const RUN_MODES = Object.freeze(['stairs', 'battle', 'runner', 'plaza', 'merge', 'breaker', 'shooter', 'survivor']);
+const RUN_MODES = Object.freeze(['starcode', 'prism', 'orbit', 'starrun', 'stairs', 'battle', 'runner', 'plaza', 'merge', 'breaker', 'shooter', 'survivor']);
 export function normalizeActiveRun(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (!RUN_MODES.includes(raw.mode)) return null;

@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="theme-color" content="#121c39">
-  <meta name="description" content="여덟 가지 2D 우주 구출 아케이드와 은하계 재건 동화 스토리를 즐기는 우주 스타 특급 오락실">
+  <meta name="description" content="12종 2D 우주 아케이드와 코딩·광학·중력 사고력 공방, 은하계 재건 동화 스토리를 즐기는 우주 스타 특급 오락실">
   <title>우주 스타 특급 오락실</title>
   <link rel="icon" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -17,7 +18,7 @@
 <body>
   <main id="viewport">
     <div id="game" aria-label="우주 스타 특급 오락실">
-      <canvas id="scene" width="720" height="1280" role="img" aria-label="우주 스타 8종 특급 오락실"></canvas>
+      <canvas id="scene" width="720" height="1280" role="img" aria-label="우주 스타 다층 12종 특급 오락실"></canvas>
       <div id="loading" role="status">우주 오락실을 여는 중…</div>
       <output id="score" class="sr-only" aria-live="off">코인 0</output>
     </div>

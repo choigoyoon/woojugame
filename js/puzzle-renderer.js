@@ -5,8 +5,56 @@ import { picoToy, cocoToy } from './harbor-art.js';
 import { drawBg, ensureSprites } from './sprites.js';
 
 export class PuzzleRenderer {
-  constructor(ctx,game,profile){this.art=new Art(ctx);this.game=game;this.profile=profile;this.time=0;}
+  constructor(ctx,game,profile){this.art=new Art(ctx);this.game=game;this.profile=profile;this.time=0;this.focusIdx=0;this.cursorActive=false;this._lastPuzzle=null;}
   update(ms){this.time+=ms;}
+  resetCursor(){this.focusIdx=0;this.cursorActive=false;}
+  syncPuzzleState(){
+    const p=this.game.state.puzzle;
+    if(this._lastPuzzle!==p){this._lastPuzzle=p;this.focusIdx=0;this.cursorActive=false;}
+    return p;
+  }
+  handleInput(action='',recordId=''){
+    const p=this.syncPuzzleState();
+    if(!p||p.solved)return{type:'ignore'};
+    if(action==='speech')return{type:'speech'};
+    if(action==='choice-0'||action==='choice-1'){
+      this.resetCursor();
+      return{type:'choose',index:Number(action.slice(7))};
+    }
+    if(typeof recordId==='string'&&recordId.startsWith('key:')){
+      if(action==='down')return{type:'speech'};
+      if((p.openMs??450)<380)return{type:'guard'};
+      if(action==='digit-1'||action==='digit-2'){
+        this.resetCursor();
+        return{type:'choose',index:Number(action.slice(6))-1};
+      }
+      if(recordId==='key:Space'||recordId==='key:Enter'){
+        const idx=this.focusIdx===1?1:0;
+        this.resetCursor();
+        return{type:'choose',index:idx};
+      }
+      if(action==='left'||action==='turn'){
+        this.cursorActive=true;this.focusIdx=0;
+        return{type:'focus',focus:0};
+      }
+      if(action==='right'){
+        this.cursorActive=true;this.focusIdx=1;
+        return{type:'focus',focus:1};
+      }
+      if(action==='up'||action==='climb'){
+        this.cursorActive=true;
+        return{type:'focus',focus:this.focusIdx};
+      }
+    }
+    return{type:'ignore'};
+  }
+  drawFocusRing(x,y,w,h,r=29){
+    const a=this.art;
+    a.c.strokeStyle='#fde047';
+    a.rect(x-4,y-4,w+8,h+8,'#fde04718',r+3,'#fde047',5);
+    a.c.strokeStyle='#38bdf8';
+    a.rect(x+2,y+2,w-4,h-4,'#00000000',Math.max(8,r-2),'#38bdf8',2.4);
+  }
   cloud(x,y){const a=this.art;a.rect(x-60,y-2,120,30,'#0b132b',16);a.ellipse(x-24,y-5,33,27,'#0b132b');a.ellipse(x+20,y-1,38,31,'#0b132b');a.rect(x-58,y,116,26,'#a5c5e3',15);a.ellipse(x-24,y-5,30,24,'#c8e3f2');a.ellipse(x+20,y-1,35,28,'#ddf0f8');}
   person(x,y,scale=1,run=false){this.art.toy(x,y,scale,{time:this.time,run,palette:this.profile.palette});}
   picture(id,x,y,scale=1){
@@ -165,7 +213,7 @@ export class PuzzleRenderer {
   }
   render(canHome){
     ensureSprites();
-    const a=this.art,c=a.c,p=this.game.state.puzzle;if(!p)return;
+    const a=this.art,c=a.c,p=this.syncPuzzleState();if(!p)return;
     const scenario=SCENARIOS.find(s=>s.id===p.id)??SCENARIOS[0];
     if(!drawBg(c,'bgSpace',0,0,720,1280)){
       c.fillStyle=a.gradient(0,0,0,1280,['#261b50','#6b3461','#dc624f']);c.fillRect(0,0,720,1280);
@@ -177,11 +225,12 @@ export class PuzzleRenderer {
     a.home(canHome);a.label('구름 등대 스타 브릿지',320,56,27,'#ffebaf','#0b132b');
     a.rect(532,26,164,58,'#0b132b',29);a.rect(535,29,158,52,'#1e293b',26,'#ffbe0b');
     a.coin(566,55,.58);a.counter(this.profile.coins,634,56,92,26,'#ffe9ac');
-    a.counter(scenario.speech,360,136,640,19,'#ffe6b5');
+    a.rect(40,108,640,52,'#0f172aeb',18,'#38bdf8',2.4);
+    a.counter(scenario.speech,360,134,608,18.5,'#fef08a');
     a.rect(46,185,628,351,'#0b132b99',32);a.rect(46,173,628,351,a.gradient(0,173,0,524,['#fffbeb','#dbeafe']),32,'#fde047',3.5);
     this.picture(p.id,360,353,1.07);
-    a.rect(584,196,59,58,'#55699835',18);a.poly([[598,220],[607,220],[617,210],[617,241],[607,232],[598,232]],'#4a6387');a.line([[625,215],[631,225],[625,235]],'#4a6387',3);
-    a.rect(74,194,46,46,'#ffffffaa',16);a.text('?',97,217,32,'#746392');
+    a.rect(584,196,59,58,'#0369a1',18,'#141026',2.6);a.poly([[598,220],[607,220],[617,210],[617,241],[607,232],[598,232]],'#ffffff');a.line([[625,215],[631,225],[625,235]],'#ffffff',3);
+    a.rect(74,194,46,46,'#1e1b4b',16,'#141026',2.4);a.text('?',97,217,29,'#fde047');
     const elapsed=p.solved?CONFIG.puzzle.celebrationMs-p.celebrationMs:0;
     const island=(x)=>{
       a.ellipse(x,812,92,16,'#090d1f66');
@@ -211,7 +260,7 @@ export class PuzzleRenderer {
     a.rect(590,671,14,28,'#0b132b',3);a.star(597,681,7,'#00f5d4');
     c.save();c.translate(558,662);if(lid)c.rotate(-.7);a.rect(-2,-18,84,22,'#ffe66d',8,'#0b132b');c.restore();
     if(p.solved){
-      a.text('+'+CONFIG.puzzle.chestCoins,360,595,58,'#ffe79a');
+      a.label('+'+CONFIG.puzzle.chestCoins,360,592,56,'#fde047','#0b132b');
       a.rect(110,632,500,36,'#132e4ee8',14,'#ffe79999');
       a.text('★ 등대 황금 신호등 획득! 로비 기차에 장착됨!',360,650,18,'#fff4bd');
       for(let i=0;i<22;i++){const angle=i*2.399+this.time/500,r=25+(elapsed%1000)/6;a.star(360+Math.cos(angle)*r,618+Math.sin(angle)*r*.7,5+i%4,'#ffedb5');}
@@ -224,10 +273,11 @@ export class PuzzleRenderer {
       if(p.solved&&!selected)c.globalAlpha=.4;
       a.rect(x,899,306,329,'#241a43',29);a.rect(x,885,306,329,a.gradient(0,885,0,1214,['#fff1d9','#c2e5e0']),29,selected?'#a0ffca':'#e2c8fb');
       this.picture(choiceId,x+153,1022,.92);
-      a.rect(x+18,1148,270,44,'#183252d9',14,selected?'#8effd8':'#9ec5e655');
+      a.rect(x+18,1148,270,44,'#0f172af2',14,selected?'#8effd8':'#9ec5e655');
       a.text(label,x+153,1170,17.5,'#fff7df');
-      if(p.wrongIndex===i&&p.wrongMs>0){a.ellipse(x+255,929,22,22,'#ff9eab');a.text('!',x+255,929,30,'#6b3865');}
+      if(p.wrongIndex===i&&p.wrongMs>0){a.ellipse(x+255,929,22,22,'#be123c','#0b132b',2.5);a.text('!',x+255,929,29,'#ffffff');}
       else {a.star(x+262,924,12,selected?'#42bd99':'#8299bb');}
+      if(!p.solved&&this.cursorActive&&this.focusIdx===i)this.drawFocusRing(x,885,306,329,29);
       c.restore();
     }
   }

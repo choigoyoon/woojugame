@@ -6,6 +6,31 @@ import { drawSprite, drawSpriteFit } from './sprites.js';
 const MOTION=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 const STAR_POINTS=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,d=i%2?.44:1;return[Math.cos(a)*d,Math.sin(a)*d];});
 
+const BADGE_FILL_700 = Object.freeze({
+  '#10b981': '#047857', '#34d399': '#047857', '#059669': '#047857', '#2dd4bf': '#0f766e', '#14b8a6': '#0f766e', '#22c55e': '#15803d',
+  '#38bdf8': '#0369a1', '#0ea5e9': '#0369a1', '#0284c7': '#0369a1', '#06b6d4': '#0e7490', '#22d3ee': '#0e7490', '#3b82f6': '#1d4ed8', '#60a5fa': '#1d4ed8',
+  '#fde047': '#b45309', '#facc15': '#b45309', '#fbbf24': '#b45309', '#f59e0b': '#b45309', '#d97706': '#b45309', '#fb923c': '#c2410c', '#f97316': '#c2410c', '#ea580c': '#c2410c', '#eab308': '#a16207',
+  '#fb7185': '#be123c', '#f43f5e': '#be123c', '#e11d48': '#be123c', '#ef4444': '#b91c1c', '#dc2626': '#b91c1c',
+  '#f472b6': '#be185d', '#ec4899': '#be185d', '#db2777': '#be185d', '#d946ef': '#a21caf',
+  '#a78bfa': '#6d28d9', '#8b5cf6': '#6d28d9', '#7c3aed': '#6d28d9', '#a855f7': '#6d28d9', '#9333ea': '#6d28d9', '#6366f1': '#4338ca',
+  '#e2e8f0': '#475569', '#cbd5e1': '#475569', '#94a3b8': '#475569', '#64748b': '#475569',
+});
+
+export function accessibleBadgeFill(hex) {
+  const key = String(hex ?? '').trim().toLowerCase().slice(0, 7);
+  if (BADGE_FILL_700[key]) return BADGE_FILL_700[key];
+  if (!/^#[0-9a-f]{6}$/.test(key)) return '#334155';
+  const rgb = [1, 3, 5].map(i => parseInt(key.slice(i, i + 2), 16));
+  const lum = ([r, g, b]) => {
+    const lin = [r, g, b].map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  };
+  if (lum(rgb) <= 0.16) return key;
+  let cur = [...rgb];
+  for (let k = 0; k < 12 && lum(cur) > 0.155; k++) cur = cur.map(v => Math.floor(v * 0.84));
+  return '#' + cur.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
 export class Art {
   constructor(ctx) { this.c = ctx; this.layers=new Map(); }
   cached(key,bounds,paint,revision=0) {

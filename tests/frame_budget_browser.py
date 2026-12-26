@@ -14,7 +14,7 @@ with ArcadeBrowser(controlled=False) as h:
       window.__load=true;let loadedAt=-100;
       target.setTransform=(...args)=>{const now=performance.now();if(window.__load&&now-loadedAt>22){loadedAt=now;while(performance.now()-now<18){}}return original(...args);};
     }''')
-    h.page.wait_for_function('window.__uju.snapshot().performance.scale<1',timeout=16000)
+    h.page.wait_for_function('()=>window.__uju.snapshot().performance.scale<1',timeout=16000)
     h.advance(100);adapted=h.state()
     assert adapted['activeInputs']==1 and adapted['dragId']==initial['dragId'] and adapted['joystick'],adapted
     assert adapted['screen']=='plaza' and adapted['performance']['backingWidth']<initial['performance']['backingWidth']

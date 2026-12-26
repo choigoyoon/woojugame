@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
             config.write_text(fresh);assert 'legacy cached module' in page.evaluate("fetch('./js/config.js').then(r=>r.text())")
             page.goto(base+'?debug');page.bring_to_front();page.evaluate('window.__ujuReady');assert page.evaluate('!!window.__uju')
             report['checks'].append('first PWA boot replaces incompatible fresh legacy HTTP cache before importing game modules')
-            page.evaluate('navigator.serviceWorker.ready');page.wait_for_function('!!navigator.serviceWorker.controller')
+            page.evaluate('navigator.serviceWorker.ready');page.wait_for_function('()=>!!navigator.serviceWorker.controller')
             manifest=page.evaluate("fetch('./manifest.json').then(r=>r.json())")
             assert manifest['start_url']=='./' and manifest['scope']=='./' and manifest['display']=='fullscreen' and manifest['orientation']=='portrait'
             for icon in manifest['icons']:
@@ -39,23 +39,23 @@ with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
             report['cachedAssets']=count
             # Test fixture grants owned parts as an existing wallet, then actual gameplay saves it.
             page.evaluate("window.dispatchEvent(new Event('pagehide'));localStorage.setItem('uju-arcade-profile',JSON.stringify({version:3,coins:812,owned:['pilot','coral','none','cat','mint','wings'],equipped:{head:'cat',body:'mint',back:'wings'}}))")
-            page.reload();page.bring_to_front();page.wait_for_function('!!window.__uju && !window.__uju.snapshot().paused')
-            page.locator('#mode-runner').tap();page.wait_for_timeout(1200);page.wait_for_function('window.__uju.snapshot().canHome')
-            page.locator('#home').tap();page.wait_for_function("window.__uju.snapshot().screen==='lobby'")
+            page.reload();page.bring_to_front();page.wait_for_function('()=>!!window.__uju && !window.__uju.snapshot().paused')
+            page.locator('#mode-runner').tap();page.wait_for_timeout(1200);page.wait_for_function('()=>window.__uju.snapshot().canHome')
+            page.locator('#home').tap();page.wait_for_function("()=>window.__uju.snapshot().screen==='lobby'")
             saved=page.evaluate('window.__uju.snapshot().profile');page.evaluate("window.dispatchEvent(new Event('pagehide'))");page.wait_for_timeout(150);ctx.close()
 
             # Entire browser process dies; launch the same installed profile with network unavailable.
-            ctx=context(True);page=ctx.pages[0];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(base+'?debug');page.bring_to_front();page.wait_for_function('!!window.__uju && !window.__uju.snapshot().paused')
+            ctx=context(True);page=ctx.pages[0];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(base+'?debug');page.bring_to_front();page.wait_for_function('()=>!!window.__uju && !window.__uju.snapshot().paused')
             state=page.evaluate('window.__uju.snapshot()');assert state['profile']['coins']==saved['coins'] and state['profile']['equipped']==saved['equipped']
             assert not state['runner']['recovered']
             for mode in ['stairs','battle','runner','plaza']:
                 page.locator('#mode-'+mode).tap();page.wait_for_timeout(950);assert page.evaluate('window.__uju.snapshot().screen')==mode
-                page.wait_for_function('window.__uju.snapshot().canHome')
-                page.locator('#home').tap();page.wait_for_function("window.__uju.snapshot().screen==='lobby'")
+                page.wait_for_function('()=>window.__uju.snapshot().canHome')
+                page.locator('#home').tap();page.wait_for_function("()=>window.__uju.snapshot().screen==='lobby'")
             page.locator('#game').screenshot(path=str(OUTPUT/'production-offline.png'))
             report['checks'].append('all precached assets, manifest/icon dimensions, whole browser exit and offline restart, four modes and owned parts/coins restored')
             # Damage the primary document; the second durable copy must recover the latest wallet.
-            page.evaluate("window.dispatchEvent(new Event('pagehide'));localStorage.setItem('uju-arcade-profile','{corrupt')");page.reload();page.bring_to_front();page.wait_for_function('!!window.__uju')
+            page.evaluate("window.dispatchEvent(new Event('pagehide'));localStorage.setItem('uju-arcade-profile','{corrupt')");page.reload();page.bring_to_front();page.wait_for_function('()=>!!window.__uju')
             assert page.evaluate('window.__uju.snapshot().profile.equipped.back')=='wings',page.evaluate('window.__uju.snapshot().profile')
             assert page.evaluate('window.__uju.snapshot().profile.coins')>=saved['coins']
             report['checks'].append('offline corrupt-primary recovery from redundant saved profile')
@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix='uju-pwa-') as temp:
             page.wait_for_selector('#app-update',timeout=15000)
             assert page.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)")
             before=page.evaluate('window.__uju.snapshot().profile.coins')
-            page.get_by_role('button',name='저장하고 다시 열기').click();page.wait_for_function("!!window.__uju && !document.querySelector('#app-update')")
+            page.get_by_role('button',name='저장하고 다시 열기').click();page.wait_for_function("()=>!!window.__uju && !document.querySelector('#app-update')")
             page.wait_for_function("async()=>!(await caches.keys()).some(k=>k.includes('bad-')) && (await caches.keys()).some(k=>k.endsWith('next-'))")
             assert page.evaluate('window.__uju.snapshot().profile.coins')==before
             assert len(page.evaluate('caches.keys()'))==1

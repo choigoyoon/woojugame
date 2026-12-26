@@ -1,8 +1,9 @@
-import { Art } from './art.js';
+import { Art, accessibleBadgeFill } from './art.js';
 import { AGE_PRESETS, ageRules } from './config.js';
-import { CHILD_SLOTS, getAcademyStatus, switchChildSlot, buildPlacementQuestions, completePlacementTest, recordCourseStep, claimDailyCourseReward } from './academy.js';
+import { CHILD_SLOTS, getAcademyStatus, getFamilySummary, switchChildSlot, buildPlacementQuestions, completePlacementTest, recordCourseStep, claimDailyCourseReward } from './academy.js';
 import { CURRICULUM_BANK, SUBJECT_META, getCurriculumSummary, selectAdaptiveQuestion, shuffleQuestion, recordCurriculumResult } from './curriculum.js';
 import { recordDailyEvent } from './progression.js';
+import { getPassStatus } from './game-mods.js';
 import { drawBg, drawSpriteFit, ensureSprites } from './sprites.js';
 
 const PAGE_SIZE = 4;
@@ -39,19 +40,100 @@ export class CodexDirector {
     this.quiz = null;
     this.placement = null;
     this.deckState = { key: '', queue: [] };
+    this.cursorActive = false;
+    this.focusRow = 3;
+    this.focusCol = 0;
     this.notice = '';
     this.noticeMs = 0;
+    this.passUpsellSlot = null;
+    this.passUpsellMs = 0;
     this.time = 0;
     ensureSprites();
+  }
+
+  isPassUpsellActive() {
+    return getPassStatus(this.profile).restricted && this.tab === 'academy' && this.passUpsellMs > 0 && (this.passUpsellSlot === 1 || this.passUpsellSlot === 2);
+  }
+
+  primaryCtaSpec(ac = getAcademyStatus(this.profile), summary = getCurriculumSummary(this.profile)) {
+    if (this.tab === 'academy') {
+      if (this.isPassUpsellActive()) {
+        const sName = CHILD_SLOTS[this.passUpsellSlot]?.name ?? '동생 대원';
+        return { label: `🔒 패스 해금 · ${sName} 프로필 즉시 개방!`, bg: '#047857', fg: '#ffffff', rim: '#fde047', kind: 'open-parents' };
+      }
+      const c = ac.course;
+      if (c.nextPhase === 'warmup') {
+        return { label: `★ 1단계 개념 워밍업 시작 (${c.step1Warmup}/3 완료)`, bg: '#0369a1', fg: '#ffffff', rim: '#fde047', kind: 'course' };
+      }
+      if (c.nextPhase === 'play') {
+        return { label: `★ 2단계 추천 구역 [${c.recommendedMode.name}] 출동!`, bg: '#6d28d9', fg: '#ffffff', rim: '#fde047', kind: 'course' };
+      }
+      if (c.nextPhase === 'wrap') {
+        return { label: `★ 3단계 마무리 점검 시작 (${c.step3Wrap}/2 완료)`, bg: '#047857', fg: '#ffffff', rim: '#fde047', kind: 'course' };
+      }
+      if (c.nextPhase === 'claim') {
+        return { label: '★ 정규 코스 완주 보상! +120 코인 & 도장 받기', bg: '#fbbf24', fg: '#141026', rim: '#141026', kind: 'course' };
+      }
+      return { label: '✓ 오늘 코스 완주! 보너스 개념 퀴즈 (+10 코인)', bg: '#0369a1', fg: '#ffffff', rim: '#fde047', kind: 'course' };
+    }
+    const hasWrong = summary.wrongCount > 0;
+    return hasWrong
+      ? { label: `★ 오답 복습 퀴즈 풀기! (남은 ${summary.wrongCount}개 · +15 코인)`, bg: '#fbbf24', fg: '#141026', rim: '#141026', kind: 'practice' }
+      : { label: '★ 새로운 3과목 개념 퀴즈 도전! (+10 코인)', bg: '#0369a1', fg: '#ffffff', rim: '#fde047', kind: 'practice' };
   }
 
   get isQuizOpen() {
     return Boolean(this.quiz);
   }
 
+  rowsForCurrentTab() {
+    const tabRow = ['codex-tab-academy', 'codex-tab-review', 'codex-tab-korean', 'codex-tab-math', 'codex-tab-science'];
+    if (this.tab === 'academy') {
+      return [tabRow, ['slot-0', 'slot-1', 'slot-2'], ['academy-placement'], ['codex-practice']];
+    }
+    const list = this.currentList();
+    const totalPages = this.pageCount(list);
+    const pg = Math.min(this.page, Math.max(0, totalPages - 1));
+    const sliceCount = Math.min(PAGE_SIZE, Math.max(0, list.length - pg * PAGE_SIZE));
+    const cardRows = Array.from({ length: sliceCount }, (_, i) => [`codex-card-${i}`]);
+    return [tabRow, ...cardRows, ['codex-prev', 'codex-next'], ['codex-practice']];
+  }
+
+  focusedControlAction() {
+    const rows = this.rowsForCurrentTab();
+    const rIdx = Math.max(0, Math.min(rows.length - 1, this.focusRow));
+    if (rIdx === 0) return `codex-tab-${this.tab}`;
+    const row = rows[rIdx];
+    return row[Math.max(0, Math.min(row.length - 1, this.focusCol))] ?? row[0];
+  }
+
+  focusRect(act) {
+    const tabIds = ['academy', 'review', 'korean', 'math', 'science'];
+    if (act?.startsWith('codex-tab-')) {
+      const idx = Math.max(0, tabIds.indexOf(act.slice(10)));
+      return [30 + idx * 134, 234, 126, 56, 16];
+    }
+    if (act?.startsWith('slot-')) {
+      const idx = Math.max(0, Math.min(2, Number(act.slice(5))));
+      return [52 + idx * 212, 348, 192, 82, 18];
+    }
+    if (act === 'academy-placement') return [424, 486, 240, 96, 20];
+    if (act?.startsWith('codex-card-')) {
+      const idx = Math.max(0, Math.min(3, Number(act.slice(11))));
+      return [36, 310 + idx * 180, 648, 166, 22];
+    }
+    if (act === 'codex-prev') return [48, 1040, 164, 62, 18];
+    if (act === 'codex-next') return [508, 1040, 164, 62, 18];
+    if (act === 'codex-practice') return [76, 1122, 568, 92, 26];
+    return null;
+  }
+
   open(preferredTab = null) {
     this.quiz = null;
     this.placement = null;
+    this.cursorActive = false;
+    this.passUpsellSlot = null;
+    this.passUpsellMs = 0;
     const summary = getCurriculumSummary(this.profile);
     if (preferredTab && ['academy', 'review', 'korean', 'math', 'science'].includes(preferredTab)) {
       this.tab = preferredTab;
@@ -59,22 +141,30 @@ export class CodexDirector {
       this.tab = summary.wrongCount > 0 ? 'review' : 'academy';
     }
     this.page = 0;
+    this.focusRow = this.rowsForCurrentTab().length - 1;
+    this.focusCol = 0;
   }
 
   update(ms) {
     if (!Number.isFinite(ms) || ms <= 0) return;
     this.time += ms;
     if (this.noticeMs > 0) this.noticeMs = Math.max(0, this.noticeMs - ms);
-    if (this.quiz && this.quiz.phase === 'win') {
-      this.quiz.winMs -= ms;
-      if (this.quiz.winMs <= 0) {
-        const prevKind = this.quiz.courseKind;
-        this.quiz = null;
-        if (prevKind === 'warmup' && getAcademyStatus(this.profile).course.step1Warmup < 3) {
-          this.startPractice('warmup');
-        } else if (prevKind === 'wrap' && getAcademyStatus(this.profile).course.step3Wrap < 2) {
-          this.startPractice('wrap');
+    if (this.passUpsellMs > 0) this.passUpsellMs = Math.max(0, this.passUpsellMs - ms);
+    if (this.quiz) {
+      if (this.quiz.phase === 'win') {
+        this.quiz.winMs -= ms;
+        if (this.quiz.winMs <= 0) {
+          const prevKind = this.quiz.courseKind;
+          const keepKey = Boolean(this.quiz.cursorActive);
+          this.quiz = null;
+          if (prevKind === 'warmup' && getAcademyStatus(this.profile).course.step1Warmup < 3) {
+            this.startPractice('warmup', keepKey);
+          } else if (prevKind === 'wrap' && getAcademyStatus(this.profile).course.step3Wrap < 2) {
+            this.startPractice('wrap', keepKey);
+          }
         }
+      } else {
+        this.quiz.openMs = (this.quiz.openMs ?? 0) + ms;
       }
     }
   }
@@ -90,7 +180,48 @@ export class CodexDirector {
     return Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   }
 
-  startPlacement() {
+  validQuizChoices() {
+    const c = this.quiz;
+    if (!c) return ['burst-0'];
+    const valid = [0, 1, 2].filter(i => !(c.triedWrong ?? []).includes(i) && i !== c.wrongIndex);
+    return (valid.length > 0 ? valid : [c.correctIndex ?? 0]).map(i => `burst-${i}`);
+  }
+
+  quizFocusOrder() {
+    return [...this.validQuizChoices(), 'codex-quiz-close', 'burst-tts'];
+  }
+
+  syncQuizFocus(fromWrongIdx = -1) {
+    const c = this.quiz;
+    if (!c) return 'burst-0';
+    const choices = this.validQuizChoices();
+    const all = [...choices, 'codex-quiz-close', 'burst-tts'];
+    if (fromWrongIdx >= 0) {
+      for (let step = 1; step <= 3; step++) {
+        const cand = `burst-${(fromWrongIdx + step) % 3}`;
+        if (choices.includes(cand)) {
+          c.focusTarget = cand;
+          return c.focusTarget;
+        }
+      }
+    }
+    if (!all.includes(c.focusTarget)) {
+      c.focusTarget = choices[0] ?? 'burst-0';
+    }
+    return c.focusTarget;
+  }
+
+  quizFocusRect(target) {
+    if (target === 'burst-tts') return [582, 278, 56, 52, 16];
+    if (target === 'codex-quiz-close') return [220, 908, 280, 48, 16];
+    if (/^burst-[0-2]$/.test(target ?? '')) {
+      const i = Number(target.slice(6));
+      return [76, 532 + i * 102, 568, 88, 22];
+    }
+    return null;
+  }
+
+  startPlacement(byKey = false) {
     const items = buildPlacementQuestions(this.random);
     this.placement = { items, index: 0, correct: 0 };
     const first = items[0];
@@ -102,13 +233,18 @@ export class CodexDirector {
       prevNote: '',
       phase: 'ask',
       wrongIndex: -1,
+      triedWrong: [],
+      openMs: 0,
+      cursorActive: Boolean(byKey || this.cursorActive),
+      focusTarget: 'burst-0',
+      cursorMoved: false,
       winMs: 0,
     };
-    this.audio?.speak(first.q.replace('[ ? ]', '빈칸'), 'friend');
+    this.audio?.speak(first.q.replace(/\[\s*\?\s*\]/g, '빈칸'), 'friend');
     return { type: 'select' };
   }
 
-  startPractice(courseKind = null) {
+  startPractice(courseKind = null, byKey = false) {
     const summary = getCurriculumSummary(this.profile);
     let q;
     if (!courseKind && summary.wrongItems.length > 0) {
@@ -127,15 +263,36 @@ export class CodexDirector {
       phase: 'ask',
       wrongIndex: -1,
       triedWrong: [],
+      openMs: 0,
+      cursorActive: Boolean(byKey || this.cursorActive),
+      focusTarget: 'burst-0',
+      cursorMoved: false,
       winMs: 0,
     };
-    this.audio?.speak(q.q.replace('[ ? ]', '빈칸'), 'friend');
+    this.audio?.speak(q.q.replace(/\[\s*\?\s*\]/g, '빈칸'), 'friend');
     return { type: 'select' };
   }
 
   speakQuiz() {
     if (!this.quiz) return false;
-    return Boolean(this.audio?.speak(this.quiz.q.replace('[ ? ]', '빈칸'), 'friend'));
+    const qTxt = this.quiz.q.replace(/\[\s*\?\s*\]/g, '빈칸');
+    const text = this.quiz.phase === 'hint' && this.quiz.tip ? `${qTxt}. 생각 단서. ${this.quiz.tip}` : qTxt;
+    return Boolean(this.audio?.speak(text, 'friend'));
+  }
+
+  speakFocusedQuizTarget() {
+    const c = this.quiz;
+    if (!c) return false;
+    if (c.focusTarget === 'burst-tts') return this.speakQuiz();
+    if (c.focusTarget === 'codex-quiz-close') {
+      return Boolean(this.audio?.speak(c.mode === 'placement' ? '진단 중단하고 돌아가기' : '도감 목록으로 돌아가기', 'friend'));
+    }
+    if (/^burst-[0-2]$/.test(c.focusTarget ?? '')) {
+      const idx = Number(c.focusTarget.slice(6));
+      const opt = c.options?.[idx];
+      if (opt) return Boolean(this.audio?.speak(`${idx + 1}번, ${opt}`, 'friend'));
+    }
+    return false;
   }
 
   chooseQuiz(index) {
@@ -163,9 +320,14 @@ export class CodexDirector {
           prevNote: isRight ? '✓ 직전 문항 정답! 다음 단계 문항이에요!' : '직전 문항은 오답 노트에 담았어요! 다음 문항 도전!',
           phase: 'ask',
           wrongIndex: -1,
+          triedWrong: [],
+          openMs: 0,
+          cursorActive: Boolean(c.cursorActive),
+          focusTarget: 'burst-0',
+          cursorMoved: false,
           winMs: 0,
         };
-        this.audio?.speak(nextQ.q.replace('[ ? ]', '빈칸'), 'friend');
+        this.audio?.speak(nextQ.q.replace(/\[\s*\?\s*\]/g, '빈칸'), 'friend');
         return { type: isRight ? 'power-up' : 'select', x: 360, y: 540 };
       }
       const res = completePlacementTest(this.profile, this.arcade, this.placement.correct);
@@ -215,19 +377,21 @@ export class CodexDirector {
       recordCurriculumResult(this.profile, c.id, false);
       c.phase = 'hint';
       c.wrongIndex = index;
+      this.syncQuizFocus(index);
       this.audio?.speak(c.tip, 'friend');
       return { type: 'puzzle-miss' };
     }
     c.wrongIndex = index;
+    this.syncQuizFocus(index);
     return { type: 'puzzle-miss' };
   }
 
-  handleAcademyPrimary() {
+  handleAcademyPrimary(byKey = false) {
     const ac = getAcademyStatus(this.profile);
     const phase = ac.course.nextPhase;
-    if (phase === 'warmup') return this.startPractice('warmup');
+    if (phase === 'warmup') return this.startPractice('warmup', byKey);
     if (phase === 'play') return { type: 'launch-mode', mode: ac.course.recommendedMode.id };
-    if (phase === 'wrap') return this.startPractice('wrap');
+    if (phase === 'wrap') return this.startPractice('wrap', byKey);
     if (phase === 'claim') {
       const won = claimDailyCourseReward(this.profile);
       if (won > 0) {
@@ -237,18 +401,80 @@ export class CodexDirector {
       }
       return { type: 'locked' };
     }
-    return this.startPractice(null);
+    return this.startPractice(null, byKey);
   }
 
-  act(action) {
+  act(rawAction, inputId = '') {
+    let action = rawAction;
+    const byKey = typeof inputId === 'string' && inputId.startsWith('key:');
     if (this.quiz) {
-      if (action === 'burst-tts') {
-        this.speakQuiz();
+      const c = this.quiz;
+      if (!byKey) {
+        if (action === 'burst-tts') {
+          this.speakQuiz();
+          return null;
+        }
+        if (action === 'codex-quiz-close') {
+          this.quiz = null;
+          this.placement = null;
+          return { type: 'select' };
+        }
+        if (/^digit-[1-3]$/.test(action ?? '')) return this.chooseQuiz(Number(action.slice(6)) - 1);
+        if (action?.startsWith('burst-')) return this.chooseQuiz(Number(action.slice(6)));
         return null;
+      }
+      if (c.phase === 'win') return null;
+      this.syncQuizFocus();
+      const isActKey = inputId === 'key:Space' || inputId === 'key:Enter';
+      if (/^digit-[1-3]$/.test(action ?? '')) {
+        const idx = Number(action.slice(6)) - 1;
+        c.cursorActive = true;
+        const cand = `burst-${idx}`;
+        if (this.validQuizChoices().includes(cand)) c.focusTarget = cand;
+        return this.chooseQuiz(idx);
+      }
+      if (action === 'burst-tts' || action === 'digit-0' || action === 'turn') {
+        c.cursorActive = true;
+        this.speakQuiz();
+        return { type: 'select' };
       }
       if (action === 'codex-quiz-close') {
         this.quiz = null;
         this.placement = null;
+        return { type: 'select' };
+      }
+      if (isActKey) {
+        c.cursorActive = true;
+        if (!c.cursorMoved && (c.openMs ?? 0) < 220) return { type: 'select' };
+        if (c.focusTarget === 'burst-tts') {
+          this.speakQuiz();
+          return { type: 'select' };
+        }
+        if (c.focusTarget === 'codex-quiz-close') {
+          this.quiz = null;
+          this.placement = null;
+          return { type: 'select' };
+        }
+        if (/^burst-[0-2]$/.test(c.focusTarget)) {
+          return this.chooseQuiz(Number(c.focusTarget.slice(6)));
+        }
+        return null;
+      }
+      if (['up', 'down', 'left', 'right'].includes(action ?? '')) {
+        c.cursorActive = true;
+        c.cursorMoved = true;
+        if (action === 'left' || action === 'right') {
+          const choices = this.validQuizChoices();
+          const cur = Math.max(0, choices.indexOf(c.focusTarget));
+          const next = action === 'right' ? (cur + 1) % choices.length : (cur + choices.length - 1) % choices.length;
+          c.focusTarget = choices[next];
+        } else {
+          const all = this.quizFocusOrder();
+          const cur = Math.max(0, all.indexOf(c.focusTarget));
+          const next = action === 'down' ? (cur + 1) % all.length : (cur + all.length - 1) % all.length;
+          c.focusTarget = all[next];
+        }
+        this.speakFocusedQuizTarget();
         return { type: 'select' };
       }
       if (action?.startsWith('burst-')) {
@@ -257,11 +483,66 @@ export class CodexDirector {
       return null;
     }
 
+    const tabIds = ['academy', 'review', 'korean', 'math', 'science'];
+    if (/^digit-[1-5]$/.test(action ?? '')) {
+      action = `codex-tab-${tabIds[Number(action.slice(6)) - 1]}`;
+    } else if (action === 'up' && (inputId === 'key:Space' || inputId === 'key:Enter')) {
+      action = this.cursorActive ? this.focusedControlAction() : 'codex-practice';
+    } else if (['left', 'right', 'up', 'down'].includes(action ?? '')) {
+      this.cursorActive = true;
+      const rows = this.rowsForCurrentTab();
+      this.focusRow = Math.max(0, Math.min(rows.length - 1, this.focusRow));
+      if (action === 'up') {
+        const prev = this.focusRow;
+        this.focusRow = Math.max(0, this.focusRow - 1);
+        if (this.tab === 'academy' && this.focusRow === 1 && prev !== 1) {
+          this.focusCol = getAcademyStatus(this.profile).activeSlot;
+        } else {
+          this.focusCol = Math.min(this.focusCol, rows[this.focusRow].length - 1);
+        }
+        return { type: 'select' };
+      }
+      if (action === 'down') {
+        const prev = this.focusRow;
+        this.focusRow = Math.min(rows.length - 1, this.focusRow + 1);
+        if (this.tab === 'academy' && this.focusRow === 1 && prev !== 1) {
+          this.focusCol = getAcademyStatus(this.profile).activeSlot;
+        } else {
+          this.focusCol = Math.min(this.focusCol, rows[this.focusRow].length - 1);
+        }
+        return { type: 'select' };
+      }
+      if (this.focusRow === 0) {
+        const curIdx = Math.max(0, tabIds.indexOf(this.tab));
+        const nextIdx = action === 'left' ? (curIdx + tabIds.length - 1) % tabIds.length : (curIdx + 1) % tabIds.length;
+        this.tab = tabIds[nextIdx];
+        this.page = 0;
+        this.focusRow = 0;
+        return { type: 'select' };
+      }
+      if (this.tab === 'academy' && this.focusRow === 1) {
+        this.focusCol = action === 'left' ? Math.max(0, this.focusCol - 1) : Math.min(2, this.focusCol + 1);
+        return { type: 'select' };
+      }
+      if (rows[this.focusRow]?.includes('codex-next')) {
+        this.focusCol = action === 'left' ? 0 : 1;
+        return { type: 'select' };
+      }
+      if (this.tab !== 'academy') {
+        action = action === 'left' ? 'codex-prev' : 'codex-next';
+      } else {
+        return { type: 'select' };
+      }
+    }
+
     if (action?.startsWith('codex-tab-')) {
       const nextTab = action.slice(10);
-      if (['academy', 'review', 'korean', 'math', 'science'].includes(nextTab)) {
+      if (tabIds.includes(nextTab)) {
+        const keepHeaderFocus = this.cursorActive && this.focusRow === 0;
         this.tab = nextTab;
         this.page = 0;
+        this.focusRow = keepHeaderFocus ? 0 : this.rowsForCurrentTab().length - 1;
+        this.focusCol = 0;
         return { type: 'select' };
       }
     }
@@ -269,6 +550,14 @@ export class CodexDirector {
     if (this.tab === 'academy') {
       if (action?.startsWith('slot-')) {
         const slotId = Number(action.slice(5));
+        if (slotId > 0 && getPassStatus(this.profile).restricted) {
+          const sName = CHILD_SLOTS[slotId]?.name ?? '2·3호 형제';
+          this.passUpsellSlot = slotId;
+          this.passUpsellMs = 4500;
+          this.notice = `★ ${sName} 프로필은 아래 [🔒 패스 해금 · 보호자 센터] 올인원 스타 패스에서 즉시 열려요!`;
+          this.noticeMs = 4500;
+          return { type: 'locked' };
+        }
         if (switchChildSlot(this.profile, this.arcade, slotId)) {
           this.deckState = { key: '', queue: [] };
           const info = CHILD_SLOTS[slotId] ?? CHILD_SLOTS[0];
@@ -279,10 +568,15 @@ export class CodexDirector {
         return null;
       }
       if (action === 'academy-placement') {
-        return this.startPlacement();
+        return this.startPlacement(byKey);
       }
       if (action === 'codex-practice') {
-        return this.handleAcademyPrimary();
+        if (this.isPassUpsellActive()) {
+          const childSlot = this.passUpsellSlot;
+          this.passUpsellMs = 0;
+          return { type: 'open-parents', childSlot };
+        }
+        return this.handleAcademyPrimary(byKey);
       }
       return null;
     }
@@ -298,7 +592,7 @@ export class CodexDirector {
       return { type: 'select' };
     }
     if (action === 'codex-practice') {
-      return this.startPractice(null);
+      return this.startPractice(null, byKey);
     }
     if (action?.startsWith('codex-card-')) {
       const idx = this.page * PAGE_SIZE + Number(action.slice(11));
@@ -306,7 +600,7 @@ export class CodexDirector {
       if (!item) return null;
       const summary = getCurriculumSummary(this.profile);
       if (this.tab === 'review' || summary.masteredSet.has(item.id)) {
-        this.audio?.speak(`${item.q.replace('[ ? ]', '빈칸')} 정답은 ${item.choices[0]}. ${item.tip}`, 'friend');
+        this.audio?.speak(`${item.q.replace(/\[\s*\?\s*\]/g, '빈칸')} 정답은 ${item.choices[0]}. ${item.tip}`, 'friend');
         return { type: 'select' };
       }
       return { type: 'locked' };
@@ -327,7 +621,7 @@ export class CodexDirector {
       wrongCount: s.wrongCount,
       rankLevel: s.rank.level,
       rankTitle: s.rank.title,
-      quiz: this.quiz ? { id: this.quiz.id, mode: this.quiz.mode, subject: this.quiz.subject, isReview: this.quiz.isReview, phase: this.quiz.phase, correctIndex: this.quiz.correctIndex, options: [...this.quiz.options] } : null,
+      quiz: this.quiz ? { id: this.quiz.id, mode: this.quiz.mode, subject: this.quiz.subject, isReview: this.quiz.isReview, phase: this.quiz.phase, correctIndex: this.quiz.correctIndex, focusTarget: this.quiz.focusTarget, cursorActive: Boolean(this.quiz.cursorActive), options: [...this.quiz.options] } : null,
     };
   }
 
@@ -355,7 +649,7 @@ export class CodexDirector {
     const bandTxt = summary.band === '11' ? '11세+' : `${summary.band}세`;
     a.rect(140, 118, 214, 28, '#1e1b4b', 14, ac.slotInfo.color, 2.2);
     a.text(`${ac.slotInfo.name} · Lv.${summary.rank.level} ${summary.rank.title}`, 247, 132, 12.5, '#fde047', 'center', 900);
-    a.counter(`${bandTxt} Stage ${summary.currentStage}/5 · 약점 극복 ${summary.reviewClears}회`, 364, 132, 304, 13.5, '#0284c7', 'left');
+    a.counter(`${bandTxt} Stage ${summary.currentStage}/5 · 약점 극복 ${summary.reviewClears}회`, 364, 132, 304, 13.5, '#0369a1', 'left');
 
     const ratio = Math.min(1, summary.totalMastered / summary.totalCount);
     a.rect(140, 158, 520, 28, '#e2e8f0', 14, '#94a3b8', 2);
@@ -387,30 +681,46 @@ export class CodexDirector {
       this.renderCollectionTab(summary);
     }
 
+    if (this.cursorActive && !this.quiz) {
+      const rect = this.focusRect(this.focusedControlAction());
+      if (rect) {
+        const [rx, ry, rw, rh, rr] = rect;
+        a.rect(rx - 4, ry - 4, rw + 8, rh + 8, '#fde04718', rr + 3, '#fde047', 4.4);
+        a.rect(rx + 2, ry + 2, rw - 4, rh - 4, '#00000000', Math.max(8, rr - 2), '#38bdf8', 2.2);
+      }
+    }
+
     if (this.quiz) this.renderQuizModal();
   }
 
   renderAcademyTab(ac) {
     const a = this.art;
     const c = ac.course;
+    const passRestricted = getPassStatus(this.profile).restricted;
 
     // Card 1: 3-Child Multi-Profile Slot Switcher (x=36, y=304, w=648, h=142)
+    const fam = getFamilySummary(this.profile);
     a.rect(36, 304, 648, 142, '#fffdf9', 24, '#38bdf8', 3.2);
     a.text('★ 다자녀 3인 대원 프로필 (형제·자매별 코인·도감·코스 독립 저장)', 56, 329, 15, '#0f172a', 'left', 900);
     CHILD_SLOTS.forEach((slot, i) => {
       const sx = 52 + i * 212, sy = 348, sw = 192, sh = 82;
       const isAct = ac.activeSlot === slot.id;
+      const slotLocked = passRestricted && slot.id > 0 && !isAct;
+      const sInfo = fam.slots[i];
+      const hasProgress = Boolean(sInfo && (sInfo.masteryStars > 0 || sInfo.mastered > 0 || sInfo.coins > 0));
+      const subLabel = isAct ? '★ 현재 접속 중' : slotLocked ? '🔒 올인원 패스' : hasProgress ? `★${sInfo.masteryStars} · 도감 ${sInfo.mastered}` : `${slot.badge} 전환`;
+      const subCol = isAct ? '#b45309' : slotLocked ? '#fbbf24' : hasProgress ? '#7dd3fc' : '#94a3b8';
       a.rect(sx, sy, sw, sh, isAct ? '#fef9c3' : '#1e293b', 18, isAct ? '#f59e0b' : slot.color, isAct ? 3.8 : 2.4);
-      a.ellipse(sx + 28, sy + 41, 14, 14, slot.color, '#141026', 2);
+      a.ellipse(sx + 28, sy + 41, 14, 14, accessibleBadgeFill(slot.color), '#141026', 2);
       a.label(String(slot.id + 1), sx + 28, sy + 41, 14, '#ffffff', '#141026');
       a.text(slot.name, sx + 112, sy + 30, 17, isAct ? '#141026' : '#ffffff', 'center', 900);
-      a.text(isAct ? '★ 현재 접속 중' : `${slot.badge} 전환`, sx + 112, sy + 56, 13, isAct ? '#b45309' : '#94a3b8', 'center', 800);
+      a.counter(subLabel, sx + 112, sy + 56, 134, 13, subCol);
     });
 
     // Card 2: 6-Question Adaptive Placement Diagnostic (x=36, y=458, w=648, h=152)
     a.rect(36, 458, 648, 152, '#1e1b4b', 24, ac.placementDone ? '#10b981' : '#fbbf24', 3.2);
     const pPreset = AGE_PRESETS[ac.placementBand] ?? AGE_PRESETS['9-10'];
-    a.rect(56, 476, 198, 26, ac.placementDone ? '#059669' : '#f59e0b', 13, '#141026', 2);
+    a.rect(56, 476, 198, 26, ac.placementDone ? '#047857' : '#b45309', 13, '#141026', 2);
     a.text(ac.placementDone ? '✓ 맞춤 레벨 진단 완료' : '★ 초기 레벨 진단 평가', 155, 489, 12.5, '#ffffff', 'center', 900);
 
     a.counter(
@@ -427,14 +737,15 @@ export class CodexDirector {
     );
 
     // Button #academy-placement (x=424, y=486, w=240, h=96)
-    a.rect(424, 486, 240, 96, ac.placementDone ? '#0284c7' : '#fbbf24', 20, '#141026', 3.4);
-    a.label(ac.placementDone ? '다시 진단하기' : '★ 레벨 진단 시작', 544, 522, 19.5, '#ffffff', '#141026');
+    a.rect(424, 486, 240, 96, ac.placementDone ? '#0369a1' : '#fbbf24', 20, '#141026', 3.4);
+    if (ac.placementDone) a.label('다시 진단하기', 544, 522, 19.5, '#ffffff', '#141026');
+    else a.counter('★ 레벨 진단 시작', 544, 522, 212, 19.5, '#141026');
     a.text(ac.placementDone ? '6문항 · +20 코인' : '6문항 · +100 코인', 544, 554, 14, ac.placementDone ? '#e0f2fe' : '#78350f', 'center', 900);
 
     // Card 3: Daily 3-Step Guided Course & Weekly 7-Day Stamp Board (x=36, y=622, w=648, h=480)
     a.rect(36, 622, 648, 480, '#fffdf9', 26, '#fbbf24', 3.5);
     a.text('★ 오늘의 3단계 정규 코스', 56, 650, 19, '#141026', 'left', 900);
-    a.rect(472, 634, 192, 30, c.claimed ? '#10b981' : '#fef3c7', 15, '#f59e0b', 2);
+    a.rect(472, 634, 192, 30, c.claimed ? '#047857' : '#fef3c7', 15, '#f59e0b', 2);
     a.text(c.claimed ? '✓ 오늘 보상 수령 완료' : '완주 보상 +120 코인', 568, 649, 13, c.claimed ? '#ffffff' : '#b45309', 'center', 900);
 
     const steps = [
@@ -462,10 +773,10 @@ export class CodexDirector {
       const bg = st.done ? '#ecfdf5' : st.active ? '#fef9c3' : '#f1f5f9';
       const rim = st.done ? '#10b981' : st.active ? '#f59e0b' : '#cbd5e1';
       a.rect(56, ry, 608, 58, bg, 16, rim, st.active ? 3.2 : 2.2);
-      a.ellipse(88, ry + 29, 18, 18, st.done ? '#10b981' : st.active ? '#f59e0b' : '#64748b', '#141026', 2);
+      a.ellipse(88, ry + 29, 18, 18, st.done ? '#047857' : st.active ? '#b45309' : '#64748b', '#141026', 2);
       a.label(st.done ? '✓' : String(idx + 1), 88, ry + 29, 16, '#ffffff', '#141026');
       a.counter(st.title, 118, ry + 29, 390, 16.5, '#0f172a', 'left');
-      a.rect(526, ry + 13, 120, 32, st.done ? '#059669' : st.active ? '#d97706' : '#e2e8f0', 14);
+      a.rect(526, ry + 13, 120, 32, st.done ? '#047857' : st.active ? '#b45309' : '#e2e8f0', 14);
       a.text(st.done ? '✓ 완료' : st.prog, 586, ry + 29, 14, st.done || st.active ? '#ffffff' : '#475569', 'center', 900);
     });
 
@@ -494,26 +805,10 @@ export class CodexDirector {
     }
 
     // Bottom Primary Course CTA (#codex-practice at x=76, y=1122, w=568, h=92)
-    let ctaLabel = '★ 1단계 개념 워밍업 시작!';
-    let ctaCol = '#0284c7';
-    if (c.nextPhase === 'warmup') {
-      ctaLabel = `★ 1단계 개념 워밍업 시작 (${c.step1Warmup}/3 완료)`;
-      ctaCol = '#0284c7';
-    } else if (c.nextPhase === 'play') {
-      ctaLabel = `★ 2단계 추천 구역 [${c.recommendedMode.name}] 출동!`;
-      ctaCol = '#7c3aed';
-    } else if (c.nextPhase === 'wrap') {
-      ctaLabel = `★ 3단계 마무리 점검 시작 (${c.step3Wrap}/2 완료)`;
-      ctaCol = '#059669';
-    } else if (c.nextPhase === 'claim') {
-      ctaLabel = '★ 정규 코스 완주 보상! +120 코인 & 도장 받기';
-      ctaCol = '#f59e0b';
-    } else {
-      ctaLabel = '✓ 오늘 코스 완주! 보너스 개념 퀴즈 (+10 코인)';
-      ctaCol = '#0284c7';
-    }
-    a.rect(76, 1122, 568, 92, ctaCol, 26, '#fde047', 4);
-    a.label(ctaLabel, 360, 1168, 20.5, '#ffffff', '#141026');
+    const cta = this.primaryCtaSpec(ac);
+    a.rect(76, 1122, 568, 92, cta.bg, 26, cta.rim, 4);
+    if (cta.fg === '#141026') a.counter(cta.label, 360, 1168, 524, 20.5, '#141026');
+    else a.label(cta.label, 360, 1168, 20.5, '#ffffff', '#141026');
   }
 
   renderCollectionTab(summary) {
@@ -525,9 +820,9 @@ export class CodexDirector {
     if (this.tab === 'review' && list.length === 0) {
       a.rect(48, 340, 624, 520, '#fffdf9', 32, '#10b981', 4);
       if (!drawSpriteFit(ctx, 'buddy_coco', 360, 480, 138)) a.star(360, 480, 42, '#fde047');
-      a.label('✓ 밀린 오답 노트가 하나도 없어요!', 360, 608, 28, '#059669', '#fffdf9');
+      a.label('✓ 밀린 오답 노트가 하나도 없어요!', 360, 608, 28, '#047857', '#fffdf9');
       a.counter('아케이드 찬스 카드에서 헷갈린 문제가 생기면 이곳에 자동 기록돼요!', 360, 662, 540, 17, '#334155');
-      a.counter('아래 버튼을 눌러 새로운 국어·수리·과학 개념을 먼저 수집해 보세요!', 360, 704, 540, 16, '#0284c7');
+      a.counter('아래 버튼을 눌러 새로운 국어·수리·과학 개념을 먼저 수집해 보세요!', 360, 704, 540, 16, '#0369a1');
     } else {
       const start = this.page * PAGE_SIZE;
       const slice = list.slice(start, start + PAGE_SIZE);
@@ -538,17 +833,17 @@ export class CodexDirector {
 
         if (unlocked) {
           a.rect(36, y, 648, 166, '#fffdf9', 22, this.tab === 'review' ? '#f59e0b' : sMeta.color, 3.2);
-          a.rect(54, y + 14, 86, 24, sMeta.color, 12, '#141026', 1.8);
+          a.rect(54, y + 14, 86, 24, accessibleBadgeFill(sMeta.color), 12, '#141026', 1.8);
           a.text(sMeta.name, 97, y + 26, 12, '#ffffff', 'center', 900);
 
           a.rect(148, y + 14, 126, 24, '#e2e8f0', 12);
           a.text(`S${item.stage} · ${item.cat}`, 211, y + 26, 12, '#0f172a', 'center', 800);
 
           const statusBadge = this.tab === 'review' ? `오답 ${item.misses}회 · 복습 대상` : '✓ 도감 마스터 완료';
-          const statusCol = this.tab === 'review' ? '#d97706' : '#059669';
+          const statusCol = this.tab === 'review' ? '#b45309' : '#047857';
           a.text(statusBadge, 290, y + 26, 12.5, statusCol, 'left', 900);
 
-          a.rect(616, y + 12, 48, 34, '#0284c7', 12, '#141026', 2);
+          a.rect(616, y + 12, 48, 34, '#0369a1', 12, '#141026', 2);
           a.label('♪', 640, y + 29, 17, '#ffffff', '#141026');
 
           a.counter(item.q, 56, y + 64, 608, 17.5, '#0f172a', 'left');
@@ -573,12 +868,10 @@ export class CodexDirector {
     a.label('다음 페이지 ▶', 590, 1071, 16.5, '#ffffff', '#141026');
 
     // Direct Practice CTA (#codex-practice at x=76, y=1122, w=568, h=92)
-    const hasWrong = summary.wrongCount > 0;
-    a.rect(76, 1122, 568, 92, hasWrong ? '#f59e0b' : '#0284c7', 26, '#fde047', 4);
-    a.label(
-      hasWrong ? `★ 오답 복습 퀴즈 풀기! (남은 ${summary.wrongCount}개 · +15 코인)` : '★ 새로운 3과목 개념 퀴즈 도전! (+10 코인)',
-      360, 1168, 21.5, '#ffffff', '#141026'
-    );
+    const cta = this.primaryCtaSpec(getAcademyStatus(this.profile), summary);
+    a.rect(76, 1122, 568, 92, cta.bg, 26, cta.rim, 4);
+    if (cta.fg === '#141026') a.counter(cta.label, 360, 1168, 524, 21.5, '#141026');
+    else a.label(cta.label, 360, 1168, 21.5, '#ffffff', '#141026');
   }
 
   renderQuizModal() {
@@ -593,11 +886,11 @@ export class CodexDirector {
     a.rect(52, 256, 624, 724, '#14102699', 34);
     a.rect(48, 248, 624, 724, '#fffdf9', 34, cCard.phase === 'win' ? '#10b981' : '#fbbf24', 4.5);
 
-    const hdrCol = cCard.phase === 'win' ? '#059669' : cCard.phase === 'hint' ? '#0284c7' : '#1e1b4b';
+    const hdrCol = cCard.phase === 'win' ? '#065f46' : cCard.phase === 'hint' ? '#075985' : '#1e1b4b';
     a.rect(68, 268, 584, 92, hdrCol, 24, '#141026', 3.2);
     drawSpriteFit(ctx, 'buddy_pico', 112, 314, 62);
 
-    a.rect(152, 280, 112, 28, sMeta.color, 14, '#141026', 2);
+    a.rect(152, 280, 112, 28, accessibleBadgeFill(sMeta.color), 14, '#141026', 2);
     a.label(`★ ${sMeta.name}`, 208, 294, 13, '#ffffff', '#141026');
 
     const badgeTxt = isPlace
@@ -609,11 +902,11 @@ export class CodexDirector {
           : cCard.isReview
             ? '★ 오답 복습 찬스'
             : `Stage ${cCard.stage} · ${cCard.cat}`;
-    const badgeCol = isPlace ? '#d97706' : cCard.isReview ? '#f59e0b' : '#334155';
+    const badgeCol = isPlace || cCard.isReview ? '#b45309' : '#334155';
     a.rect(272, 280, 168, 28, badgeCol, 14, '#141026', 2);
     a.text(badgeTxt, 356, 294, 12, '#ffffff', 'center', 900);
 
-    a.rect(582, 278, 56, 52, '#0284c7', 16, '#fde047', 2.4);
+    a.rect(582, 278, 56, 52, '#0369a1', 16, '#fde047', 2.4);
     a.label('♪', 610, 304, 24, '#ffffff', '#141026');
 
     const revealAnswer = cCard.phase === 'win' || (cCard.triedWrong?.length ?? 0) >= 2;
@@ -643,18 +936,18 @@ export class CodexDirector {
       const isCorrect = i === cCard.correctIndex;
       const isWrong = (cCard.triedWrong ?? []).includes(i) || i === cCard.wrongIndex;
       const showHint = revealAnswer && isCorrect;
-      let fill = '#ffffff', border = '#1e293b', textCol = '#0f172a', numFill = sMeta.color;
+      let fill = '#ffffff', border = '#1e293b', textCol = '#0f172a', numFill = accessibleBadgeFill(sMeta.color);
       if (showHint) {
-        fill = '#dcfce7'; border = '#10b981'; numFill = '#10b981';
+        fill = '#dcfce7'; border = '#10b981'; numFill = '#047857';
       } else if (isWrong) {
-        fill = '#f1f5f9'; border = '#94a3b8'; textCol = '#94a3b8'; numFill = '#94a3b8';
+        fill = '#f1f5f9'; border = '#94a3b8'; textCol = '#64748b'; numFill = '#475569';
       }
       a.rect(bx, by, bw, bh, fill, 22, border, showHint ? 4.5 : 3.2);
       a.ellipse(bx + 46, by + 44, 24, 24, numFill, '#141026', 2.6);
       a.label(showHint ? '✓' : isWrong ? '×' : String(i + 1), bx + 46, by + 44, 21, '#ffffff', '#141026');
       a.counter(cCard.options[i], bx + 92, by + 44, showHint ? 356 : 454, 22.5, textCol, 'left');
       if (showHint && cCard.phase === 'hint') {
-        a.rect(bx + bw - 112, by + 26, 92, 36, '#10b981', 18, '#141026', 2.2);
+        a.rect(bx + bw - 112, by + 26, 92, 36, '#047857', 18, '#141026', 2.2);
         a.label('★ 정답!', bx + bw - 66, by + 44, 15, '#ffffff', '#141026');
       }
     }
@@ -672,6 +965,16 @@ export class CodexDirector {
     // Close Quiz Button (#codex-quiz-close at x=220, y=908, w=280, h=48)
     a.rect(220, 908, 280, 48, '#334155', 16, '#94a3b8', 2);
     a.label(isPlace ? '진단 중단하고 돌아가기' : '도감 목록으로 돌아가기', 360, 932, 16, '#ffffff', '#141026');
+    if (cCard.cursorActive && cCard.phase !== 'win') {
+      const rect = this.quizFocusRect(this.syncQuizFocus());
+      if (rect) {
+        const [rx, ry, rw, rh, rr] = rect;
+        ctx.strokeStyle = '#fde047';
+        a.rect(rx - 5, ry - 5, rw + 10, rh + 10, 'transparent', rr + 5, '#fde047', 4.5);
+        ctx.strokeStyle = '#38bdf8';
+        a.rect(rx - 9, ry - 9, rw + 18, rh + 18, 'transparent', rr + 8, '#38bdf8', 2.2);
+      }
+    }
     ctx.restore();
   }
 }

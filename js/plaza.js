@@ -49,8 +49,8 @@ export class Plaza extends Adventure {
   tick(ms){
     const s=this.state,c=CONFIG.plaza,age=ageRules(this.profile),dt=ms/1000;
     s.flashMs=Math.max(0,s.flashMs-ms);s.stunMs=Math.max(0,s.stunMs-ms);s.remindMs=Math.max(0,s.remindMs-ms);
-    if(s.phase==='retry'){s.resultMs-=ms;if(s.resultMs<=0){s.collectedA=0;s.collectedB=0;s.x=2.15;s.z=3.45;s.phase='briefing';this.populate();this.emit({type:'mission',speech:this.speech});this.dirty=true;}return;}
-    if(s.phase==='success'){s.resultMs+=ms;return;}
+    if(s.phase==='retry'){s.resultMs-=ms;if(s.resultMs<=0){s.collectedA=0;s.collectedB=0;s.x=2.15;s.z=3.45;s.phase='briefing';s.resultMs=0;this.populate();this.emit({type:'mission',speech:this.speech});this.dirty=true;}return;}
+    if(s.phase==='success'||s.phase==='briefing'){s.resultMs+=ms;return;}
     if(s.phase!=='active')return;
     for(const h of this.hazards.active){h.x=h.baseX+Math.sin(s.elapsedMs*age.speedScale/660+h.phase)*1.32;h.z=h.baseZ+Math.cos(s.elapsedMs*age.speedScale/1020+h.phase)*.46;}
     if(!s.stunMs){

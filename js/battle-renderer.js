@@ -15,13 +15,121 @@ export class BattleRenderer {
     this.kick=0;this.powerIntro=0;this.chain=0;this.chainMs=0;this.totalImpacts=0;this.totalBreaks=0;
     this.drawList=[];this.drawEntries=Array.from({length:CONFIG.battle.maxEntities+2},()=>({object:null,kind:null}));
     this.links=Array.from({length:12},()=>({life:0}));this.linkCursor=0;
-    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');this.reduced=motion.matches;
-    motion.addEventListener('change',event=>{this.reduced=event.matches;});
+    const motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+    this.reduced=Boolean(motion?.matches);
+    motion?.addEventListener?.('change',event=>{this.reduced=event.matches;});
+    this.offerFocus=0;this.resultCursorActive=false;this.completeRow=2;this.completeCol=0;this.completeCursorActive=false;this._lastPhase='combat';
     this.troopSprites=[];this.prepareTroops();
     this.squadX=battle.state.x;this.squadLean=0;
   }
+  resetResultCursor() {
+    this.offerFocus=0;this.resultCursorActive=false;this.completeRow=2;this.completeCol=0;this.completeCursorActive=false;
+  }
+  syncPhaseCursor() {
+    const ph=this.game.state.phase;
+    if(this._lastPhase!==ph){this._lastPhase=ph;this.resetResultCursor();}
+    return ph;
+  }
+  drawFocusRing(x,y,w,h,r=22) {
+    const a=this.art;
+    a.c.strokeStyle='#fde047';
+    a.rect(x-4,y-4,w+8,h+8,'#fde04718',r+3,'#fde047',4.8);
+    a.c.strokeStyle='#38bdf8';
+    a.rect(x+2,y+2,w-4,h-4,'#00000000',Math.max(8,r-2),'#38bdf8',2.4);
+  }
+  handleResultInput(action='',recordId='') {
+    const ph=this.syncPhaseCursor();
+    if(ph==='combat')return{type:'ignore',accepted:false};
+    const ready=this.game.state.resultMs>=CONFIG.campaign.resultGuardMs;
+    const isKey=typeof recordId==='string'&&recordId.startsWith('key:');
+    const isActKey=recordId==='key:Space'||recordId==='key:Enter';
+    if(ph==='result'){
+      if(action==='weapon-0'||action==='weapon-1'){
+        if(!ready)return{type:'guard',accepted:false};
+        this.resetResultCursor();
+        return{type:'committed',accepted:this.game.choose(Number(action.slice(7)))};
+      }
+      if(isKey){
+        if(action==='digit-1'||action==='digit-2'){
+          if(!ready)return{type:'guard',accepted:false};
+          this.resetResultCursor();
+          return{type:'committed',accepted:this.game.choose(Number(action.slice(6))-1)};
+        }
+        if(isActKey){
+          if(!ready)return{type:'guard',accepted:false};
+          const idx=this.offerFocus===1?1:0;
+          this.resetResultCursor();
+          return{type:'committed',accepted:this.game.choose(idx)};
+        }
+        if(action==='left'||action==='up'){
+          this.resultCursorActive=true;this.offerFocus=0;
+          return{type:'focus',focus:0};
+        }
+        if(action==='right'||action==='down'){
+          this.resultCursorActive=true;this.offerFocus=1;
+          return{type:'focus',focus:1};
+        }
+      }
+      return{type:'ignore',accepted:false};
+    }
+    if(ph==='complete'){
+      const wKeys=Object.keys(CONFIG.campaign.weapons);
+      if(action==='replay'){if(!ready)return{type:'guard',accepted:false};this.resetResultCursor();return{type:'committed',accepted:this.game.replay()};}
+      if(action.startsWith('loadout-')){if(!ready)return{type:'guard',accepted:false};return{type:'committed',accepted:this.game.selectLoadout(action.slice(8))};}
+      if(action.startsWith('route-')){if(!ready)return{type:'guard',accepted:false};return{type:'committed',accepted:this.game.selectRoute(Number(action.slice(6)))};}
+      if(isKey){
+        if(/^digit-[1-4]$/.test(action)){
+          if(!ready)return{type:'guard',accepted:false};
+          const idx=Number(action.slice(6))-1;
+          this.completeRow=0;this.completeCol=idx;
+          const ok=this.game.selectLoadout(wKeys[idx]);
+          return{type:ok?'committed':'locked',accepted:ok};
+        }
+        if(isActKey){
+          if(!ready)return{type:'guard',accepted:false};
+          if(this.completeRow===0){
+            const ok=this.game.selectLoadout(wKeys[this.completeCol]);
+            return{type:ok?'committed':'locked',accepted:ok};
+          }
+          if(this.completeRow===1){
+            const ok=this.game.selectRoute(this.completeCol);
+            this.completeRow=2;
+            return{type:'committed',accepted:ok};
+          }
+          this.resetResultCursor();
+          return{type:'committed',accepted:this.game.replay()};
+        }
+        if(action==='up'){
+          this.completeCursorActive=true;
+          if(this.completeRow===2){this.completeRow=1;this.completeCol=this.game.progress.harbor.route??0;}
+          else if(this.completeRow===1){this.completeRow=0;this.completeCol=Math.max(0,wKeys.indexOf(this.game.state.weapon));}
+          return{type:'focus',row:this.completeRow,col:this.completeCol};
+        }
+        if(action==='down'){
+          this.completeCursorActive=true;
+          if(this.completeRow===0){this.completeRow=1;this.completeCol=this.game.progress.harbor.route??0;}
+          else if(this.completeRow===1){this.completeRow=2;this.completeCol=0;}
+          return{type:'focus',row:this.completeRow,col:this.completeCol};
+        }
+        if(action==='left'||action==='right'){
+          this.completeCursorActive=true;
+          if(this.completeRow===0){
+            this.completeCol=Math.max(0,Math.min(wKeys.length-1,this.completeCol+(action==='right'?1:-1)));
+            if(ready&&this.game.progress.unlocked[wKeys[this.completeCol]])this.game.selectLoadout(wKeys[this.completeCol]);
+            return{type:'focus',row:0,col:this.completeCol};
+          }
+          const rt=action==='left'?0:1;
+          this.completeRow=1;this.completeCol=rt;
+          if(ready)this.game.selectRoute(rt);
+          return{type:'focus',row:1,col:rt};
+        }
+      }
+    }
+    return{type:'ignore',accepted:false};
+  }
   prepareTroops() {
-    const density=Math.max(1,Math.ceil(this.art.c.canvas.width/720*.53*12/(12+CONFIG.battle.playerZ)));
+    if(typeof OffscreenCanvas!=='function'&&typeof document==='undefined'){this.troopSprites=[];return;}
+    const density=Math.max(1,Math.ceil((this.art.c.canvas?.width??720)/720*.53*12/(12+CONFIG.battle.playerZ)));
     const palette=this.profile.palette;
     if(palette===this.spritePalette&&density===this.spriteDensity&&this.reduced===this.spriteReduced)return;
     this.spritePalette=palette;this.spriteDensity=density;this.spriteReduced=this.reduced;
@@ -541,10 +649,10 @@ export class BattleRenderer {
     const p=this.project(attack.lane===2?0:attack.lane===0?-.55:.55,4,12);
     a.ellipse(p.x,p.y+12,68*p.s,20*p.s,warning?'#ff3b3066':'#fff0ad88');
     if(warning){
-      a.rect(p.x-31,p.y-80,62,62,'#78364cd9',15,'#ffd59b');a.text('!',p.x,p.y-48,47,'#ffefae');
+      a.rect(p.x-31,p.y-80,62,62,'#4c0519eb',15,'#ffd59b');a.text('!',p.x,p.y-48,47,'#ffefae');
       for(const direction of attack.lane===2?[-1,1]:[attack.lane===0?1:-1])a.line([[p.x,p.y+4],[p.x+direction*100,p.y+4],[p.x+direction*82,p.y-10]],'#fff3bd',7);
       a.rect(p.x-30,p.y-10,60*(attack.remainingMs/this.game.rules.bossWarningMs),5,'#ffe693',2);
-      a.rect(p.x-78,p.y-116,156,28,'#3a1728e6',10,'#ffd59b');
+      a.rect(p.x-78,p.y-116,156,28,'#3a1728f0',10,'#ffd59b');
       a.text('촉수 강타! 옆 선로로!',p.x,p.y-102,13.5,'#fff2bd');
     }else{
       c.save();c.globalAlpha=attack.remainingMs/CONFIG.battle.bossSlamMs;
@@ -592,7 +700,8 @@ export class BattleRenderer {
     const boss=this.game.entities.find(entity=>entity.kind==='boss');
     const title=boss?(this.game.harbor?['1-1 대왕 크라켄 보스','1-2 심해 크라켄 보스','1-3 제왕 크라켄 보스'][s.round]:'보스전')
       :(this.game.campaign?'하늘 항구 '+(s.round+1)+'/3 · '+this.game.round.title:'웨이브 '+s.wave);
-    a.label(title,320,42,22,'#ffffff','#0b132b');
+    a.rect(134,24,372,34,'#0b132be6',17,'#38bdf866');
+    a.label(title,320,41,21,'#ffffff','#0b132b');
     a.rect(158,64,324,18,'#0b132b',9);
     a.rect(162,67,316*(boss?boss.hp/boss.maxHp:Math.min(1,s.waveMs/this.game.rules.bossAtMs)),12,boss?'#ff2a6d':'#00f5d4',6);
     if(boss&&this.game.harbor){
@@ -600,8 +709,8 @@ export class BattleRenderer {
       for(const [idx,lx]of[[0,136],[1,504]]){
         const intact=locksBroken<=idx;
         a.ellipse(lx,73,14,14,'#0b132b');
-        a.ellipse(lx,73,11,11,intact?'#ff9f1c':'#00f5d4');
-        a.label(intact?'×':'✓',lx,73,13,'#ffffff','#0b132b');
+        a.ellipse(lx,73,11,11,intact?'#fbbf24':'#00f5d4');
+        a.text(intact?'×':'✓',lx,74,13,'#0b132b');
       }
     }
     if(this.game.harbor){
@@ -650,6 +759,7 @@ export class BattleRenderer {
   }
   result(canHome) {
     ensureSprites();
+    this.syncPhaseCursor();
     const a=this.art,c=a.c,s=this.game.state,complete=s.phase==='complete';
     if(!drawBg(c,'bgSpace',0,0,720,1280)){
       c.fillStyle=a.gradient(0,0,720,1280,['#112c51','#352e6e','#142744']);c.fillRect(0,0,720,1280);
@@ -692,14 +802,19 @@ export class BattleRenderer {
       for(const [i,id]of Object.keys(CONFIG.campaign.weapons).entries()){
         const x=36+i*166,unlocked=this.game.progress.unlocked[id],chosen=s.weapon===id,color=CONFIG.campaign.weapons[id].color;
         a.rect(x-2,798,154,79,'#0b132b',20);
-        a.rect(x,800,150,75,chosen?'#1d4ed8':'#162d54',18,chosen?color:'#475569');
-        a.label(unlocked?CONFIG.campaign.weapons[id].name:'잠김',x+75,837,24,unlocked?color:'#8498b2','#0b132b');
+        a.rect(x,800,150,75,chosen?'#1e3a8a':'#162d54',18,chosen?color:'#475569');
+        a.label(unlocked?CONFIG.campaign.weapons[id].name:'잠김',x+75,837,24,unlocked?color:'#cbd5e1','#0b132b');
       }
       a.label('다음에는 어떤 길로 갈까?',360,913,23,'#c3dfed','#0b132b');
       CONFIG.harbor.routes.forEach((name,i)=>{const x=60+i*310,chosen=this.game.progress.harbor.route===i;
         a.rect(x-2,941,294,78,'#0b132b',22);
-        a.rect(x,943,290,74,chosen?'#1d4ed8':'#162d54',20,chosen?'#00f5d4':'#475569');a.label(name,x+145,981,26,chosen?'#00f5d4':'#b3ccdf','#0b132b');});
-      c.save();c.globalAlpha=ready?1:.5;a.rect(103,1056,514,116,'#0b132b',31);a.rect(105,1047,510,112,'#00f5d4',29,'#0b132b');a.label('다시 출동',360,1103,35,'#ffffff','#0b132b');c.restore();
+        a.rect(x,943,290,74,chosen?'#1e3a8a':'#162d54',20,chosen?'#00f5d4':'#475569');a.label(name,x+145,981,26,chosen?'#00f5d4':'#cbd5e1','#0b132b');});
+      c.save();c.globalAlpha=ready?1:.5;a.rect(103,1056,514,116,'#0b132b',31);a.rect(105,1047,510,112,'#00f5d4',29,'#0b132b');a.counter('다시 출동',360,1103,440,35,'#0b132b');c.restore();
+      if(this.completeCursorActive){
+        if(this.completeRow===0)this.drawFocusRing(36+this.completeCol*166,800,150,75,18);
+        else if(this.completeRow===1)this.drawFocusRing(60+this.completeCol*310,943,290,74,20);
+        else this.drawFocusRing(105,1047,510,112,29);
+      }
       const record=this.game.progress.harbor.records[this.game.progress.harbor.route*3+s.round];
       a.text(record?'이 길의 최고 기록  '+(record.bestMs/1000).toFixed(1)+'초':'처음 가는 길 · 적 배치가 달라져',360,1210,20,'#b4c8e0');return;
     }
@@ -709,7 +824,9 @@ export class BattleRenderer {
       c.save();c.globalAlpha=ready?1:.55;a.rect(x-3,822,w+6,344,'#0b132b',27);a.rect(x,824,w,332,'#162d54',25,color);
       this.weaponIcon(offer.id,x+w/2,1000,offer.rank);
       a.label(CONFIG.campaign.weapons[offer.id].name+(offer.rank===2?' +':''),x+w/2,1060,31,color,'#0b132b');
-      a.text(offer.rank===2?'위력이 더 강해져':offer.id==='spread'?'넓게 쏘기':offer.id==='pierce'?'뒤까지 뚫기':'옆 적에게 번개',x+w/2,1106,21,'#e2f0ff');c.restore();
+      a.text(offer.rank===2?'위력이 더 강해져':offer.id==='spread'?'넓게 쏘기':offer.id==='pierce'?'뒤까지 뚫기':'옆 적에게 번개',x+w/2,1106,21,'#e2f0ff');
+      if(this.resultCursorActive&&this.offerFocus===i)this.drawFocusRing(x,824,w,332,25);
+      c.restore();
     });
     a.text('잠깐 쉬어도 선택 화면부터 다시 시작해',360,1220,18,'#a9bfd9');
   }

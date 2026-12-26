@@ -1,6 +1,6 @@
 # 블록 점프 월드: 별빛특급 구출 작전 — 마스터 설계 및 개발 계획서 (`PLAN.md`)
 
-> **문서 성격**: 본 문서는 과거에 누적된 100KB 분량의 중복 회의록·모순된 수식·임시 검증 로그를 전면 폐기하고, **실제 게임 개발 파이프라인(Core Pillar → World & Meta Loop → Level & System Spec → 4-Layer Tech Architecture → Production Roadmap)** 기준에 맞춰 **처음부터 다시 작성한 단일 진실 공급원(Single Source of Truth)** 입니다.
+> **문서 성격**: 본 문서는 초기 4대 작전(`별빛특급 구출 작전`) 마스터 아키텍처 설계서이며, 이후 확장된 **1·2층 다층 도크 12종 전체 라인업(`starrun`, `starcode`, `prism`, `orbit` + 은하 수호대 8구역 · 총 36 마스터 별 · 270문항 추론형 커리큘럼 · `159`개 자동 테스트)** 의 최신 구조와 회차별 검증 이력은 [`README.md`](./README.md), [`CLAUDE.md`](./CLAUDE.md), [`LOOP_LOG.md`](./LOOP_LOG.md)에서 관리합니다.
 
 ---
 

@@ -7,15 +7,15 @@ import { actionAt, toGamePoint } from '../js/input.js';
 const coreGame = (random = Math.random) => new Game(random, { events: false });
 
 function climb(game) {
-  if (game.state.facing !== game.nextDirection) game.act(ACTION.TURN);
-  return game.act(ACTION.CLIMB);
+  return game.act(game.state.facing === game.nextDirection ? ACTION.CLIMB : ACTION.TURN);
 }
 
-test('core stair action starts ready; only released arcade features are enabled', () => {
+test('core stair action starts ready with full urgency gauge; only released arcade features are enabled', () => {
   const game = coreGame(() => 0.5);
   assert.equal(game.state.mode, MODE.PLAYING);
   assert.equal(game.state.facing, game.nextDirection);
   assert.equal(game.state.step, 0);
+  assert.equal(game.state.gauge, 1);
   assert.equal(CONFIG.features.brake, true);
   assert.equal(CONFIG.features.puzzle, true);
   assert.equal(CONFIG.features.shop, true);
@@ -23,27 +23,76 @@ test('core stair action starts ready; only released arcade features are enabled'
   assert.ok(Object.values(game.state.future).every((value) => value === null));
 });
 
-test('turn changes only facing; ten and twenty successful steps award exact coin bonuses', () => {
-  const game = coreGame();
-  const before = { ...game.state };
-  game.act(ACTION.TURN);
-  assert.equal(game.state.facing, -before.facing);
-  assert.equal(game.state.step, before.step);
-  assert.equal(game.state.coins, before.coins);
+test('Infinite Stairs 1-tap turn+climb: TURN flips facing AND climbs 1 step immediately; ten and twenty steps award exact coin bonuses', () => {
+  // Force a corner at step 3 (openingStraightSteps === 2, random() === 0 < turnChance)
+  const game = coreGame(() => 0);
+  assert.equal(game.act(ACTION.CLIMB).step, 1);
+  assert.equal(game.act(ACTION.CLIMB).step, 2);
+  // Step 3 turns to the opposite direction! Single ACTION.TURN must flip facing AND climb to step 3 in 1 tap!
+  assert.notEqual(game.state.facing, game.nextDirection);
+  const prevFacing = game.state.facing;
+  const turnJump = game.act(ACTION.TURN);
+  assert.equal(turnJump.type, 'jump');
+  assert.equal(turnJump.turned, true);
+  assert.equal(game.state.facing, -prevFacing);
+  assert.equal(game.state.step, 3);
+  assert.equal(game.state.coins, 3);
+
+  const g2 = coreGame();
   for (let n = 1; n <= 20; n += 1) {
-    const event = climb(game);
-    assert.equal(game.state.coins, n + Math.floor(n / 10) * 5);
+    const event = climb(g2);
+    assert.equal(g2.state.step, n);
+    assert.equal(g2.state.coins, n + Math.floor(n / 10) * 5);
     assert.equal(event.bonus, n % 10 === 0 ? 5 : 0);
   }
 });
 
-test('wrong direction keeps coins and position, resets only combo, and recovers at 1000ms', () => {
+test('urgency gauge stays full at step 0, drains faster at higher floors, refills on climb, and collapses run to step 0 on timeout while keeping coins & best', () => {
+  const gLow = new Game(() => 0.5);
+  gLow.advance(5000);
+  assert.equal(gLow.state.gauge, 1, 'gauge never drains before first step');
+
+  climb(gLow);
+  assert.equal(gLow.state.step, 1);
+  gLow.advance(600);
+  const lowAfter600 = gLow.state.gauge;
+  assert.ok(lowAfter600 < 1 && lowAfter600 > 0.7);
+
+  // High altitude drains faster than low altitude
+  const gHigh = new Game(() => 0.5, { events: false });
+  for (let i = 0; i < 160; i += 1) climb(gHigh);
+  gHigh.state.gauge = 1;
+  gHigh.advance(600);
+  assert.ok(gHigh.state.gauge < lowAfter600 - 0.12, 'higher floor drains urgency gauge significantly faster');
+
+  // Climbing refills the gauge
+  const beforeClimb = gHigh.state.gauge;
+  climb(gHigh);
+  assert.ok(gHigh.state.gauge > beforeClimb + 0.15, 'climbing a step refills urgency gauge');
+
+  // Hesitating until gauge hits 0 collapses the staircase back to step 0 while preserving earned coins and all-time best
+  const savedCoins = gLow.state.coins;
+  for (let i = 0; i < 14; i += 1) climb(gLow);
+  const earnedCoins = gLow.state.coins;
+  const bestStep = gLow.state.best;
+  assert.ok(earnedCoins > savedCoins && bestStep >= 15);
+  gLow.state.mode = MODE.PLAYING;
+  gLow.advance(6000);
+  const evs = gLow.takeEvents();
+  assert.ok(evs.some((e) => e.type === 'collapse'), 'emits collapse event when gauge hits 0');
+  assert.equal(gLow.state.step, 0, 'collapses current climb back to floor 0');
+  assert.equal(gLow.state.coins, earnedCoins, 'preserves earned coins');
+  assert.equal(gLow.state.best, bestStep, 'preserves best floor record');
+  assert.equal(gLow.state.gauge, 1, 'resets gauge to full for immediate retry');
+});
+
+test('wrong button (CLIMB on corner OR TURN on straight) keeps coins and position, resets combo, and recovers at 1000ms', () => {
   const game = coreGame();
   for (let n = 0; n < 12; n += 1) climb(game);
-  if (game.state.facing === game.nextDirection) game.act(ACTION.TURN);
   const { coins, step } = game.state;
   const current = game.current;
-  assert.equal(game.act(ACTION.CLIMB).type, 'stumble');
+  const wrongAction = game.state.facing === game.nextDirection ? ACTION.TURN : ACTION.CLIMB;
+  assert.equal(game.act(wrongAction).type, 'stumble');
   assert.equal(game.current, current);
   assert.equal(game.state.step, step);
   assert.equal(game.state.coins, coins);
@@ -60,14 +109,18 @@ test('wrong direction keeps coins and position, resets only combo, and recovers 
   assert.equal(game.state.combo, 1);
 });
 
-test('background time and input do not alter the game or expire a stumble', () => {
+test('background time and input do not alter the game, drain gauge, or expire a stumble', () => {
   const game = coreGame();
-  game.act(ACTION.TURN); game.act(ACTION.CLIMB); game.advance(300);
+  // Step 1 is always straight ahead (openingStraightSteps = 2), so ACTION.TURN immediately stumbles!
+  assert.equal(game.act(ACTION.TURN).type, 'stumble');
+  game.advance(300);
+  const gaugeBeforePause = game.state.gauge;
   game.setPaused(true);
   game.advance(100_000);
   assert.equal(game.act(ACTION.TURN), null);
   assert.equal(game.state.stumbleRemainingMs, 700);
   assert.equal(game.state.elapsedMs, 300);
+  assert.equal(game.state.gauge, gaugeBeforePause);
   game.setPaused(false); game.advance(700);
   assert.equal(game.state.mode, MODE.PLAYING);
 });
@@ -120,15 +173,12 @@ test('hit testing uses the full bottom 22 percent after scaling and centering', 
   }
 });
 
-test('fast climbs ascend the scale; turns preserve rhythm, pauses and slow climbs restart it', () => {
+test('fast climbs ascend the scale across both straight and turn-climb steps; pauses and slow climbs restart it', () => {
   const game = coreGame();
   for (let n = 0; n < 20; n += 1) {
     const event = climb(game);
     assert.equal(event.noteIndex, Math.min(n, 7));
     game.advance(125);
-    const rhythm = game.state.rhythm;
-    game.act(ACTION.TURN); game.act(ACTION.TURN);
-    assert.equal(game.state.rhythm, rhythm);
   }
   game.advance(CONFIG.rhythm.chainWindowMs);
   assert.equal(climb(game).noteIndex, 0);
@@ -142,8 +192,8 @@ test('star eyes start at ten; dizziness overrides them and recovery resets the m
   assert.equal(game.expression, 'smile');
   climb(game);
   assert.equal(game.expression, 'star');
-  if (game.state.facing === game.nextDirection) game.act(ACTION.TURN);
-  game.act(ACTION.CLIMB);
+  const wrongAction = game.state.facing === game.nextDirection ? ACTION.TURN : ACTION.CLIMB;
+  game.act(wrongAction);
   assert.equal(game.expression, 'dizzy');
   game.advance(CONFIG.rules.stumbleMs);
   assert.equal(game.expression, 'smile');

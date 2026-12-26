@@ -32,7 +32,7 @@ class ArcadeBrowser:
             self.page.clock.pause_at(epoch+timedelta(seconds=1))
         self.page.goto(self.base+'?debug')
         self.page.evaluate('window.__ujuReady')
-        self.page.wait_for_function('window.__uju !== undefined')
+        self.page.wait_for_function('()=>window.__uju !== undefined')
         self.page.bring_to_front()
         self.advance(32)
         self.cdp = self.context.new_cdp_session(self.page)
@@ -51,10 +51,15 @@ class ArcadeBrowser:
         assert box is not None,id
         self.page.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
     def steer(self,x):self.page.touchscreen.tap(*self.point(360+x*300,1080))
+    def dismiss_burst(self):
+        if self.state().get('wordBurst'):
+            self.page.keyboard.press('Escape')
+            return True
+        return False
     def climb(self):
+        if self.dismiss_burst():return
         state=self.state()['stairs']
-        if state['facing']!=state['nextDirection']:self.tap('turn')
-        self.tap('climb')
+        self.tap('climb' if state['facing']==state['nextDirection'] else 'turn')
     def capture(self,name):self.page.locator('#game').screenshot(path=str(OUTPUT/(name+'.png')))
     def home(self):self.advance(950);self.tap('home');assert self.state()['screen']=='lobby'
     def close(self):

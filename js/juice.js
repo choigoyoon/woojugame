@@ -32,7 +32,7 @@ export class Juice {
       this.freeze.getContext('2d').drawImage(this.canvas,0,0);
       this.hold=CONFIG.polish.hitStopMs;this.hitStops++;
     }
-    const fxX=this.mode==='runner'?Math.max(330,x):x;
+    const fxX=x;
     const reward=e.coins??(e.type==='word'?CONFIG.runner.wordCoins:e.type==='sentence'?CONFIG.runner.sentenceCoins:e.type==='jump'&&!e.auto&&this.mode==='stairs'?1+(e.bonus??0):e.type==='pickup'&&this.mode==='runner'?1:e.type==='smash'?3:0);
     if(reward>0)for(let i=0;i<Math.min(reward,this.reduced.matches?1:7);i++){
       const duration=580+i*45;

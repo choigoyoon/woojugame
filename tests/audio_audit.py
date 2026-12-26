@@ -11,7 +11,7 @@ SCRIPT=r'''async ({mode,stem='all',seconds=9,burst=false,calm=false,pause=false,
  a.update(0);const done=c.startRendering();
  for(const checkpoint of checkpoints){await checkpoint;const now=c.currentTime;
   if(pause&&now>=3&&!a.paused)a.pause();
-  if(switches&&n%4===0)a.setMode(['lobby','stairs','battle','runner','plaza'][Math.floor(n/4)%5]);
+  if(switches&&n%4===0)a.setMode(['lobby','story','stairs','battle','runner','plaza','merge','breaker','shooter','survivor','starrun','starcode','prism','orbit'][Math.floor(n/4)%14]);
   if(harbor&&n%10===0)a.play({type:['supply-pickup','shield-block','train'][Math.floor(n/10)%3]});
   if(showcase&&n%5===0)a.play({type:['select','jump','land','pickup','armor-break','word','sentence','mission-win','brake-win','explode'][Math.floor(n/5)%10],boss:true,word:'공룡이',speech:'공룡이 사과를 먹었다'});
   if(!a.paused){a.update(100);if(burst&&now<seconds-1){for(let j=0;j<14;j++){a.play({type:'shot',powered:true});a.play({type:'hit',crack:2});}a.play({type:'explode',boss:n%10===0});if(n%10===0){a.play({type:'reward'});a.play({type:'jump',bonus:5});}}}
@@ -29,9 +29,11 @@ SCRIPT=r'''async ({mode,stem='all',seconds=9,burst=false,calm=false,pause=false,
 }'''
 report={'engine':'Chromium OfflineAudioContext, Float32 44.1kHz, production graph + production sequencer','cases':[]}
 with ArcadeBrowser(controlled=False) as h:
-    for mode in ['lobby','stairs','battle','runner','plaza']:
-        for stem in ['all','bass','chords','melody','drums']:
-            case=h.page.evaluate(SCRIPT,{'mode':mode,'stem':stem,'seconds':round(2*64*60/{'lobby':108,'stairs':128,'battle':142,'runner':136,'plaza':112}[mode]+1,2) if stem=='all' else 4})
+    bpms={'lobby':108,'story':92,'stairs':128,'battle':142,'runner':136,'plaza':112,'merge':126,'breaker':150,'shooter':160,'survivor':156,'starrun':166,'starcode':120,'prism':114,'orbit':118}
+    for mode in bpms:
+        stems=['all','bass','chords','melody'] if mode=='story' else ['all','bass','chords','melody','drums']
+        for stem in stems:
+            case=h.page.evaluate(SCRIPT,{'mode':mode,'stem':stem,'seconds':round(2*64*60/bpms[mode]+1,2) if stem=='all' else 4})
             name=mode+'-'+stem
             data=base64.b64decode(case.pop('pcm'))
             if stem=='all':

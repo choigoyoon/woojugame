@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { Sequencer } from './music.js';
+import { SCORES, Sequencer } from './music.js';
 import { ZZFX, ZZFX_PRESETS } from './zzfx.js';
 
 export function noteFrequency(index = 0) {
@@ -36,7 +36,7 @@ export class Audio {
     if(!this.bgmEnabled)this.stopMusic();
     if(!this.sfxEnabled)this.stopEffects();
   }
-  setMode(mode){const next=['starcode','starrun','stairs','battle','runner','plaza','merge','breaker','shooter','survivor','story'].includes(mode)?mode:'lobby';if(next===this.sequencer.mode)return;this.stopMusic(true);this.sequencer.reset(next);}
+  setMode(mode){const next=SCORES[mode]?mode:'lobby';if(next===this.sequencer.mode)return;this.stopMusic(true);this.sequencer.reset(next);}
   setTempoScale(scale=1){this.sequencer.tempoScale=Math.max(.85,Math.min(1.25,Number.isFinite(scale)?scale:1));}
   update(ms,playing=false){if(this.paused)return;if(playing)this.activeMs+=ms;const calm=this.activeMs>=CONFIG.audio.calmAfterMs;if(calm!==this.sequencer.calm){this.sequencer.calm=calm;this.ramp(this.musicFilter?.frequency,calm?1600:6500,2);this.ramp(this.musicBus?.gain,!this.bgmEnabled?0:calm?.46:.65,2);}this.sequencer.tick();}
   resume(){this.paused=false;this.applySettings();if(this.context?.state==='suspended')this.context.resume().catch(()=>{});if(this.context&&this.sequencer.next<this.context.currentTime)this.sequencer.next=this.context.currentTime+.04;}
@@ -151,12 +151,36 @@ export class Audio {
       this.fm(784,1568,.35,0,.35);this.noise(.065,.12);
       [523.25,659.25,783.99,1046.5].forEach((hz,i)=>this.tone(hz,hz,0.23,'sine',i*.075,.45));
     }
+    if (event.type === 'power-up' && event.supernova) {
+      this.noise(0.24, 0.42);
+      this.tone(160, 38, 0.34, 'sawtooth', 0, 0.52);
+      this.fm(262, 1568, 0.36, 0.02, 0.44);
+    }
+    if (event.type === 'chest-hit') {
+      const pitch = 330 * (1.24 ** (event.tier ?? 0));
+      this.noise(0.06, 0.28);
+      this.tone(160, 44, 0.14, 'sine', 0, 0.58);
+      this.fm(pitch, pitch * (event.upgraded ? 2.05 : 1.35), event.upgraded ? 0.26 : 0.15, 0.01, 0.46);
+      if (event.upgraded) this.tone(pitch * 1.5, pitch * 2.25, 0.18, 'triangle', 0.04, 0.38);
+    }
+    if (event.type === 'chest-open') {
+      const scale = 1 + (event.tier ?? 0) * 0.08;
+      this.noise(0.22, 0.44);
+      this.tone(150, 36, 0.3, 'sawtooth', 0, 0.52);
+      this.fm(587 * scale, 1760 * scale, 0.38, 0, 0.42);
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((hz, i) => this.tone(hz * scale, hz * scale, 0.24, 'sine', i * 0.055, 0.48));
+    }
     if (event.type === 'brake-warning') {
       this.tone(1100, 1450, .12, 'sine', 0, .4);this.tone(1100, 1450, .14, 'sine', .17, .4);
     }
     if (event.type === 'brake-hold') this.tone(520, 390, .12, 'triangle', 0, .5);
     if (event.type === 'puzzle') this.speak(event.speech,event.scenario);
     if (event.type === 'turn') this.tone(...a.turnHz, a.turnSeconds, 'triangle', 0, 0.42);
+    if (event.type === 'collapse') {
+      this.noise(0.18, 0.42);
+      this.tone(240, 68, 0.28, 'sawtooth', 0, 0.45);
+      this.tone(140, 48, 0.26, 'sine', 0.04, 0.5);
+    }
     if (event.type === 'stumble') {
       this.tone(...a.stumbleHz, a.stumbleSeconds, 'triangle', 0, 0.65);
       this.tone(280, 200, 0.13, 'sine', 0.1, 0.2);
@@ -170,7 +194,18 @@ export class Audio {
       const note = noteFrequency(event.noteIndex);
       this.tone(note * 0.82, note, a.jumpSeconds, 'triangle', 0, 0.75);
       this.tone(note * 2, note * 2, a.coinSeconds, 'sine', 0.015, 0.28);
-      if (event.bonus) {
+      if ((event.feverStage ?? 0) >= 1) {
+        this.tone(125 + event.feverStage * 22, 44, 0.08, 'sine', 0, 0.36);
+      }
+      if (event.turned) this.tone(...a.turnHz, a.turnSeconds, 'triangle', 0, 0.34);
+      if (event.jackpot) {
+        this.zzfx('boosterUp', 0.38);
+        this.fm(659, 1975, 0.22, 0.01, 0.4);
+      } else if (event.awakened) {
+        const mult = 1 + event.awakened * 0.12;
+        this.noise(0.11, 0.26);
+        [440, 554.37, 659.25, 880].forEach((hz, idx) => this.tone(hz * mult, hz * mult, 0.2, 'triangle', idx * 0.04, 0.42));
+      } else if (event.bonus) {
         a.comboSemitones.forEach((semitone, index) => {
           const hz = noteFrequency(0) * 2 * 2 ** (semitone / 12);
           this.tone(hz, hz, 0.23, 'sine', index * a.comboSpacingSeconds, 0.48);

@@ -38,8 +38,8 @@ test('repeated inputs retarget one hop; landing occurs once, compresses body/til
     const game = new Game(Math.random, { events: false });
     const renderer = new Renderer({ getContext: () => ({}) }, game);
     const climb = () => {
-      if (game.state.facing !== game.nextDirection) renderer.handle(game.act(ACTION.TURN), ACTION.TURN);
-      renderer.handle(game.act(ACTION.CLIMB), ACTION.CLIMB, { x: 600, y: 1150 });
+      const act = game.state.facing === game.nextDirection ? ACTION.CLIMB : ACTION.TURN;
+      renderer.handle(game.act(act), act, { x: 600, y: 1150 });
     };
     climb(); renderer.update(40);
     const visible = { ...renderer.pose };

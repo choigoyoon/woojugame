@@ -1,26 +1,37 @@
 import { Art } from './art.js';
-import { writeFunRecord } from './fun-games.js';
-import { MOD_TARGETS, MOD_SPECS, readStarCode, writeStarCode, countActiveMods, getPuzzleStarsTotal } from './game-mods.js';
-import { getActivePet, drawCompanionPet } from './progression.js';
+import { getAcademyStatus } from './academy.js';
+import { writeFunRecord, recordCogStat } from './fun-games.js';
+import { MOD_TARGETS, MOD_SPECS, emptyCustomPuzzle, readStarCode, writeStarCode, countActiveMods, hasShareableChallenge, getPuzzleStarsTotal, getPassStatus, canAccessStudioContent } from './game-mods.js';
+import { getActivePet, drawCompanionPet, recordDailyEvent } from './progression.js';
 import { drawSpriteFit, drawBg, ensureSprites } from './sprites.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
+export const AUTHOR_BRUSHES = Object.freeze([
+  { id: 0, name: '지형높이' },
+  { id: 1, name: '슬라임' },
+  { id: 2, name: '수정상자' },
+  { id: 3, name: '황금열쇠' },
+  { id: 4, name: '천장아치' },
+  { id: 5, name: '출발·별' },
+]);
+
 export const CODE_CHAPTERS = Object.freeze([
-  { id: 0, short: '1장 역발상', title: '열쇠 봉인과 사거리 추론', color: '#0284c7' },
-  { id: 1, short: '2장 ↻압축', title: '슬롯 제한과 패턴 압축', color: '#10b981' },
-  { id: 2, short: '3장 ƒ함수', title: '마법함수·스위치·포털', color: '#8b5cf6' },
-  { id: 3, short: '4장 ?센서', title: '조건 분기 알고리즘', color: '#f59e0b' },
+  { id: 0, short: '1장 역발상', title: '열쇠 봉인과 사거리 추론', color: '#0369a1' },
+  { id: 1, short: '2장 ↻압축', title: '슬롯 제한과 패턴 압축', color: '#047857' },
+  { id: 2, short: '3장 ƒ함수', title: '마법함수·스위치·포털', color: '#6d28d9' },
+  { id: 3, short: '4장 ?센서', title: '조건 분기 알고리즘', color: '#b45309' },
+  { id: 4, short: '★ 내문제', title: '나만의 코딩 문제 출제·검증', color: '#be185d' },
 ]);
 
 export const COMMAND_PALETTE = Object.freeze([
-  { id: 'walk', label: '전진', badge: '→', color: '#0ea5e9' },
-  { id: 'jump', label: '점프', badge: '⤴', color: '#f59e0b' },
-  { id: 'blast', label: '레이저', badge: '★', color: '#ec4899' },
-  { id: 'turn', label: '뒤돌기', badge: '↶', color: '#8b5cf6' },
-  { id: 'loop', label: '반복루프', badge: '↻', color: '#10b981' },
-  { id: 'sense_jump', label: '조건센서', badge: '?⤴', color: '#eab308' },
-  { id: 'call_fn', label: '마법함수', badge: 'ƒ', color: '#f97316' },
+  { id: 'walk', label: '전진', badge: '→', color: '#0ea5e9', minChapter: 0 },
+  { id: 'jump', label: '점프', badge: '⤴', color: '#f59e0b', minChapter: 0 },
+  { id: 'blast', label: '레이저', badge: '★', color: '#ec4899', minChapter: 0 },
+  { id: 'turn', label: '뒤돌기', badge: '↶', color: '#8b5cf6', minChapter: 0 },
+  { id: 'loop', label: '반복루프', badge: '↻', color: '#10b981', minChapter: 1 },
+  { id: 'sense_jump', label: '조건센서', badge: '?⤴', color: '#eab308', minChapter: 3 },
+  { id: 'call_fn', label: '마법함수', badge: 'ƒ', color: '#f97316', minChapter: 2 },
 ]);
 
 export const PUZZLE_STAGES = Object.freeze([
@@ -129,14 +140,14 @@ export const PUZZLE_STAGES = Object.freeze([
   {
     id: 14, chapter: 3, code: '4-3', title: '토글 다리와 스마트 3단 함수', maxSlots: 3, par: 8,
     tip: '스위치로 슬라임 너머 착지 다리를 켜고 끝방 열쇠를 회수해 돌아와야 해요. ƒ 함수 안에 센서들을 조합해 보세요!',
-    clue: 'ƒ 함수를 [상자센서 → 도약센서 → 상자센서] 3단으로 짜서 두 번 실행하면 스위치 작동과 열쇠 회수가 한 번에 끝나요!',
+    clue: 'ƒ 함수를 [상자센서 → 조건센서 → 상자센서] 3단으로 짜서 두 번 실행하면 스위치 작동과 열쇠 회수가 한 번에 끝나요!',
     start: [0, 0], goal: 3, heights: [0, 0, 1, 1, 1, 1, -1, 1],
     crates: [1, 3, 7], slimes: [5], ceilings: [3], switchCol: 4, bridgeCols: [6], bridgeElev: 1, keys: [7],
   },
   {
     id: 15, chapter: 3, code: '4-4', title: '은하 알고리즘 마스터 졸업장', maxSlots: 3, par: 7,
     tip: '스위치·천장 아치·수정벽·하늘섬 워프 포털이 모두 결합된 최종 시험이에요! 나만의 스마트 함수를 설계해 보세요.',
-    clue: 'ƒ 함수 3칸에 [상자센서 1개 + 도약센서 2개]를 담아 2회 반복하면 열쇠 획득 후 출발점 포털로 귀환해요!',
+    clue: 'ƒ 함수 3칸에 [상자센서 1개 + 조건센서 2개]를 담아 2회 반복하면 열쇠 획득 후 출발점 포털로 귀환해요!',
     start: [1, 0], goal: 0, heights: [0, 0, 0, 1, -1, 1, 1, 2],
     crates: [2, 5], ceilings: [0, 4, 6], switchCol: 2, bridgeCols: [4], bridgeElev: 1, keys: [7], portalA: 7, portalB: 1,
   },
@@ -171,8 +182,25 @@ export class StarCodeDirector {
     this.brush = 1;
     this.studioNotice = '';
     this.studioNoticeMs = 0;
+    this.studioPassUpsellMs = 0;
+    this.pendingLockedRemix = null;
 
     this.stageIdx = 0;
+    this.customMode = false;
+    this.authorEditing = false;
+    this.authorBrush = 0;
+    this.authorCol = 2;
+    this.authorCursorActive = false;
+    this.studioCursorRow = 0;
+    this.studioCursorCol = 0;
+    this.studioCursorActive = false;
+    this.studioZone = 'grid';
+    this.studioZoneCol = 0;
+    this.studioRuleIdx = 0;
+    this.puzCursorActive = false;
+    this.puzFocusRow = 3;
+    this.puzFocusCol = 0;
+    this.placeStartNext = false;
     this.program = [];
     this.fnBody = [];
     this.editingFn = false;
@@ -180,12 +208,30 @@ export class StarCodeDirector {
     this.attempts = 0;
     this.clueOpen = false;
     this.clueLockedMs = 0;
+    this.passNoticeMs = 0;
     this.sim = null;
+    this._lastSlot = getAcademyStatus(profile).activeSlot;
     ensureSprites();
     this.resetStageState(false);
   }
 
   open(preferredTab = null) {
+    const curSlot = getAcademyStatus(this.profile).activeSlot;
+    if (curSlot !== this._lastSlot) {
+      this._lastSlot = curSlot;
+      this.stageIdx = 0;
+      this.customMode = false;
+      this.authorEditing = false;
+      this.targetGame = 'starrun';
+      this.program = [];
+      this.fnBody = [];
+    }
+    if (getPassStatus(this.profile).restricted) {
+      this.customMode = false;
+      this.authorEditing = false;
+      this.stageIdx = clamp(this.stageIdx, 0, 3);
+      if (!this.isTrialReadOnlyRemix(this.targetGame)) this.targetGame = 'starrun';
+    }
     if (preferredTab === 'puzzle' || preferredTab === 'studio') {
       this.tab = preferredTab;
     }
@@ -195,10 +241,188 @@ export class StarCodeDirector {
     }
     this.studioNotice = '';
     this.studioNoticeMs = 0;
+    this.studioPassUpsellMs = 0;
+    this.pendingLockedRemix = null;
+    this.passNoticeMs = 0;
+    this.puzCursorActive = false;
+    this.puzFocusRow = 3;
+    this.puzFocusCol = 0;
+    this.studioCursorActive = false;
+    this.studioCursorRow = 0;
+    this.studioCursorCol = 0;
+    this.studioZone = 'grid';
+    this.studioZoneCol = 0;
+    this.studioRuleIdx = 0;
     this.resetStageState(false);
   }
 
+  isPassUpsellActive() {
+    return this.tab === 'puzzle' && getPassStatus(this.profile).restricted && (this.passNoticeMs > 0 || (this.world?.status === 'won' && (this.customMode || this.stageIdx >= 3)));
+  }
+
+  isStudioPassUpsellActive() {
+    return this.tab === 'studio' && getPassStatus(this.profile).restricted && this.studioPassUpsellMs > 0;
+  }
+
+  isTrialReadOnlyRemix(gameId = this.targetGame) {
+    const idx = MOD_TARGETS.indexOf(gameId);
+    if (idx <= 0 || canAccessStudioContent(this.profile, 'remix-game', idx)) return false;
+    const mod = readStarCode(this.profile).mods?.[gameId];
+    return Boolean(mod?.enabled && mod?.imported);
+  }
+
+  triggerTrialRemixUpsell(gameId = this.targetGame) {
+    const lockedId = MOD_SPECS[gameId] ? gameId : 'breaker';
+    this.pendingLockedRemix = lockedId;
+    this.studioPassUpsellMs = 4500;
+    this.studioNotice = `★ [${MOD_SPECS[lockedId]?.name ?? '심화'}] 재설계는 아래 [🔒 패스 해금]에서 보호자 확인 후 열려요!`;
+    this.studioNoticeMs = 4500;
+    return { type: 'locked' };
+  }
+
+  selectRemixGame(gameId) {
+    if (!MOD_SPECS[gameId]) return false;
+    const idx = MOD_TARGETS.indexOf(gameId);
+    if (idx < 0 || !canAccessStudioContent(this.profile, 'remix-game', idx)) return false;
+    this.tab = 'studio';
+    this.targetGame = gameId;
+    const nextSpec = MOD_SPECS[gameId];
+    this.brush = nextSpec.brushes[0].id;
+    this.studioCursorRow = clamp(this.studioCursorRow, 0, nextSpec.rows - 1);
+    this.studioCursorCol = clamp(this.studioCursorCol, 0, nextSpec.cols - 1);
+    this.studioNotice = `★ [${nextSpec.fullName}] 재설계 스튜디오 개방 완료! 맵과 코딩 블록을 조립해 보세요!`;
+    this.studioNoticeMs = 3600;
+    this.studioPassUpsellMs = 0;
+    this.pendingLockedRemix = null;
+    return true;
+  }
+
+  buildSolvedReflection() {
+    const used = Math.max(1, countProgramBlocks(this.program, this.fnBody));
+    return `★ 알고리즘 완주! 명령 블록 ${used}칸(목표 ${this.stage.par}칸) 절차로 별 보석을 모두 모았어요!`;
+  }
+
+  formatGuidanceSpeech(raw = '') {
+    return String(raw)
+      .replace(/\[\?⤴\s*조건센서\]/g, '조건센서')
+      .replace(/\[\?★\s*상자센서\]/g, '상자센서')
+      .replace(/\?⤴/g, '조건센서')
+      .replace(/\?★/g, '상자센서')
+      .replace(/ƒ\s*마법함수/g, '마법함수')
+      .replace(/ƒ\s*함수/g, '마법함수')
+      .replace(/ƒ/g, '마법함수')
+      .replace(/×(\d+)/g, '$1회')
+      .replace(/[★▶↺]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  speakGuidance() {
+    if (this.tab === 'studio') {
+      const spec = MOD_SPECS[this.targetGame];
+      return Boolean(this.audio?.speak(`${spec.fullName} 재설계 스튜디오. 타일을 배치하고 아래 이벤트 코딩 블록으로 나만의 게임 규칙을 조립해 보세요!`, 'friend'));
+    }
+    const st = this.stage;
+    const text = this.clueOpen ? `생각 단서. ${st.clue ?? st.tip}` : this.world?.status === 'won' ? this.buildSolvedReflection() : `미션 목표. ${st.tip}`;
+    return Boolean(this.audio?.speak(this.formatGuidanceSpeech(text), 'friend'));
+  }
+
+  puzRows() {
+    const slotCols = Array.from({ length: this.maxMainSlots }, (_, i) => `puz-slot-${i}`);
+    const fnCols = this.isCmdUnlocked('call_fn') ? ['puz-fn-toggle', 'puz-fn-0', 'puz-fn-1', 'puz-fn-2'] : ['puz-fn-toggle'];
+    return [
+      ['code-tab-puzzle', 'code-tab-studio'],
+      ['puz-ch-0', 'puz-ch-1', 'puz-ch-2', 'puz-ch-3', 'puz-ch-4'],
+      ['puz-st-0', 'puz-st-1', 'puz-st-2', 'puz-st-3'],
+      ['puz-cmd-0', 'puz-cmd-1', 'puz-cmd-2', 'puz-cmd-3', 'puz-cmd-4', 'puz-cmd-5', 'puz-cmd-6'],
+      [...slotCols, ...fnCols],
+      ['puz-undo', 'puz-clear', 'puz-run'],
+      ['puz-hint'],
+    ];
+  }
+
+  focusedPuzzleAction() {
+    const rows = this.puzRows();
+    const r = clamp(this.puzFocusRow, 0, rows.length - 1);
+    const row = rows[r];
+    return row[clamp(this.puzFocusCol, 0, row.length - 1)] ?? row[0];
+  }
+
+  puzFocusRect(act) {
+    if (act === 'code-tab-puzzle') return [34, 98, 318, 52, 18];
+    if (act === 'code-tab-studio') return [368, 98, 318, 52, 18];
+    if (act?.startsWith('puz-ch-')) return [30 + Number(act.slice(7)) * 134, 162, 126, 46, 15];
+    if (act?.startsWith('puz-st-')) return [34 + Number(act.slice(7)) * 166, 216, 154, 48, 15];
+    if (act?.startsWith('puz-cmd-')) return [28 + Number(act.slice(8)) * 96, 678, 88, 98, 18];
+    if (act?.startsWith('puz-slot-')) return [40 + Number(act.slice(9)) * 106, 836, 96, 164, 18];
+    if (act === 'puz-fn-toggle') return [480, 790, 212, 44, 14];
+    if (act?.startsWith('puz-fn-')) return [490 + Number(act.slice(7)) * 66, 842, 60, 156, 15];
+    if (act === 'puz-undo') return [34, 1030, 146, 92, 22];
+    if (act === 'puz-clear') return [192, 1030, 146, 92, 22];
+    if (act === 'puz-run') return [350, 1030, 336, 92, 24];
+    if (act === 'puz-hint') return [544, 1147, 132, 62, 16];
+    return null;
+  }
+
+  studioZoneActions() {
+    const spec = MOD_SPECS[this.targetGame];
+    if (this.studioZone === 'tabs') return ['code-tab-puzzle', 'code-tab-studio'];
+    if (this.studioZone === 'games') return ['mod-game-0', 'mod-game-1', 'mod-game-2', 'mod-game-3', 'mod-game-4'];
+    if (this.studioZone === 'presets') return ['mod-preset-a', 'mod-preset-b', 'mod-clear-grid'];
+    if (this.studioZone === 'brushes') return spec.brushes.map((_, i) => `mod-brush-${i}`);
+    if (this.studioZone === 'rules') return [`mod-rule-${clamp(this.studioRuleIdx, 0, 2)}`];
+    if (this.studioZone === 'launch') return ['mod-reset', 'mod-play', 'mod-share'];
+    return [];
+  }
+
+  studioFocusRect() {
+    if (!this.studioCursorActive || this.studioZone === 'grid') return null;
+    const list = this.studioZoneActions();
+    const act = list[clamp(this.studioZoneCol, 0, Math.max(0, list.length - 1))];
+    if (act === 'code-tab-puzzle') return [34, 98, 318, 52, 18];
+    if (act === 'code-tab-studio') return [368, 98, 318, 52, 18];
+    if (act?.startsWith('mod-game-')) return [30 + Number(act.slice(9)) * 134, 162, 126, 56, 16];
+    if (act === 'mod-preset-a') return [362, 240, 106, 34, 12];
+    if (act === 'mod-preset-b') return [474, 240, 106, 34, 12];
+    if (act === 'mod-clear-grid') return [586, 240, 90, 34, 12];
+    if (act?.startsWith('mod-brush-')) return [44 + Number(act.slice(10)) * 106, 544, 98, 72, 16];
+    if (act?.startsWith('mod-rule-')) return [44, 686 + Number(act.slice(9)) * 112, 632, 98, 20];
+    if (act === 'mod-reset') return [34, 1110, 196, 110, 26];
+    if (act === 'mod-play') return [246, 1110, 440, 110, 28];
+    if (act === 'mod-share') return [538, 1052, 142, 40, 14];
+    return null;
+  }
+
+  buildCustomStage() {
+    const cp = readStarCode(this.profile).customPuzzle;
+    const sH = Math.max(0, cp.heights[cp.startCol] ?? 0);
+    return {
+      id: 'custom',
+      chapter: 3, // Unlocks all 7 blocks for authoring & clear-check!
+      code: '출제',
+      title: cp.imported ? '가족·친구 코딩 도전장 ★' : cp.verified ? '우주 출제 인증 퍼즐 ✓' : '우주의 새 문제 (미인증)',
+      maxSlots: cp.maxSlots,
+      par: cp.verified ? cp.verifiedPar : 8,
+      tip: this.authorEditing
+        ? '위 맵의 칸을 터치해 지형·상자·열쇠·천장을 배치한 뒤 [▶ 출제 인증 도전!]으로 풀 수 있는지 증명해 보세요!'
+        : cp.imported
+          ? `★ 가족·친구가 보낸 UJP1 코딩 도전장이에요! (목표 ${cp.verifiedPar}블록) 명령 블록을 조립해 풀어 보세요!`
+          : cp.verified
+            ? `★ 우주 출제 인증 완료! (최단 ${cp.verifiedPar}블록) · [↺ 비우기]를 눌러 가족에게 문제를 내 보세요!`
+            : '내가 만든 문제를 실제로 풀 수 있는지 블록을 조립해 [▶ 출발!]로 출제 인증(Clear Check)을 통과하세요!',
+      clue: '내가 배치한 열쇠 위치와 슬롯 제한 칸수 안에 풀리도록 맵이나 블록을 자유롭게 다듬어 보세요!',
+      start: [cp.startCol, sH],
+      goal: cp.goalCol,
+      heights: [...cp.heights],
+      crates: [...cp.crates],
+      slimes: [...cp.slimes],
+      keys: [...cp.keys],
+      ceilings: [...cp.ceilings],
+    };
+  }
+
   get stage() {
+    if (this.customMode) return this.buildCustomStage();
     return PUZZLE_STAGES[this.stageIdx] ?? PUZZLE_STAGES[0];
   }
 
@@ -206,11 +430,19 @@ export class StarCodeDirector {
     return clamp(this.stage.maxSlots ?? 4, 1, 4);
   }
 
+  isCmdUnlocked(cmdId) {
+    const item = COMMAND_PALETTE.find(c => c.id === cmdId);
+    if (!item) return cmdId === 'sense_blast' ? this.stage.chapter >= 3 : false;
+    return this.stage.chapter >= (item.minChapter ?? 0);
+  }
+
   isGoalReached() {
     return this.world.x === this.stage.goal && this.world.keys.size === 0;
   }
 
   selectStage(idx) {
+    this.customMode = false;
+    this.authorEditing = false;
     this.stageIdx = clamp(idx, 0, PUZZLE_STAGES.length - 1);
     this.program = [];
     this.fnBody = [];
@@ -219,7 +451,95 @@ export class StarCodeDirector {
     this.attempts = 0;
     this.clueOpen = false;
     this.clueLockedMs = 0;
+    this.passNoticeMs = 0;
     this.resetStageState(false);
+  }
+
+  openCustomMode(startEditing = null) {
+    this.customMode = true;
+    const cp = readStarCode(this.profile).customPuzzle;
+    this.authorEditing = startEditing !== null ? startEditing : !cp.verified;
+    this.program = [];
+    this.fnBody = [];
+    this.editingFn = false;
+    this.openLoopIdx = -1;
+    this.attempts = 0;
+    this.clueOpen = false;
+    this.clueLockedMs = 0;
+    this.passNoticeMs = 0;
+    this.resetStageState(false);
+  }
+
+  openChallengePlay() {
+    const cp = readStarCode(this.profile).customPuzzle;
+    if (!cp?.verified) return false;
+    this.tab = 'puzzle';
+    this.openCustomMode(false);
+    return true;
+  }
+
+  editCustomStageAt(col) {
+    if (!this.customMode || !this.authorEditing || col < 0 || col > 7) return false;
+    this.authorCol = col;
+    const sc = readStarCode(this.profile);
+    const cp = sc.customPuzzle;
+    const b = this.authorBrush;
+    const toggleIn = (arr, c) => {
+      const i = arr.indexOf(c);
+      if (i >= 0) arr.splice(i, 1);
+      else arr.push(c);
+    };
+
+    if (b === 0) {
+      const cur = cp.heights[col] ?? 0;
+      let next = cur === 0 ? 1 : cur === 1 ? 2 : cur === 2 ? 3 : cur === 3 ? -1 : 0;
+      if (next === -1 && (col === cp.startCol || col === cp.goalCol)) next = 0;
+      cp.heights[col] = next;
+      if (next === -1) {
+        cp.slimes = cp.slimes.filter(c => c !== col);
+        cp.crates = cp.crates.filter(c => c !== col);
+      }
+    } else if (b === 1) {
+      if (col === cp.startCol || col === cp.goalCol || cp.heights[col] < 0) return false;
+      cp.crates = cp.crates.filter(c => c !== col);
+      toggleIn(cp.slimes, col);
+    } else if (b === 2) {
+      if (col === cp.startCol || cp.heights[col] < 0) return false;
+      cp.slimes = cp.slimes.filter(c => c !== col);
+      toggleIn(cp.crates, col);
+    } else if (b === 3) {
+      if (col === cp.startCol || cp.heights[col] < 0) return false;
+      toggleIn(cp.keys, col);
+    } else if (b === 4) {
+      if (cp.heights[col] < 0) return false;
+      toggleIn(cp.ceilings, col);
+    } else if (b === 5) {
+      if (cp.heights[col] < 0) cp.heights[col] = 0;
+      if (this.placeStartNext && col !== cp.goalCol) {
+        cp.startCol = col;
+        cp.slimes = cp.slimes.filter(c => c !== col);
+        cp.crates = cp.crates.filter(c => c !== col);
+        cp.keys = cp.keys.filter(c => c !== col);
+      } else if (!this.placeStartNext && col !== cp.startCol) {
+        cp.goalCol = col;
+        cp.slimes = cp.slimes.filter(c => c !== col);
+      }
+      this.placeStartNext = !this.placeStartNext;
+    }
+
+    // Clear-Check Rule: any edit invalidates proof of solvability until beaten again!
+    cp.verified = false;
+    cp.imported = false;
+    writeStarCode(this.profile, sc);
+    this.resetStageState(true);
+    return true;
+  }
+
+  paintCustomStageCol(point) {
+    if (!this.customMode || !this.authorEditing || !point) return false;
+    if (point.x < 40 || point.x > 680 || point.y < 328 || point.y > 652) return false;
+    const col = clamp(Math.floor((point.x - 56) / 76), 0, 7);
+    return this.editCustomStageAt(col);
   }
 
   resetStageState(keepProgram = true) {
@@ -290,26 +610,31 @@ export class StarCodeDirector {
     return steps;
   }
 
-  failRun(reason, sound = 'bump') {
+  failRun(reason, sound = 'bump', countAttempt = true) {
     const w = this.world;
     w.status = 'stuck';
     w.dizzyMs = 1500;
     w.dizzyReason = reason;
     this.sim = null;
-    this.attempts += 1;
-    if (this.attempts >= 2) this.clueOpen = true;
+    if (countAttempt) {
+      this.attempts += 1;
+      if (this.attempts >= 2) this.clueOpen = true;
+      recordCogStat(this.profile, 'plan', false);
+    }
     this.audio?.play({ type: sound });
   }
 
   startRun() {
+    this.authorEditing = false;
     this.openLoopIdx = -1;
     this.editingFn = false;
     this.resetStageState(true);
     const steps = this.compileProgram();
     if (steps.length === 0) {
-      this.failRun('블록이나 ƒ 함수 안을 먼저 채워 볼까요?');
+      this.failRun('블록이나 ƒ 함수 안을 먼저 채워 볼까요?', 'bump', false);
       return { type: 'locked' };
     }
+    recordDailyEvent(this.profile, 'actions', 1);
     this.world.status = 'running';
     this.sim = {
       steps,
@@ -524,12 +849,44 @@ export class StarCodeDirector {
     const st = this.stage;
     const w = this.world;
     const used = countProgramBlocks(this.program, this.fnBody);
+    const sc = readStarCode(this.profile);
+
+    if (this.customMode) {
+      const firstVerify = !sc.customPuzzle.verified;
+      const bestPar = firstVerify ? used : Math.min(sc.customPuzzle.verifiedPar, used);
+      sc.customPuzzle.verified = true;
+      sc.customPuzzle.verifiedPar = clamp(bestPar, 1, 15);
+      writeStarCode(this.profile, sc);
+
+      const stars = used <= sc.customPuzzle.verifiedPar ? 3 : used <= sc.customPuzzle.verifiedPar + 2 ? 2 : 1;
+      w.status = 'won';
+      w.earnedStars = stars;
+      this.clueOpen = false;
+      this.sim = null;
+
+      const totalInfo = getPuzzleStarsTotal(this.profile);
+      writeFunRecord(this.profile, 'starcode', {
+        bestStars: totalInfo.stars,
+        clearedStages: totalInfo.cleared,
+        modsCreated: countActiveMods(this.profile) + (sc.customPuzzle.imported ? 0 : 1),
+      });
+      recordCogStat(this.profile, 'plan', true);
+      recordDailyEvent(this.profile, 'clears', 1);
+
+      const petBonus = getActivePet(this.profile) === 'goldbot' ? 5 : 0;
+      const coins = (firstVerify ? 15 : 3) + petBonus;
+      w.earnedCoins = coins;
+      this.profile?.credit(coins);
+      this.audio?.play({ type: 'mission-win' });
+      return;
+    }
+
     const stars = used <= st.par ? 3 : used <= st.par + 2 ? 2 : 1;
     w.status = 'won';
     w.earnedStars = stars;
+    this.clueOpen = false;
     this.sim = null;
 
-    const sc = readStarCode(this.profile);
     const prevStars = sc.puzzles[st.id] ?? 0;
     sc.puzzles[st.id] = Math.max(prevStars, stars);
     sc.unlockedStage = Math.max(sc.unlockedStage, Math.min(PUZZLE_STAGES.length - 1, st.id + 1));
@@ -541,9 +898,12 @@ export class StarCodeDirector {
       clearedStages: totalInfo.cleared,
       modsCreated: countActiveMods(this.profile),
     });
+    recordCogStat(this.profile, 'plan', true);
+    recordDailyEvent(this.profile, 'clears', 1);
 
+    const petBonus = getActivePet(this.profile) === 'goldbot' ? 5 : 0;
     const deltaStars = Math.max(0, stars - prevStars);
-    const coins = deltaStars > 0 ? (stars === 3 ? 12 : stars === 2 ? 8 : 5) : 2;
+    const coins = (deltaStars > 0 ? (stars === 3 ? 12 : stars === 2 ? 8 : 5) : 2) + petBonus;
     w.earnedCoins = coins;
     this.profile?.credit(coins);
     this.audio?.play({ type: 'mission-win' });
@@ -551,6 +911,13 @@ export class StarCodeDirector {
 
   addCommand(cmdId) {
     if (this.world.status === 'running') return { type: 'locked' };
+    if (!this.isCmdUnlocked(cmdId)) {
+      const item = COMMAND_PALETTE.find(c => c.id === cmdId);
+      const reqCh = (item?.minChapter ?? 0) + 1;
+      this.world.dizzyMs = 1300;
+      this.world.dizzyReason = `[${item?.label ?? '고급'}] 블록은 ${reqCh}장부터 해금돼요! 지금 가진 블록으로 풀어 보세요!`;
+      return { type: 'locked' };
+    }
     if (this.world.status !== 'idle') this.resetStageState(true);
 
     // When editing ƒ subroutine, append primitive/sensor commands directly into fnBody (up to 3)!
@@ -669,6 +1036,26 @@ export class StarCodeDirector {
     return { type: 'turn' };
   }
 
+  paintStudioAt(row, col, isDrag = false, forceBrush = null) {
+    if (this.tab !== 'studio') return false;
+    const spec = MOD_SPECS[this.targetGame];
+    if (this.isTrialReadOnlyRemix()) return false;
+    if (row < 0 || row >= spec.rows || col < 0 || col >= spec.cols) return false;
+    this.studioCursorRow = row;
+    this.studioCursorCol = col;
+    const idx = row * spec.cols + col;
+    const useBrush = forceBrush !== null ? forceBrush : this.brush;
+
+    const sc = readStarCode(this.profile);
+    const mod = sc.mods[this.targetGame];
+    const nextVal = (!isDrag && mod.grid[idx] === useBrush && useBrush !== 0) ? 0 : useBrush;
+    if (mod.grid[idx] === nextVal) return false;
+    mod.grid[idx] = nextVal;
+    mod.imported = false;
+    writeStarCode(this.profile, sc);
+    return true;
+  }
+
   paintStudioCell(point, isDrag = false) {
     if (!point || this.tab !== 'studio') return false;
     const spec = MOD_SPECS[this.targetGame];
@@ -676,18 +1063,150 @@ export class StarCodeDirector {
     if (point.x < gx || point.x >= gx + gw || point.y < gy || point.y >= gy + gh) return false;
     const col = clamp(Math.floor(((point.x - gx) / gw) * spec.cols), 0, spec.cols - 1);
     const row = clamp(Math.floor(((point.y - gy) / gh) * spec.rows), 0, spec.rows - 1);
-    const idx = row * spec.cols + col;
-
-    const sc = readStarCode(this.profile);
-    const mod = sc.mods[this.targetGame];
-    const nextVal = (!isDrag && mod.grid[idx] === this.brush && this.brush !== 0) ? 0 : this.brush;
-    if (mod.grid[idx] === nextVal) return false;
-    mod.grid[idx] = nextVal;
-    writeStarCode(this.profile, sc);
-    return true;
+    return this.paintStudioAt(row, col, isDrag);
   }
 
-  act(action, point = null) {
+  act(rawAction, point = null, inputId = '') {
+    let action = rawAction;
+    const isKey = typeof inputId === 'string' && inputId.startsWith('key:');
+    if (action === 'digit-0') {
+      this.speakGuidance();
+      return { type: 'select' };
+    }
+    if (this.tab === 'puzzle') {
+      if (this.customMode && this.authorEditing) {
+        if (action === 'left') {
+          this.authorCursorActive = true;
+          this.authorCol = clamp(this.authorCol - 1, 0, 7);
+          return { type: 'select' };
+        }
+        if (action === 'right') {
+          this.authorCursorActive = true;
+          this.authorCol = clamp(this.authorCol + 1, 0, 7);
+          return { type: 'select' };
+        }
+        if (action === 'down') {
+          this.authorCursorActive = true;
+          this.authorBrush = (this.authorBrush + 1) % AUTHOR_BRUSHES.length;
+          return { type: 'select' };
+        }
+        if (action === 'up') {
+          this.authorCursorActive = true;
+          if (inputId === 'key:Space' || inputId === 'key:Enter') {
+            return this.editCustomStageAt(this.authorCol) ? { type: 'pickup' } : { type: 'locked' };
+          }
+          this.authorBrush = (this.authorBrush - 1 + AUTHOR_BRUSHES.length) % AUTHOR_BRUSHES.length;
+          return { type: 'select' };
+        }
+        if (action === 'turn') action = 'puz-st-0';
+      } else {
+        if (action === 'up' && (inputId === 'key:Space' || inputId === 'key:Enter')) {
+          if (this.world.status === 'won' || this.world.status === 'running' || !this.puzCursorActive) {
+            action = 'puz-run';
+          } else {
+            action = this.focusedPuzzleAction();
+          }
+        } else if (action === 'erase') action = 'puz-undo';
+        else if (action === 'turn') action = 'puz-clear';
+        else if (/^digit-[1-7]$/.test(action ?? '')) action = `puz-cmd-${Number(action.slice(6)) - 1}`;
+        else if (isKey && ['left', 'right', 'up', 'down'].includes(action ?? '')) {
+          this.puzCursorActive = true;
+          const rows = this.puzRows();
+          if (action === 'up' || action === 'down') {
+            this.puzFocusRow = action === 'up' ? (this.puzFocusRow + rows.length - 1) % rows.length : (this.puzFocusRow + 1) % rows.length;
+            if (this.puzFocusRow === 0) this.puzFocusCol = 0;
+            else if (this.puzFocusRow === 1) this.puzFocusCol = this.customMode ? 4 : this.stage.chapter;
+            else if (this.puzFocusRow === 2) this.puzFocusCol = this.customMode ? 0 : (this.stageIdx % 4);
+            else if (this.puzFocusRow === 5) this.puzFocusCol = 2;
+            else this.puzFocusCol = clamp(this.puzFocusCol, 0, rows[this.puzFocusRow].length - 1);
+            return { type: 'select' };
+          }
+          const row = rows[this.puzFocusRow];
+          this.puzFocusCol = action === 'right' ? (this.puzFocusCol + 1) % row.length : (this.puzFocusCol + row.length - 1) % row.length;
+          if (this.puzFocusRow === 0 && row[this.puzFocusCol] === 'code-tab-studio') {
+            this.tab = 'studio';
+            this.sim = null;
+            this.studioCursorActive = true;
+            this.studioZone = 'tabs';
+            this.studioZoneCol = 1;
+          }
+          return { type: 'select' };
+        }
+      }
+    } else if (this.tab === 'studio') {
+      const spec = MOD_SPECS[this.targetGame];
+      const isActKey = inputId === 'key:Space' || inputId === 'key:Enter';
+      if (isKey && ['left', 'right', 'up', 'down'].includes(action ?? '') && !isActKey) {
+        this.studioCursorActive = true;
+        if (this.studioZone === 'grid') {
+          if (action === 'left') { this.studioCursorCol = clamp(this.studioCursorCol - 1, 0, spec.cols - 1); return { type: 'select' }; }
+          if (action === 'right') { this.studioCursorCol = clamp(this.studioCursorCol + 1, 0, spec.cols - 1); return { type: 'select' }; }
+          if (action === 'down') {
+            if (this.studioCursorRow < spec.rows - 1) this.studioCursorRow += 1;
+            else { this.studioZone = 'brushes'; this.studioZoneCol = Math.max(0, spec.brushes.findIndex(b => b.id === this.brush)); }
+            return { type: 'select' };
+          }
+          if (action === 'up') {
+            if (this.studioCursorRow > 0) this.studioCursorRow -= 1;
+            else { this.studioZone = 'presets'; this.studioZoneCol = 0; }
+            return { type: 'select' };
+          }
+        } else if (action === 'left' || action === 'right') {
+          const list = this.studioZoneActions();
+          if (list.length > 1) {
+            this.studioZoneCol = action === 'right' ? (this.studioZoneCol + 1) % list.length : (this.studioZoneCol + list.length - 1) % list.length;
+            if (this.studioZone === 'tabs' && list[this.studioZoneCol] === 'code-tab-puzzle') {
+              this.tab = 'puzzle';
+              this.puzCursorActive = true;
+              this.puzFocusRow = 0;
+              this.puzFocusCol = 0;
+            }
+          }
+          return { type: 'select' };
+        } else if (action === 'down') {
+          if (this.studioZone === 'tabs') { this.studioZone = 'games'; this.studioZoneCol = Math.max(0, MOD_TARGETS.indexOf(this.targetGame)); }
+          else if (this.studioZone === 'games') { this.studioZone = 'presets'; this.studioZoneCol = 0; }
+          else if (this.studioZone === 'presets') { this.studioZone = 'grid'; this.studioCursorRow = 0; }
+          else if (this.studioZone === 'brushes') { this.studioZone = 'rules'; this.studioRuleIdx = 0; this.studioZoneCol = 0; }
+          else if (this.studioZone === 'rules') {
+            if (this.studioRuleIdx < 2) this.studioRuleIdx += 1;
+            else { this.studioZone = 'launch'; this.studioZoneCol = 1; }
+          } else if (this.studioZone === 'launch') { this.studioZone = 'tabs'; this.studioZoneCol = 1; }
+          return { type: 'select' };
+        } else if (action === 'up') {
+          if (this.studioZone === 'launch') { this.studioZone = 'rules'; this.studioRuleIdx = 2; this.studioZoneCol = 0; }
+          else if (this.studioZone === 'rules') {
+            if (this.studioRuleIdx > 0) this.studioRuleIdx -= 1;
+            else { this.studioZone = 'brushes'; this.studioZoneCol = Math.max(0, spec.brushes.findIndex(b => b.id === this.brush)); }
+          } else if (this.studioZone === 'brushes') { this.studioZone = 'grid'; this.studioCursorRow = spec.rows - 1; }
+          else if (this.studioZone === 'presets') { this.studioZone = 'games'; this.studioZoneCol = Math.max(0, MOD_TARGETS.indexOf(this.targetGame)); }
+          else if (this.studioZone === 'games') { this.studioZone = 'tabs'; this.studioZoneCol = 1; }
+          else if (this.studioZone === 'tabs') { this.studioZone = 'launch'; this.studioZoneCol = 1; }
+          return { type: 'select' };
+        }
+      }
+      if (action === 'up' && isActKey) {
+        if (!this.studioCursorActive) {
+          action = 'mod-play';
+        } else if (this.studioZone === 'grid') {
+          if (this.isTrialReadOnlyRemix()) return this.triggerTrialRemixUpsell();
+          return this.paintStudioAt(this.studioCursorRow, this.studioCursorCol, false) ? { type: 'pickup' } : { type: 'select' };
+        } else {
+          const list = this.studioZoneActions();
+          action = list[clamp(this.studioZoneCol, 0, Math.max(0, list.length - 1))] ?? 'mod-play';
+        }
+      } else if (action === 'turn') {
+        action = 'mod-play';
+      } else if (action === 'erase') {
+        if (this.isTrialReadOnlyRemix()) return this.triggerTrialRemixUpsell();
+        this.studioCursorActive = true;
+        this.studioZone = 'grid';
+        return this.paintStudioAt(this.studioCursorRow, this.studioCursorCol, false, 0) ? { type: 'turn' } : { type: 'select' };
+      } else if (/^digit-[1-6]$/.test(action ?? '')) {
+        action = `mod-brush-${Number(action.slice(6)) - 1}`;
+      }
+    }
+
     if (action === 'code-tab-puzzle') {
       this.tab = 'puzzle';
       return { type: 'select' };
@@ -702,14 +1221,27 @@ export class StarCodeDirector {
       if (action?.startsWith('mod-game-')) {
         const idx = Number(action.slice(9));
         const nextId = MOD_TARGETS[idx];
+        const readOnlyImp = Boolean(nextId && this.isTrialReadOnlyRemix(nextId));
+        if (!canAccessStudioContent(this.profile, 'remix-game', idx) && !readOnlyImp) {
+          return this.triggerTrialRemixUpsell(nextId ?? 'breaker');
+        }
         if (nextId) {
           this.targetGame = nextId;
-          this.brush = MOD_SPECS[nextId].brushes[0].id;
-          this.studioNotice = '';
+          const nextSpec = MOD_SPECS[nextId];
+          this.brush = nextSpec.brushes[0].id;
+          this.studioCursorRow = clamp(this.studioCursorRow, 0, nextSpec.rows - 1);
+          this.studioCursorCol = clamp(this.studioCursorCol, 0, nextSpec.cols - 1);
+          this.studioPassUpsellMs = 0;
+          this.pendingLockedRemix = null;
+          this.studioNotice = readOnlyImp
+            ? `★ 친구 UJP1 [${nextSpec.name}] 도전 중! [↺ 원래대로]를 누르면 공식 규칙으로 돌아가요!`
+            : '';
+          this.studioNoticeMs = readOnlyImp ? 3600 : 0;
           return { type: 'select' };
         }
       }
       if (action?.startsWith('mod-brush-')) {
+        if (this.isTrialReadOnlyRemix()) return this.triggerTrialRemixUpsell();
         const idx = Number(action.slice(10));
         const b = MOD_SPECS[this.targetGame].brushes[idx];
         if (b) {
@@ -718,42 +1250,57 @@ export class StarCodeDirector {
         }
       }
       if (action === 'mod-canvas') {
+        if (this.isTrialReadOnlyRemix()) return this.triggerTrialRemixUpsell();
         if (this.paintStudioCell(point, false)) return { type: 'pickup' };
         return null;
       }
       if (action === 'mod-preset-a' || action === 'mod-preset-b' || action === 'mod-clear-grid') {
+        if (this.isTrialReadOnlyRemix()) return this.triggerTrialRemixUpsell();
         const spec = MOD_SPECS[this.targetGame];
         const sc = readStarCode(this.profile);
         sc.mods[this.targetGame].grid =
           action === 'mod-preset-a' ? [...spec.presetA] :
           action === 'mod-preset-b' ? [...spec.presetB] :
           new Array(spec.cols * spec.rows).fill(0);
+        sc.mods[this.targetGame].imported = false;
         writeStarCode(this.profile, sc);
         this.studioNotice = action === 'mod-clear-grid' ? '맵을 깨끗이 비웠어요! 원하는 타일을 찍어 보세요!' : '프리셋 맵을 불러왔어요! 내 취향대로 수정해 보세요!';
         this.studioNoticeMs = 2400;
         return { type: 'select' };
       }
       if (action?.startsWith('mod-rule-')) {
+        if (this.isTrialReadOnlyRemix()) return this.triggerTrialRemixUpsell();
         const rIdx = Number(action.slice(9));
         if (rIdx >= 0 && rIdx <= 2) {
           const sc = readStarCode(this.profile);
           const cur = sc.mods[this.targetGame].rules[rIdx] ?? 0;
           sc.mods[this.targetGame].rules[rIdx] = (cur + 1) % 3;
+          sc.mods[this.targetGame].imported = false;
           writeStarCode(this.profile, sc);
           return { type: 'power-up' };
         }
       }
       if (action === 'mod-reset') {
-        const spec = MOD_SPECS[this.targetGame];
+        if (this.isStudioPassUpsellActive()) {
+          return { type: 'open-parents', remixGame: this.pendingLockedRemix ?? 'breaker' };
+        }
+        const resetId = this.targetGame;
+        const spec = MOD_SPECS[resetId];
         const sc = readStarCode(this.profile);
-        sc.mods[this.targetGame] = {
+        sc.mods[resetId] = {
           enabled: false,
+          imported: false,
           grid: [...spec.presetA],
           rules: [0, 0, 0],
         };
         writeStarCode(this.profile, sc);
+        const rIdx = MOD_TARGETS.indexOf(resetId);
+        if (!canAccessStudioContent(this.profile, 'remix-game', rIdx)) {
+          this.targetGame = 'starrun';
+          this.brush = MOD_SPECS.starrun.brushes[0].id;
+        }
         this.studioNotice = `✓ [${spec.fullName}] 원래 공식 규칙으로 복원되었어요!`;
-        this.studioNoticeMs = 2600;
+        this.studioNoticeMs = 2800;
         return { type: 'turn' };
       }
       if (action === 'mod-play') {
@@ -768,12 +1315,23 @@ export class StarCodeDirector {
         });
         return { type: 'launch-mod-game', mode: this.targetGame };
       }
+      if (action === 'mod-share') {
+        return { type: 'select', challengeModal: hasShareableChallenge(this.profile) ? 'challenge' : 'challenge-import' };
+      }
       return null;
     }
 
     // Puzzle Tab Actions
     if (action?.startsWith('puz-ch-')) {
       const ch = Number(action.slice(7));
+      if (!canAccessStudioContent(this.profile, 'coding-chapter', ch)) {
+        this.passNoticeMs = 4200;
+        return { type: 'locked' };
+      }
+      if (ch === 4) {
+        this.openCustomMode();
+        return { type: 'select' };
+      }
       if (ch >= 0 && ch <= 3) {
         this.selectStage(ch * 4);
         return { type: 'select' };
@@ -781,11 +1339,53 @@ export class StarCodeDirector {
     }
     if (action?.startsWith('puz-st-')) {
       const offset = Number(action.slice(7));
+      if (this.customMode) {
+        if (offset >= 0 && offset < 3 && getPassStatus(this.profile).restricted) {
+          this.passNoticeMs = 4200;
+          return { type: 'locked' };
+        }
+        if (offset === 0) {
+          this.authorEditing = !this.authorEditing;
+          this.resetStageState(true);
+          return { type: 'select' };
+        }
+        if (offset === 1) {
+          this.authorEditing = true;
+          this.authorBrush = (this.authorBrush + 1) % AUTHOR_BRUSHES.length;
+          return { type: 'select' };
+        }
+        if (offset === 2) {
+          const sc = readStarCode(this.profile);
+          sc.customPuzzle.maxSlots = (sc.customPuzzle.maxSlots % 4) + 1;
+          sc.customPuzzle.verified = false;
+          sc.customPuzzle.imported = false;
+          writeStarCode(this.profile, sc);
+          this.program = this.program.slice(0, sc.customPuzzle.maxSlots);
+          this.resetStageState(true);
+          return { type: 'select' };
+        }
+        if (offset === 3) {
+          if (getPassStatus(this.profile).restricted) return { type: 'select', challengeModal: 'challenge-import' };
+          const sc = readStarCode(this.profile);
+          if (sc.customPuzzle.verified && !sc.customPuzzle.imported) return { type: 'select', challengeModal: 'challenge' };
+          if (!this.authorEditing) return { type: 'select', challengeModal: 'challenge-import' };
+          sc.customPuzzle = emptyCustomPuzzle();
+          writeStarCode(this.profile, sc);
+          this.authorEditing = true;
+          this.resetStageState(false);
+          return { type: 'turn' };
+        }
+        return null;
+      }
       const ch = this.stage.chapter;
       if (offset >= 0 && offset <= 3) {
         this.selectStage(ch * 4 + offset);
         return { type: 'select' };
       }
+    }
+    if (action === 'puz-world') {
+      if (this.paintCustomStageCol(point)) return { type: 'pickup' };
+      return null;
     }
     if (action?.startsWith('puz-cmd-')) {
       const idx = Number(action.slice(8));
@@ -798,20 +1398,34 @@ export class StarCodeDirector {
     }
     if (action === 'puz-fn-toggle') {
       if (this.world.status === 'running') return null;
+      if (!this.isCmdUnlocked('call_fn')) {
+        this.world.dizzyMs = 1300;
+        this.world.dizzyReason = '[ƒ 마법함수] 조립칸은 3장부터 열려요!';
+        return { type: 'locked' };
+      }
       this.editingFn = !this.editingFn;
       if (this.editingFn) this.openLoopIdx = -1;
       return { type: 'select' };
     }
     if (action?.startsWith('puz-fn-')) {
+      if (!this.isCmdUnlocked('call_fn')) {
+        this.world.dizzyMs = 1300;
+        this.world.dizzyReason = '[ƒ 마법함수] 조립칸은 3장부터 열려요!';
+        return { type: 'locked' };
+      }
       const idx = Number(action.slice(7));
       return this.tapFnSlot(idx);
     }
     if (action === 'puz-hint') {
-      if (this.attempts < 2) {
+      if (this.isPassUpsellActive()) return { type: 'open-parents' };
+      const reqTries = getActivePet(this.profile) === 'coco' ? 1 : 2;
+      if (this.world.status !== 'won' && !this.customMode && !this.clueOpen && this.attempts < reqTries) {
         this.clueLockedMs = 2400;
+        this.audio?.speak(`직접 ${Math.max(1, reqTries - this.attempts)}번 더 실행하며 먼저 실험해 보면 생각 단서가 열려요!`, 'friend');
         return { type: 'locked' };
       }
       this.clueOpen = !this.clueOpen;
+      this.speakGuidance();
       return { type: 'select' };
     }
     if (action === 'puz-undo') {
@@ -843,7 +1457,19 @@ export class StarCodeDirector {
         return { type: 'turn' };
       }
       if (this.world.status === 'won') {
-        this.selectStage((this.stageIdx + 1) % PUZZLE_STAGES.length);
+        if (this.customMode) {
+          const isImp = Boolean(readStarCode(this.profile).customPuzzle?.imported);
+          const trialRestricted = getPassStatus(this.profile).restricted || isImp;
+          this.program = [];
+          this.fnBody = [];
+          this.editingFn = false;
+          this.openLoopIdx = -1;
+          this.authorEditing = false;
+          this.resetStageState(false);
+          return { type: 'select', challengeModal: trialRestricted ? 'challenge-import' : true };
+        }
+        const cap = getPassStatus(this.profile).restricted ? 4 : PUZZLE_STAGES.length;
+        this.selectStage((this.stageIdx + 1) % cap);
         return { type: 'select' };
       }
       return this.startRun();
@@ -855,7 +1481,9 @@ export class StarCodeDirector {
     if (!Number.isFinite(ms) || ms <= 0) return;
     this.time += ms;
     this.studioNoticeMs = Math.max(0, this.studioNoticeMs - ms);
+    this.studioPassUpsellMs = Math.max(0, this.studioPassUpsellMs - ms);
     this.clueLockedMs = Math.max(0, this.clueLockedMs - ms);
+    this.passNoticeMs = Math.max(0, this.passNoticeMs - ms);
 
     const w = this.world;
     w.laserMs = Math.max(0, w.laserMs - ms);
@@ -940,7 +1568,7 @@ export class StarCodeDirector {
     a.rect(124, 29, 392, 58, '#14102655', 29);
     a.rect(121, 26, 392, 58, '#fffdf9', 29, '#10b981', 3.5);
     a.counter('우주의 코딩 공방 · 코드스파크', 317, 44, 356, 19, '#141026');
-    a.counter(`퍼즐 ★ ${puz.stars}/${puz.maxStars} · 내 게임 재설계 ${activeCount}종 가동`, 317, 68, 356, 13.5, '#059669');
+    a.counter(`퍼즐 ★ ${puz.stars}/${puz.maxStars} · 내 게임 재설계 ${activeCount}종 가동`, 317, 68, 356, 13.5, '#047857');
 
     a.rect(533, 28, 160, 54, '#141026e6', 27, '#fbbf24', 3.2);
     a.coin(566, 55, 0.78);
@@ -948,10 +1576,10 @@ export class StarCodeDirector {
 
     // Top Twin Mode Switcher Tabs (#code-tab-puzzle, #code-tab-studio)
     const isPuz = this.tab === 'puzzle';
-    a.rect(34, 98, 318, 52, isPuz ? '#0284c7' : '#1e293b', 18, isPuz ? '#fde047' : '#475569', isPuz ? 3.5 : 2.4);
+    a.rect(34, 98, 318, 52, isPuz ? '#0369a1' : '#1e293b', 18, isPuz ? '#fde047' : '#475569', isPuz ? 3.5 : 2.4);
     a.label(`★ 코딩 퍼즐 월드 (${puz.cleared}/16)`, 193, 124, 16.5, '#ffffff', '#141026');
 
-    a.rect(368, 98, 318, 52, !isPuz ? '#ec4899' : '#1e293b', 18, !isPuz ? '#fde047' : '#475569', !isPuz ? 3.5 : 2.4);
+    a.rect(368, 98, 318, 52, !isPuz ? '#be185d' : '#1e293b', 18, !isPuz ? '#fde047' : '#475569', !isPuz ? 3.5 : 2.4);
     a.label(`★ 내 게임 재설계 (5종 리믹스)`, 527, 124, 16.5, '#ffffff', '#141026');
   }
 
@@ -960,30 +1588,39 @@ export class StarCodeDirector {
     const sc = readStarCode(this.profile);
     const spec = MOD_SPECS[this.targetGame];
     const mod = sc.mods[this.targetGame];
+    const roTrial = this.isTrialReadOnlyRemix();
 
     // 1. 5 Target Game Tabs (#mod-game-0..4 at y=162, h=56)
     MOD_TARGETS.forEach((gid, i) => {
       const gSpec = MOD_SPECS[gid];
       const active = gid === this.targetGame;
       const enabled = sc.mods[gid]?.enabled;
+      const isImp = Boolean(enabled && sc.mods[gid]?.imported);
+      const locked = !canAccessStudioContent(this.profile, 'remix-game', i);
       const tx = 30 + i * 134, ty = 162, tw = 126, th = 56;
-      a.rect(tx, ty, tw, th, active ? gSpec.color : '#1e293b', 16, active ? '#fde047' : enabled ? '#10b981' : '#334155', active ? 3.4 : 2.4);
-      a.label(enabled ? `★ ${gSpec.name}` : gSpec.name, tx + tw * 0.5, ty + 22, 15, '#ffffff', '#141026');
-      a.text(enabled ? '설계 ON' : '공식 규칙', tx + tw * 0.5, ty + 42, 11, enabled ? '#fef08a' : '#94a3b8', 'center', 850);
+      a.rect(tx, ty, tw, th, active ? gSpec.color : locked ? '#0f172a' : '#1e293b', 16, active ? '#fde047' : enabled ? '#10b981' : '#334155', active ? 3.4 : 2.4);
+      const tabTitle = locked ? `🔒 ${gSpec.name}` : enabled ? `★ ${gSpec.name}` : gSpec.name;
+      a.label(tabTitle, tx + tw * 0.5, ty + 19, 14.5, active ? '#ffffff' : locked ? (isImp ? '#e2e8f0' : '#cbd5e1') : '#ffffff', '#141026');
+      a.rect(tx + 11, ty + 33, tw - 22, 17, '#141026', 8.5);
+      const subLabel = locked ? (isImp ? '★ 도전ON' : '패스 전용') : isImp ? '친구 설계' : enabled ? '설계 ON' : '공식 규칙';
+      const subColor = isImp ? '#7dd3fc' : locked ? '#fde047' : enabled ? '#fef08a' : '#cbd5e1';
+      a.text(subLabel, tx + tw * 0.5, ty + 42, 10.5, subColor, 'center', 850);
     });
 
     // 2. Interactive Stage Blueprint Canvas Card (x=30, y=230, w=660, h=398)
     a.rect(34, 235, 660, 398, '#14102666', 26);
     a.rect(30, 230, 660, 398, '#fffdf9', 26, spec.color, 3.8);
-    a.counter(spec.gridTitle, 46, 257, 308, 15.5, '#0f172a', 'left');
+    a.counter(roTrial ? `🔒 읽기 전용 · ${spec.gridTitle}` : spec.gridTitle, 46, 257, 308, 15.5, '#0f172a', 'left');
 
     // Preset & Clear Pills (#mod-preset-a, #mod-preset-b, #mod-clear-grid)
-    a.rect(362, 240, 106, 34, '#0284c7', 12, '#141026', 2.2);
-    a.counter(spec.presetAName, 415, 257, 94, 12.5, '#ffffff');
-    a.rect(474, 240, 106, 34, '#ec4899', 12, '#141026', 2.2);
-    a.counter(spec.presetBName, 527, 257, 94, 12.5, '#ffffff');
-    a.rect(586, 240, 90, 34, '#475569', 12, '#141026', 2.2);
-    a.text('비우기', 631, 257, 12.5, '#ffffff', 'center', 900);
+    const cleanPresetA = spec.presetAName.replace(/^[★♥]\s*/, '');
+    const cleanPresetB = spec.presetBName.replace(/^[★♥]\s*/, '');
+    a.rect(362, 240, 106, 34, roTrial ? '#e2e8f0' : '#0284c7', 12, roTrial ? '#94a3b8' : '#141026', 2.2);
+    a.counter(roTrial ? `🔒 ${cleanPresetA}` : spec.presetAName, 415, 257, 94, 12.5, roTrial ? '#334155' : '#ffffff');
+    a.rect(474, 240, 106, 34, roTrial ? '#e2e8f0' : '#ec4899', 12, roTrial ? '#94a3b8' : '#141026', 2.2);
+    a.counter(roTrial ? `🔒 ${cleanPresetB}` : spec.presetBName, 527, 257, 94, 12.5, roTrial ? '#334155' : '#ffffff');
+    a.rect(586, 240, 90, 34, roTrial ? '#e2e8f0' : '#475569', 12, roTrial ? '#94a3b8' : '#141026', 2.2);
+    a.counter(roTrial ? '🔒 비우기' : '비우기', 631, 257, 80, 12.5, roTrial ? '#334155' : '#ffffff');
 
     // Interactive Grid Viewport (#mod-canvas: x=46, y=284, w=628, h=248)
     const gx = 46, gy = 284, gw = 628, gh = 248;
@@ -1019,22 +1656,40 @@ export class StarCodeDirector {
         }
       }
     }
+    if (this.studioCursorActive && this.studioZone === 'grid') {
+      const fx = gx + clamp(this.studioCursorCol, 0, spec.cols - 1) * cellW;
+      const fy = gy + clamp(this.studioCursorRow, 0, spec.rows - 1) * cellH;
+      a.rect(fx + 2, fy + 2, cellW - 4, cellH - 4, '#fde0471c', 11, '#fde047', 3.8);
+      a.rect(fx + 6, fy + 6, cellW - 12, cellH - 12, '#00000000', 8, '#38bdf8', 2);
+    }
     c.restore();
     a.rect(gx, gy, gw, gh, '#00000000', 18, '#141026', 3);
 
     // Brush Palette Row (#mod-brush-0..5 at y=544, h=72)
     spec.brushes.forEach((b, idx) => {
       const bx = 44 + idx * 106, by = 544, bw = 98, bh = 72;
-      const sel = this.brush === b.id;
-      a.rect(bx, by, bw, bh, sel ? '#fef9c3' : '#f1f5f9', 16, sel ? '#f59e0b' : '#141026', sel ? 3.8 : 2.4);
-      this.drawBrushGlyph(b.icon, bx + bw * 0.5, by + 26, 0.82, b.color);
-      a.counter(b.name, bx + bw * 0.5, by + 56, bw - 10, 12.5, sel ? '#b45309' : '#1e293b');
+      const sel = !roTrial && this.brush === b.id;
+      a.rect(bx, by, bw, bh, roTrial ? '#e2e8f0' : sel ? '#fef9c3' : '#f1f5f9', 16, roTrial ? '#94a3b8' : sel ? '#f59e0b' : '#141026', sel ? 3.8 : 2.4);
+      if (roTrial) {
+        c.save();
+        c.globalAlpha = 0.62;
+        this.drawBrushGlyph(b.icon, bx + bw * 0.5, by + 26, 0.82, b.color);
+        c.restore();
+      } else {
+        this.drawBrushGlyph(b.icon, bx + bw * 0.5, by + 26, 0.82, b.color);
+      }
+      a.counter(roTrial ? `🔒 ${b.name}` : b.name, bx + bw * 0.5, by + 56, bw - 10, 12.5, roTrial ? '#334155' : sel ? '#b45309' : '#1e293b');
     });
 
     // 3. codeSpark Event Rule Blocks Card (WHEN -> DO at x=30, y=640, w=660, h=394)
     a.rect(34, 645, 660, 394, '#14102666', 26);
     a.rect(30, 640, 660, 394, '#1e1b4b', 26, '#38bdf8', 3.4);
-    a.label('★ 이벤트 코딩 블록 (블록을 탭해 게임 법칙을 조립하세요!)', 360, 664, 16, '#fde047', '#141026');
+    a.label(
+      roTrial
+        ? '🔒 친구가 조립한 이벤트 코딩 법칙 (읽기 전용 · 개조는 패스 해금)'
+        : '★ 이벤트 코딩 블록 (블록을 탭해 게임 법칙을 조립하세요!)',
+      360, 664, 15.5, '#fde047', '#141026'
+    );
 
     spec.rules.forEach((rule, rIdx) => {
       const rx = 44, ry = 686 + rIdx * 112, rw = 632, rh = 98;
@@ -1057,29 +1712,150 @@ export class StarCodeDirector {
       a.counter(opt.label, rx + 214, ry + 34, 326, 20, customized ? '#b45309' : '#0f172a', 'left');
       a.counter(opt.desc, rx + 214, ry + 68, 336, 13.5, '#475569', 'left');
 
-      a.rect(rx + rw - 86, ry + 26, 70, 46, customized ? '#f59e0b' : '#334155', 14, '#141026', 2.4);
-      a.label(`${optIdx + 1}/3 ▶`, rx + rw - 51, ry + 49, 14.5, '#ffffff', '#141026');
+      a.rect(rx + rw - 86, ry + 26, 70, 46, roTrial ? '#334155' : customized ? '#f59e0b' : '#334155', 14, roTrial ? '#64748b' : '#141026', 2.4);
+      a.label(roTrial ? `🔒 ${optIdx + 1}/3` : `${optIdx + 1}/3 ▶`, rx + rw - 51, ry + 49, roTrial ? 13.5 : 14.5, roTrial ? '#e2e8f0' : '#ffffff', '#141026');
     });
 
-    // 4. Bottom Status & Launch Deck (y=1048..1234)
+    // 4. Bottom Status + In-Studio UJP1 Share/Import Pill (#mod-share) & Launch Deck (y=1048..1234)
+    const canShare = hasShareableChallenge(this.profile);
     const statusTxt = this.studioNoticeMs > 0 && this.studioNotice
       ? this.studioNotice
-      : mod.enabled
-        ? `★ [${spec.fullName}]에 우주의 커스텀 맵과 코딩 블록이 적용 중이에요!`
-        : `[▶ 내 설계로 플레이!]를 누르면 우주가 만든 규칙으로 실제 게임이 실행돼요!`;
+      : mod.enabled && mod.imported
+        ? roTrial
+          ? `★ 친구 UJP1 [${spec.name}] 도전 중! [↺ 원래대로]는 공식 복원 · 개조는 패스 해금!`
+          : `★ 친구가 보낸 UJP1 [${spec.name}] 리믹스 도전 중! 블록을 바꾸면 내 버전이 돼요!`
+        : mod.enabled
+          ? `★ [${spec.fullName}] 내 설계 가동 중! 오른쪽 [★ 코드 공유]로 대결!`
+          : `[▶ 내 설계 출동!]으로 가동하면 내 리믹스 UJP1 코드를 공유할 수 있어요!`;
     a.rect(34, 1048, 652, 48, mod.enabled ? '#064e3b' : '#0f172ae6', 16, mod.enabled ? '#34d399' : '#38bdf888', 2.4);
-    a.counter(statusTxt, 360, 1072, 620, 14.5, mod.enabled ? '#a7f3d0' : '#bae6fd');
+    a.counter(statusTxt, 48, 1072, 478, 13.5, mod.enabled ? '#a7f3d0' : '#bae6fd', 'left');
+    a.rect(538, 1052, 142, 40, canShare ? '#6d28d9' : '#0369a1', 14, '#fde047', 2.4);
+    a.label(canShare ? '★ 코드 공유' : '★ 코드 입력', 609, 1072, 14, '#ffffff', '#141026');
 
     // #mod-reset (x=34, y=1110, w=196, h=110)
-    a.rect(34, 1110, 196, 110, '#334155', 26, '#141026', 3.5);
-    a.label('↺ 원래대로', 132, 1152, 22, '#ffffff', '#141026');
-    a.text('공식 규칙 복원', 132, 1188, 13, '#cbd5e1', 'center', 850);
+    const remixUpsell = this.isStudioPassUpsellActive();
+    a.rect(34, 1110, 196, 110, remixUpsell ? '#047857' : '#334155', 26, remixUpsell ? '#fde047' : '#141026', 3.5);
+    a.label(remixUpsell ? '🔒 패스 해금' : '↺ 원래대로', 132, 1152, 22, '#ffffff', '#141026');
+    a.text(remixUpsell ? '보호자 센터 열기' : '공식 규칙 복원', 132, 1188, 13, remixUpsell ? '#fef08a' : '#cbd5e1', 'center', 850);
 
     // #mod-play (x=246, y=1110, w=440, h=110)
     a.rect(249, 1116, 440, 110, '#14102688', 28);
-    a.rect(246, 1110, 440, 110, '#fbbf24', 28, '#141026', 4);
-    a.label(`▶ 내 설계 [${spec.name}] 출동!`, 466, 1150, 27, '#ffffff', '#141026');
-    a.counter('우주가 조립한 맵과 코딩 법칙으로 바로 플레이!', 466, 1188, 396, 14, '#78350f');
+    a.rect(246, 1110, 440, 110, roTrial ? '#0369a1' : '#fbbf24', 28, '#141026', 4);
+    if (roTrial) a.label(`▶ 친구 설계 [${spec.name}] 도전!`, 466, 1150, 27, '#ffffff', '#141026');
+    else a.counter(`▶ 내 설계 [${spec.name}] 출동!`, 466, 1150, 396, 26, '#141026');
+    a.counter(roTrial ? '친구가 보낸 UJP1 리믹스 플레이 · 왼쪽 [↺ 원래대로]는 공식 복원!' : '우주가 조립한 맵과 코딩 법칙으로 바로 플레이!', 466, 1188, 396, 14, roTrial ? '#e0f2fe' : '#78350f');
+    const sRect = this.studioFocusRect();
+    if (sRect) {
+      const [rx, ry, rw, rh, rr] = sRect;
+      c.strokeStyle = '#fde047';
+      a.rect(rx - 5, ry - 5, rw + 10, rh + 10, 'transparent', rr + 5, '#fde047', 4.5);
+      c.strokeStyle = '#38bdf8';
+      a.rect(rx - 9, ry - 9, rw + 18, rh + 18, 'transparent', rr + 8, '#38bdf8', 2.2);
+    }
+  }
+
+  chapterTabLabels() {
+    return CODE_CHAPTERS.map((ch, idx) =>
+      !canAccessStudioContent(this.profile, 'coding-chapter', idx) ? `🔒 ${ch.short}` : ch.short
+    );
+  }
+
+  customPillSpecs(sc = readStarCode(this.profile)) {
+    const cp = sc.customPuzzle;
+    const trialLocked = getPassStatus(this.profile).restricted;
+    const brushName = AUTHOR_BRUSHES[this.authorBrush]?.name ?? '지형높이';
+    return [
+      trialLocked
+        ? { txt: '🔒 내 문제 출제', bg: '#0f172a', rim: '#475569', col: '#94a3b8' }
+        : { txt: this.authorEditing ? '★ 맵편집 ON' : cp.verified ? '★ 문제 도전 중' : '▶ 출제검증 중', bg: this.authorEditing ? '#be185d' : cp.verified ? '#047857' : '#0369a1', rim: '#fde047', col: '#ffffff' },
+      trialLocked
+        ? { txt: `🔒 도구: ${brushName}`, bg: '#0f172a', rim: '#475569', col: '#94a3b8' }
+        : { txt: `도구: ${brushName}`, bg: '#1e1b4b', rim: '#38bdf8', col: '#ffffff' },
+      trialLocked
+        ? { txt: `🔒 슬롯: ${cp.maxSlots}칸`, bg: '#0f172a', rim: '#475569', col: '#94a3b8' }
+        : { txt: `슬롯제한: ${cp.maxSlots}칸`, bg: '#0f172a', rim: '#f59e0b', col: '#ffffff' },
+      trialLocked
+        ? { txt: '★ 새 코드입력', bg: '#0369a1', rim: '#fde047', col: '#ffffff' }
+        : { txt: cp.verified && !cp.imported ? '★ 출제·코드' : (!this.authorEditing ? '★ 새 코드입력' : '↺ 초안리셋'), bg: cp.verified && !cp.imported ? '#065f46' : (!this.authorEditing ? '#0369a1' : '#334155'), rim: cp.verified && !cp.imported ? '#10b981' : (!this.authorEditing ? '#fde047' : '#64748b'), col: '#ffffff' },
+    ];
+  }
+
+  stagePillLabels(sc = readStarCode(this.profile)) {
+    if (this.customMode) return this.customPillSpecs(sc).map(p => p.txt);
+    const ch = this.stage.chapter;
+    return [0, 1, 2, 3].map((i) => {
+      const sId = ch * 4 + i;
+      const sInfo = PUZZLE_STAGES[sId];
+      const stars = sc.puzzles[sId] ?? 0;
+      return `${sInfo.code} ${sInfo.title} (★ ${stars}/3)`;
+    });
+  }
+
+  primaryRunLabel(sc = readStarCode(this.profile)) {
+    const w = this.world;
+    if (w.status === 'running') return '■ 멈추고 고치기';
+    if (w.status === 'won') {
+      return this.customMode
+        ? (getPassStatus(this.profile).restricted || sc.customPuzzle.imported ? '★ 다른 코드 도전하기 ▶' : '★ 가족에게 출제하기 ▶')
+        : '★ 다음 퍼즐 ▶';
+    }
+    return this.customMode && !sc.customPuzzle.verified ? '▶ 출제 인증 도전!' : '▶ 출발! (코드 실행)';
+  }
+
+  cmdDisplayName(kind) {
+    if (kind === 'sense_blast') return '상자센서';
+    if (kind === 'sense_jump') return '조건센서';
+    return COMMAND_PALETTE.find(p => p.id === kind)?.label ?? String(kind ?? '');
+  }
+
+  puzzleControlSpecs() {
+    const cmds = COMMAND_PALETTE.map((cmd) => {
+      const unlocked = this.isCmdUnlocked(cmd.id);
+      const loopPicking = unlocked && cmd.id === 'loop' && this.openLoopIdx >= 0;
+      const fnPicking = unlocked && cmd.id === 'call_fn' && this.editingFn;
+      const label = !unlocked
+        ? `${cmd.label} (${cmd.minChapter + 1}장부터 해금)`
+        : loopPicking
+          ? `루프닫기 · ${cmd.label} 블록`
+          : fnPicking
+            ? `함수조립 · ${cmd.label} 블록`
+            : `${cmd.label} 명령 블록`;
+      const spec = { label, disabled: String(!unlocked) };
+      if (cmd.id === 'loop' || cmd.id === 'call_fn') spec.pressed = String(Boolean(loopPicking || fnPicking));
+      return spec;
+    });
+    const slots = [0, 1, 2, 3].map((i) => {
+      const locked = i >= this.maxMainSlots;
+      const slot = this.program[i];
+      const label = locked
+        ? `메인 슬롯 ${i + 1} (${this.maxMainSlots}칸 슬롯제한)`
+        : !slot
+          ? `메인 슬롯 ${i + 1} (비어 있음)`
+          : slot.kind === 'loop'
+            ? `메인 슬롯 ${i + 1}: 반복루프 ×${slot.times} (${slot.body.length}/2칸)`
+            : `메인 슬롯 ${i + 1}: ${this.cmdDisplayName(slot.kind)}`;
+      return { label, disabled: String(locked) };
+    });
+    const fnUnlocked = this.isCmdUnlocked('call_fn');
+    const fnToggle = {
+      label: !fnUnlocked
+        ? 'ƒ 마법함수 (3장부터 해금)'
+        : this.editingFn
+          ? '★ ƒ 마법함수 조립 중'
+          : 'ƒ 마법함수 조립 전환',
+      disabled: String(!fnUnlocked),
+      pressed: String(Boolean(fnUnlocked && this.editingFn)),
+    };
+    const fnSlots = [0, 1, 2].map((k) => {
+      const fCmd = this.fnBody[k];
+      const label = !fnUnlocked
+        ? `마법함수 슬롯 ${k + 1} (3장부터 해금)`
+        : fCmd
+          ? `마법함수 슬롯 ${k + 1}: ${this.cmdDisplayName(fCmd)}`
+          : `마법함수 슬롯 ${k + 1} (비어 있음)`;
+      return { label, disabled: String(!fnUnlocked) };
+    });
+    return { cmds, slots, fnToggle, fnSlots };
   }
 
   renderPuzzle() {
@@ -1088,24 +1864,34 @@ export class StarCodeDirector {
     const st = this.stage;
     const w = this.world;
 
-    // 1. 4 Chapter Tabs (#puz-ch-0..3 at y=162, h=46) + 4 Stage Pills (#puz-st-0..3 at y=216, h=48)
+    // 1. 5 Chapter Tabs (#puz-ch-0..4 at x=30+idx*134, y=162, w=126, h=46) + 4 Stage/Authoring Pills (#puz-st-0..3 at y=216, h=48)
+    const chLabels = this.chapterTabLabels();
     CODE_CHAPTERS.forEach((ch, idx) => {
-      const active = st.chapter === idx;
-      const tx = 34 + idx * 166, ty = 162, tw = 154, th = 46;
-      a.rect(tx, ty, tw, th, active ? ch.color : '#1e293b', 15, active ? '#fde047' : '#334155', active ? 3.2 : 2.2);
-      a.label(ch.short, tx + tw * 0.5, ty + 23, 15.5, '#ffffff', '#141026');
+      const active = this.customMode ? idx === 4 : st.chapter === idx;
+      const locked = !canAccessStudioContent(this.profile, 'coding-chapter', idx);
+      const tx = 30 + idx * 134, ty = 162, tw = 126, th = 46;
+      a.rect(tx, ty, tw, th, active ? ch.color : locked ? '#0f172a' : '#1e293b', 14, active ? '#fde047' : '#334155', active ? 3.2 : 2.2);
+      a.label(chLabels[idx], tx + tw * 0.5, ty + 23, 13, active ? '#ffffff' : locked ? '#cbd5e1' : '#ffffff', '#141026');
     });
 
-    for (let i = 0; i < 4; i++) {
-      const sId = st.chapter * 4 + i;
-      const sInfo = PUZZLE_STAGES[sId];
-      const active = this.stageIdx === sId;
-      const stars = sc.puzzles[sId] ?? 0;
-      const tx = 34 + i * 166, ty = 216, tw = 154, th = 48;
-      a.rect(tx, ty, tw, th, active ? '#fef9c3' : stars > 0 ? '#064e3b' : '#0f172a', 15, active ? '#f59e0b' : stars > 0 ? '#10b981' : '#475569', active ? 3.4 : 2.2);
-      a.text(sInfo.code, tx + 42, ty + 24, 16, active ? '#141026' : '#ffffff', 'center', 900);
-      for (let k = 0; k < 3; k++) {
-        a.star(tx + 86 + k * 21, ty + 24, 7.5, k < stars ? '#fbbf24' : '#475569', '#141026', 1.3);
+    if (this.customMode) {
+      this.customPillSpecs(sc).forEach((pl, i) => {
+        const tx = 34 + i * 166, ty = 216, tw = 154, th = 48;
+        a.rect(tx, ty, tw, th, pl.bg, 15, pl.rim, 2.8);
+        a.counter(pl.txt, tx + tw * 0.5, ty + 24, tw - 14, 13.5, pl.col);
+      });
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const sId = st.chapter * 4 + i;
+        const sInfo = PUZZLE_STAGES[sId];
+        const active = this.stageIdx === sId;
+        const stars = sc.puzzles[sId] ?? 0;
+        const tx = 34 + i * 166, ty = 216, tw = 154, th = 48;
+        a.rect(tx, ty, tw, th, active ? '#fef9c3' : stars > 0 ? '#064e3b' : '#0f172a', 15, active ? '#f59e0b' : stars > 0 ? '#10b981' : '#475569', active ? 3.4 : 2.2);
+        a.text(sInfo.code, tx + 42, ty + 24, 16, active ? '#141026' : '#ffffff', 'center', 900);
+        for (let k = 0; k < 3; k++) {
+          a.star(tx + 86 + k * 21, ty + 24, 7.5, k < stars ? '#fbbf24' : '#475569', '#141026', 1.3);
+        }
       }
     }
 
@@ -1216,6 +2002,11 @@ export class StarCodeDirector {
         }
       }
     }
+    if (this.customMode && this.authorEditing && this.authorCursorActive) {
+      const fx = originX + clamp(this.authorCol, 0, 7) * colW;
+      a.rect(fx + 2, vy + 62, colW - 4, vh - 72, '#fde04716', 12, '#fde047', 3.8);
+      a.rect(fx + 6, vy + 66, colW - 12, vh - 80, '#00000000', 9, '#38bdf8', 2);
+    }
 
     // Interpolate Uju's Live Animated Position!
     const prog = this.sim && w.status === 'running' ? clamp(this.sim.stepMs / this.sim.stepDuration, 0, 1) : 1;
@@ -1258,25 +2049,35 @@ export class StarCodeDirector {
 
     // Victory Ribbon inside Viewport!
     if (w.status === 'won') {
-      a.rect(vx + 86, vy + 74, vw - 172, 92, '#065f46f2', 24, '#fde047', 3.8);
+      const trialWon = this.customMode && getPassStatus(this.profile).restricted;
+      a.rect(vx + 64, vy + 70, vw - 128, trialWon ? 104 : 92, '#065f46f2', 24, '#fde047', 3.8);
       for (let k = 0; k < 3; k++) {
-        a.star(316 + k * 44, vy + 104, 15, k < w.earnedStars ? '#fde047' : '#475569', '#141026', 2.2);
+        a.star(316 + k * 44, vy + 98, 15, k < w.earnedStars ? '#fde047' : '#475569', '#141026', 2.2);
       }
-      a.label(`★ ${st.code} 클리어! +${w.earnedCoins} 코인!`, 360, vy + 144, 20, '#ffffff', '#141026');
+      a.label(`★ ${st.code} 클리어! +${w.earnedCoins} 코인!`, 360, vy + 136, 19.5, '#ffffff', '#141026');
+      if (trialWon) a.counter('복수전 문제 출제는 [보호자 센터] 올인원 패스에서 열려요!', 360, vy + 160, vw - 156, 12.5, '#fef08a');
     }
 
     c.restore();
     a.rect(vx, vy, vw, vh, '#00000000', 24, '#141026', 3.6);
 
-    // 3. Visual Icon Command Palette (#puz-cmd-0..6 at x=28+idx*96, y=678, w=88, h=98)
+    // 3. Visual Icon Command Palette (#puz-cmd-0..6 with Fading Scaffolding chapter locks!)
     COMMAND_PALETTE.forEach((cmd, idx) => {
       const bx = 28 + idx * 96, by = 678, bw = 88, bh = 98;
-      const loopPicking = cmd.id === 'loop' && this.openLoopIdx >= 0;
-      const fnPicking = cmd.id === 'call_fn' && this.editingFn;
+      const unlocked = this.isCmdUnlocked(cmd.id);
+      const loopPicking = unlocked && cmd.id === 'loop' && this.openLoopIdx >= 0;
+      const fnPicking = unlocked && cmd.id === 'call_fn' && this.editingFn;
       a.rect(bx + 2, by + 4, bw, bh, '#14102666', 18);
-      a.rect(bx, by, bw, bh, cmd.color, 18, loopPicking || fnPicking ? '#fef08a' : '#141026', loopPicking || fnPicking ? 4.2 : 3);
-      this.drawCmdIcon(cmd.id, bx + bw * 0.5, by + 37, 0.94);
-      a.counter(loopPicking ? '루프닫기' : cmd.label, bx + bw * 0.5, by + 76, bw - 10, 13, '#ffffff');
+      a.rect(bx, by, bw, bh, unlocked ? cmd.color : '#0f172a', 18, loopPicking || fnPicking ? '#fef08a' : unlocked ? '#141026' : '#475569', loopPicking || fnPicking ? 4.2 : 3);
+      if (unlocked) {
+        this.drawCmdIcon(cmd.id, bx + bw * 0.5, by + 33, 0.9);
+        a.rect(bx + 7, by + 63, bw - 14, 24, '#141026', 10);
+        a.counter(loopPicking ? '루프닫기' : cmd.label, bx + bw * 0.5, by + 75, bw - 20, 12.5, loopPicking ? '#fef08a' : '#ffffff');
+      } else {
+        a.label(`${cmd.minChapter + 1}장`, bx + bw * 0.5, by + 34, 16, '#fde047', '#141026');
+        a.rect(bx + 7, by + 63, bw - 14, 24, '#141026', 10);
+        a.counter(cmd.label, bx + bw * 0.5, by + 75, bw - 20, 12, '#cbd5e1');
+      }
     });
 
     // 4A. Main Program Sequence Tray (x=28, y=790, w=440, h=226; #puz-slot-0..3 at x=40+i*106, y=836, w=96, h=164)
@@ -1294,15 +2095,15 @@ export class StarCodeDirector {
       const isOpenLoop = this.openLoopIdx === i;
 
       if (locked) {
-        a.rect(sx, sy, sw, sh, '#090d1f99', 18, '#334155', 2);
-        a.label('×', sx + sw * 0.5, sy + 68, 24, '#475569', '#141026');
-        a.text('슬롯제한', sx + sw * 0.5, sy + 106, 11.5, '#64748b', 'center', 900);
+        a.rect(sx, sy, sw, sh, '#0f172a', 18, '#334155', 2);
+        a.label('×', sx + sw * 0.5, sy + 66, 24, '#cbd5e1', '#141026');
+        a.text('슬롯제한', sx + sw * 0.5, sy + 106, 11.5, '#cbd5e1', 'center', 900);
         continue;
       }
 
       if (!slot) {
         a.rect(sx, sy, sw, sh, '#1e293b88', 18, '#475569', 2.2);
-        a.text(String(i + 1), sx + sw * 0.5, sy + sh * 0.5, 22, '#64748b', 'center', 900);
+        a.text(String(i + 1), sx + sw * 0.5, sy + sh * 0.5, 22, '#94a3b8', 'center', 900);
         continue;
       }
 
@@ -1328,27 +2129,35 @@ export class StarCodeDirector {
       } else {
         const cInfo = COMMAND_PALETTE.find(p => p.id === slot.kind) ?? { label: '상자센서', color: '#f97316' };
         a.rect(sx, sy + 18, sw, sh - 36, cInfo.color, 18, runningHere ? '#fde047' : '#141026', runningHere ? 4.4 : 3);
-        this.drawCmdIcon(slot.kind, sx + sw * 0.5, sy + 64, 1.05);
-        const lbl = slot.kind === 'sense_blast' ? '상자센서' : cInfo.label;
-        a.counter(lbl, sx + sw * 0.5, sy + 114, sw - 12, 13, '#ffffff');
+        this.drawCmdIcon(slot.kind, sx + sw * 0.5, sy + 60, 1.02);
+        const lbl = this.cmdDisplayName(slot.kind);
+        a.rect(sx + 9, sy + 101, sw - 18, 25, '#141026', 10);
+        a.counter(lbl, sx + sw * 0.5, sy + 113.5, sw - 24, 12.5, '#ffffff');
       }
     }
 
-    // 4B. ƒ Subroutine Definition Deck (x=480, y=790, w=212, h=226; #puz-fn-toggle + #puz-fn-0..2)
-    a.rect(480, 790, 212, 226, '#1e1b4be8', 22, this.editingFn ? '#fde047' : '#f97316', this.editingFn ? 4 : 3);
-    a.rect(488, 798, 196, 32, this.editingFn ? '#f97316' : '#312e81', 12, '#141026', 2);
-    a.counter(this.editingFn ? '★ ƒ 조립 중 (위에서 선택)' : 'ƒ 마법함수 (탭하여 조립)', 586, 814, 184, 12, '#ffffff');
+    // 4B. ƒ Subroutine Definition Deck (x=480, y=790, w=212, h=226; unlocked from Chapter 3!)
+    const fnUnlocked = this.isCmdUnlocked('call_fn');
+    a.rect(480, 790, 212, 226, fnUnlocked ? '#1e1b4be8' : '#0f172acc', 22, this.editingFn ? '#fde047' : fnUnlocked ? '#f97316' : '#334155', this.editingFn ? 4 : 3);
+    a.rect(488, 798, 196, 32, !fnUnlocked ? '#1e293b' : this.editingFn ? '#f97316' : '#312e81', 12, '#141026', 2);
+    a.counter(!fnUnlocked ? 'ƒ 마법함수 (3장부터 해금)' : this.editingFn ? '★ ƒ 조립 중 (위에서 선택)' : 'ƒ 마법함수 (탭하여 조립)', 586, 814, 184, 12, fnUnlocked ? '#ffffff' : '#cbd5e1');
 
     for (let k = 0; k < 3; k++) {
       const fx = 490 + k * 66, fy = 842, fw = 60, fh = 156;
+      if (!fnUnlocked) {
+        a.rect(fx, fy + 14, fw, fh - 28, '#0f172a', 14, '#334155', 1.8);
+        a.text('3장', fx + fw * 0.5, fy + fh * 0.5, 13, '#cbd5e1', 'center', 900);
+        continue;
+      }
       const fCmd = this.fnBody[k];
       const fnRunning = w.status === 'running' && w.activeFnIdx === k;
       if (fCmd) {
         const fInfo = COMMAND_PALETTE.find(p => p.id === fCmd) ?? { label: '상자', color: '#ea580c' };
         a.rect(fx, fy + 10, fw, fh - 20, fInfo.color, 15, fnRunning ? '#fde047' : '#141026', fnRunning ? 4 : 2.6);
-        this.drawCmdIcon(fCmd, fx + fw * 0.5, fy + 62, 0.85);
+        this.drawCmdIcon(fCmd, fx + fw * 0.5, fy + 58, 0.82);
         const fLbl = fCmd === 'sense_blast' ? '?★' : fCmd === 'sense_jump' ? '?⤴' : fInfo.label;
-        a.counter(fLbl, fx + fw * 0.5, fy + 114, fw - 8, 11.5, '#ffffff');
+        a.rect(fx + 5, fy + 101, fw - 10, 22, '#141026', 8);
+        a.counter(fLbl, fx + fw * 0.5, fy + 112, fw - 14, 11, '#ffffff');
       } else {
         a.rect(fx, fy + 14, fw, fh - 28, '#0f172a88', 14, this.editingFn ? '#fde047aa' : '#6366f188', 2);
         a.text('+', fx + fw * 0.5, fy + fh * 0.5, 22, this.editingFn ? '#fde047' : '#818cf8', 'center', 900);
@@ -1362,26 +2171,53 @@ export class StarCodeDirector {
     a.rect(192, 1030, 146, 92, '#475569', 22, '#141026', 3.2);
     a.label('↺ 비우기', 265, 1076, 19, '#ffffff', '#141026');
 
-    const runCol = w.status === 'running' ? '#ef4444' : w.status === 'won' ? '#10b981' : '#fbbf24';
-    const runTxt = w.status === 'running' ? '■ 멈추고 고치기' : w.status === 'won' ? '★ 다음 퍼즐 ▶' : '▶ 출발! (코드 실행)';
+    const isGoldRun = w.status !== 'running' && w.status !== 'won';
+    const runCol = w.status === 'running' ? '#be123c' : w.status === 'won' ? '#047857' : '#fbbf24';
+    const runTxt = this.primaryRunLabel(sc);
     a.rect(353, 1035, 336, 92, '#14102688', 24);
     a.rect(350, 1030, 336, 92, runCol, 24, '#141026', 3.8);
-    a.label(runTxt, 518, 1076, 24, '#ffffff', '#141026');
+    if (isGoldRun) a.counter(runTxt, 518, 1076, 304, 23.5, '#141026');
+    else a.label(runTxt, 518, 1076, 23.5, '#ffffff', '#141026');
 
     // Non-Spoiler Observation Banner + Progressive Thinking Clue Button (#puz-hint at x=544, y=1147, w=132, h=62)
-    const showClue = this.clueOpen && this.attempts >= 2;
-    a.rect(34, 1138, 652, 80, showClue ? '#fef3c7' : '#fffdf9', 20, showClue ? '#d97706' : '#f59e0b', 3);
-    drawSpriteFit(c, 'buddy_pico', 72, 1178, 50);
-    const bannerTxt = this.clueLockedMs > 0
-      ? `직접 ${2 - this.attempts}번 더 실행하며 실험해 보면 생각 단서가 열려요! (${this.attempts}/2)`
-      : showClue
-        ? `★ 실마리: ${st.clue}`
-        : st.tip;
-    a.counter(bannerTxt, 108, 1178, 424, 14, showClue ? '#92400e' : '#0f172a', 'left');
+    const activePet = getActivePet(this.profile);
+    const reqTries = activePet === 'coco' ? 1 : 2;
+    const showClue = this.clueOpen;
+    const won = w.status === 'won';
+    const upsell = this.isPassUpsellActive();
+    a.rect(34, 1138, 652, 80, this.passNoticeMs > 0 || showClue ? '#fef3c7' : won ? '#ecfdf5' : '#fffdf9', 20, upsell || won ? '#10b981' : showClue ? '#d97706' : '#f59e0b', 3);
+    if (activePet && activePet !== 'none') drawCompanionPet(c, activePet, 72, 1178, this.time, 0.7);
+    else drawSpriteFit(c, 'buddy_pico', 72, 1178, 50);
+    const bannerTxt = this.passNoticeMs > 0
+      ? '★ 심화 챕터와 출제 연구소는 오른쪽 [🔒 패스 해금]에서 보호자 확인 후 열려요!'
+      : this.clueLockedMs > 0
+        ? `직접 ${Math.max(1, reqTries - this.attempts)}번 더 실행하며 실험해 보면 생각 단서가 열려요! (${this.attempts}/${reqTries})`
+        : showClue
+          ? `★ 실마리: ${st.clue}`
+          : won
+            ? this.buildSolvedReflection()
+            : st.tip;
+    a.counter(bannerTxt, 108, 1178, 424, 14, showClue ? '#92400e' : won && this.passNoticeMs <= 0 ? '#065f46' : '#0f172a', 'left');
 
-    const canClue = this.attempts >= 2;
-    a.rect(544, 1147, 132, 62, canClue ? (showClue ? '#0284c7' : '#f59e0b') : '#475569', 16, '#141026', 2.6);
-    a.label(canClue ? (showClue ? '미션 보기' : '? 생각단서') : `단서 ${this.attempts}/2`, 610, 1178, 15.5, '#ffffff', '#141026');
+    const canClue = upsell || won || this.customMode || showClue || this.attempts >= reqTries;
+    const hBg = upsell ? '#047857' : won ? (showClue ? '#0369a1' : '#047857') : canClue ? (showClue ? '#0369a1' : '#b45309') : '#475569';
+    const hLbl = upsell
+      ? '🔒 패스 해금'
+      : won
+        ? (showClue ? '회고 보기' : '★ 원리 보기')
+        : canClue ? (showClue ? '미션 보기' : '? 생각단서') : `단서 ${this.attempts}/${reqTries}`;
+    a.rect(544, 1147, 132, 62, hBg, 16, '#141026', 2.6);
+    a.label(hLbl, 610, 1178, 15.5, '#ffffff', '#141026');
+    if (this.puzCursorActive && !(this.customMode && this.authorEditing)) {
+      const pRect = this.puzFocusRect(this.focusedPuzzleAction());
+      if (pRect) {
+        const [rx, ry, rw, rh, rr] = pRect;
+        c.strokeStyle = '#fde047';
+        a.rect(rx - 5, ry - 5, rw + 10, rh + 10, 'transparent', rr + 5, '#fde047', 4.5);
+        c.strokeStyle = '#38bdf8';
+        a.rect(rx - 9, ry - 9, rw + 18, rh + 18, 'transparent', rr + 8, '#38bdf8', 2.2);
+      }
+    }
   }
 
   render() {
@@ -1407,6 +2243,10 @@ export class StarCodeDirector {
       currentMod: sc.mods[this.targetGame],
       stageIdx: this.stageIdx,
       stageCode: this.stage.code,
+      customMode: this.customMode,
+      authorEditing: this.authorEditing,
+      customVerified: sc.customPuzzle.verified,
+      customVerifiedPar: sc.customPuzzle.verifiedPar,
       maxSlots: this.maxMainSlots,
       programLength: this.program.length,
       fnLength: this.fnBody.length,

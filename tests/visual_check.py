@@ -50,9 +50,10 @@ with ArcadeBrowser() as h:
     h.advance(1000);h.capture('visual-space');assert h.state()['visual']['sky']['night']>.99
     report['checks'].append('all four situations and both answer outcomes, bridge construction, chest reward, space reached through real play')
     h.page.emulate_media(reduced_motion='reduce');h.advance(32);assert h.state()['visual']['reducedMotion']
+    if h.dismiss_burst():h.advance(32)
     h.climb();h.advance(48);assert h.state()['visual']['pose']['lift']==0
     report['checks'].append('live reduced-motion change preserves stair input and suppresses hop lift')
     assert not h.errors and not h.failures,(h.errors,h.failures)
     report['errors']=h.errors
-(OUTPUT/'visual-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+(OUTPUT/'visual-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)

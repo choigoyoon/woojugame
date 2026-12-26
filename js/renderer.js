@@ -2,6 +2,7 @@ import { ACTION, CONFIG, MODE } from './config.js';
 import { Art } from './art.js';
 import { AVATAR_PALETTE } from './profile.js';
 import { drawBg, ensureSprites, spritesReady } from './sprites.js';
+import { CHEST_TIERS, isJackpotStep } from './game.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -19,6 +20,65 @@ export function advanceSpring(body, target, ms, frequency, damping) {
   const velocity = body.velocity;
   body.value = target + decay * (offset * cos + (velocity + damping * frequency * offset) / w * sin);
   body.velocity = decay * (velocity * cos - (damping * frequency * velocity + frequency * frequency * offset) / w * sin);
+}
+
+export function stairsControlSpec(mode, action) {
+  const isTurn = action === ACTION.TURN;
+  if (mode === MODE.BRAKE_HOLD) {
+    return {
+      blocked: true,
+      faceKey: 'hold',
+      baseShadow: '#0f172a',
+      worstBg: '#1e293b',
+      topColor: '#1e293b',
+      botColor: '#0f172a',
+      rimColor: '#ff657d',
+      fg: '#fde047',
+      label: '! 멈춰! 충전중',
+      ariaLabel: '! 멈춰! 부스터 충전 중 (탭하지 않고 기다리기)',
+    };
+  }
+  if (![MODE.PLAYING, MODE.BRAKE_WARNING].includes(mode)) {
+    const auto = mode === MODE.AUTO_CLIMB;
+    return {
+      blocked: true,
+      faceKey: auto ? 'auto' : 'wait',
+      baseShadow: '#1e293b',
+      worstBg: '#334155',
+      topColor: '#334155',
+      botColor: '#1e293b',
+      rimColor: '#0b132b',
+      fg: '#f8fafc',
+      label: auto ? '★ 부스터 상승' : '잠시 대기',
+      ariaLabel: auto ? '스타 부스터 자동 상승 중' : '자세 회복 대기 중',
+    };
+  }
+  if (isTurn) {
+    return {
+      blocked: false,
+      faceKey: 'play',
+      baseShadow: '#3b0764',
+      worstBg: '#6d28d9',
+      topColor: '#6d28d9',
+      botColor: '#4c1d95',
+      rimColor: '#0b132b',
+      fg: '#ffffff',
+      label: '방향전환 오르기',
+      ariaLabel: '방향 바꾸며 한 계단 오르기',
+    };
+  }
+  return {
+    blocked: false,
+    faceKey: 'play',
+    baseShadow: '#b45309',
+    worstBg: '#f59e0b',
+    topColor: '#fbbf24',
+    botColor: '#f59e0b',
+    rimColor: '#0b132b',
+    fg: '#0b132b',
+    label: '그대로 오르기',
+    ariaLabel: '바라보는 방향으로 한 계단 오르기',
+  };
 }
 
 export function skyForStep(step) {
@@ -56,12 +116,19 @@ export class Renderer {
     this.press = { turn: 0, climb: 0 };
     this.buttons = { turn: spring(), climb: spring() };
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.motionMedia = preference;
     this.reducedMotion = preference.matches;
     preference.addEventListener?.('change', (event) => { this.reducedMotion = event.matches; });
     this.particles = Array.from({ length: CONFIG.motion.particleCount }, () => ({ life: 0 }));
     this.popups = Array.from({ length: CONFIG.motion.popupCount }, () => ({ life: 0 }));
     this.ripples = Array.from({ length: CONFIG.motion.rippleCount }, () => ({ life: 0 }));
+    this.bolts = Array.from({ length: 6 }, () => ({ life: 0, maxLife: 240, color: '#00f5d4', pts: [] }));
+    this.shards = Array.from({ length: 28 }, () => ({ life: 0 }));
+    this.waves = Array.from({ length: 8 }, () => ({ life: 0 }));
     this.particleCursor = 0; this.popupCursor = 0; this.rippleCursor = 0;
+    this.boltCursor = 0; this.shardCursor = 0; this.waveCursor = 0;
+    this.banner = { text: '', sub: '', color: '#fde047', life: 0, maxLife: 1050 };
+    this.chestShakeMs = 0;
     this.clouds = Array.from({ length: 9 }, (_, i) => ({
       x: (i * 263 + 25) % 1040 - 160, y: (i * 197 + 240) % 1050,
       scale: 0.65 + i % 3 * 0.36, depth: 0.06 + i % 3 * 0.08, speed: 6 + i % 3 * 4,
@@ -108,18 +175,46 @@ export class Renderer {
         duration: event.intervalMs > 0 ? clamp(event.intervalMs * CONFIG.motion.hopCadenceRatio, CONFIG.motion.minHopMs, CONFIG.motion.hopMs) : CONFIG.motion.hopMs,
       });
       this.body.value *= 0.3; this.body.velocity = 0;
-      this.burst(this.pose.x, this.pose.y, CONFIG.motion.particlesPerJump, false);
-      if (event.bonus) {
+      const fStage = event.feverStage ?? 0;
+      this.burst(this.pose.x, this.pose.y, CONFIG.motion.particlesPerJump + fStage * 4, fStage >= 2);
+      this.spawnWave(event.x, event.y, event.jackpot ? '#fde047' : fStage >= 2 ? '#ff2a6d' : fStage >= 1 ? '#00f5d4' : '#ffffff88', event.jackpot ? 155 : 88 + fStage * 22);
+      if (fStage >= 1 || event.jackpot || (this.game.state.supernovaMs ?? 0) > 0) {
+        this.spawnBolt(event.x, event.y, event.jackpot || fStage >= 3 ? '#fde047' : fStage === 2 ? '#fb7185' : '#00f5d4');
+        this.spawnShards(event.x, event.y, event.jackpot ? 10 : 3 + fStage * 2, event.jackpot ? '#fde047' : '#ff2a6d', '#00f5d4');
+        this.shake = Math.max(this.shake, CONFIG.motion.shakeMs * (event.jackpot ? 1.25 : 0.42 + fStage * 0.24));
+      }
+      if (event.jackpot) {
+        this.aura = CONFIG.motion.auraMs;
+        this.burst(event.x, event.y - 90, CONFIG.motion.particlesPerCombo + 10, true);
+        this.flashBanner(`★×5 대박 발판 폭발!! +${CONFIG.rules.stepCoins + event.bonus}`, '#fde047', '게이지 풀충전 & 대박 보너스!', 1050);
+      } else if (event.awakened === 1) {
+        this.aura = CONFIG.motion.auraMs;
+        this.flashBanner('★ 5콤보 썬더 각성!!', '#00f5d4', '번개 타격 발동!', 980);
+      } else if (event.awakened === 2) {
+        this.aura = CONFIG.motion.auraMs;
+        this.burst(event.x, event.y - 110, CONFIG.motion.particlesPerCombo, true);
+        this.flashBanner('★★ 12콤보 블레이즈 폭주!!', '#fb923c', '화염 날개 + 발판 파쇄!', 1100);
+      } else if (event.awakened === 3) {
+        this.aura = CONFIG.motion.auraMs;
+        this.burst(event.x, event.y - 120, CONFIG.motion.particlesPerCombo + 12, true);
+        this.flashBanner('★★★ 20콤보 초신성 메카 폭주!!', '#fde047', '매 계단 +2 추가 코인 폭발!', 1250);
+      } else if (event.bonus) {
         this.aura = CONFIG.motion.auraMs;
         this.burst(this.pose.x, this.pose.y - 130, CONFIG.motion.particlesPerCombo, true);
       }
       if (!event.auto) {
         const popup = this.popups[this.popupCursor++ % this.popups.length];
-        Object.assign(popup, { x: event.x, y: event.y - 240, life: CONFIG.motion.popupLifeMs, bonus: event.bonus });
+        Object.assign(popup, { x: event.x, y: event.y - 240, life: CONFIG.motion.popupLifeMs, bonus: event.bonus, jackpot: Boolean(event.jackpot) });
       }
     }
     if (event.type === 'brake-win') { this.aura = CONFIG.motion.auraMs; this.burst(this.pose.x, this.pose.y - 130, CONFIG.motion.particlesPerCombo, true); }
     if (event.type === 'stumble') { this.shake = CONFIG.motion.shakeMs; this.aura = 0; }
+    if (event.type === 'collapse') {
+      this.shake = CONFIG.motion.shakeMs * 1.4;
+      this.aura = 0;
+      this.syncPose();
+      this.burst(this.pose.x, this.pose.y - 40, 32, false);
+    }
   }
 
   burst(x, y, count, gold) {
@@ -138,6 +233,7 @@ export class Renderer {
   }
 
   update(delta, input) {
+    if (this.motionMedia) this.reducedMotion = this.motionMedia.matches;
     const dt = Math.max(0, delta);
     const m = CONFIG.motion;
     this.time += dt;
@@ -189,7 +285,76 @@ export class Renderer {
     }
     for (const popup of this.popups) if (popup.life > 0) { popup.life = Math.max(0, popup.life - dt); popup.y -= dt * 0.05; }
     for (const ripple of this.ripples) ripple.life = Math.max(0, ripple.life - dt);
+    for (const bolt of this.bolts) bolt.life = Math.max(0, bolt.life - dt);
+    for (const wave of this.waves) wave.life = Math.max(0, wave.life - dt);
+    for (const shard of this.shards) {
+      if (shard.life <= 0) continue;
+      shard.life = Math.max(0, shard.life - dt);
+      shard.x += shard.vx * dt / 1000;
+      shard.y += shard.vy * dt / 1000;
+      shard.vy += 1280 * dt / 1000;
+      shard.rot += shard.spin * dt / 1000;
+    }
+    this.banner.life = Math.max(0, this.banner.life - dt);
+    this.chestShakeMs = Math.max(0, this.chestShakeMs - dt);
     return landing;
+  }
+
+  flashBanner(text, color = '#fde047', sub = '', ms = 1050) {
+    this.banner = { text, sub, color, life: ms, maxLife: ms };
+  }
+
+  spawnWave(x, y, color = '#00f5d4', maxR = 110) {
+    if (this.reducedMotion) return;
+    const w = this.waves[this.waveCursor++ % this.waves.length];
+    Object.assign(w, { x, y, color, maxR, life: 260, maxLife: 260 });
+  }
+
+  spawnBolt(x, y, color = '#00f5d4') {
+    if (this.reducedMotion) return;
+    const b = this.bolts[this.boltCursor++ % this.bolts.length];
+    const pts = [[x + (Math.random() - 0.5) * 90, y - 420]];
+    for (let i = 1; i <= 4; i += 1) {
+      pts.push([x + (i === 4 ? 0 : (Math.random() - 0.5) * 68), y - 420 + i * 105]);
+    }
+    Object.assign(b, { color, pts, life: 210, maxLife: 210 });
+  }
+
+  spawnShards(x, y, count = 6, colA = '#ff2a6d', colB = '#fde047') {
+    if (this.reducedMotion) return;
+    for (let i = 0; i < count; i += 1) {
+      const sh = this.shards[this.shardCursor++ % this.shards.length];
+      const ang = -Math.PI * (0.12 + Math.random() * 0.76);
+      const spd = 190 + Math.random() * 260;
+      Object.assign(sh, {
+        x: x + (Math.random() - 0.5) * 76,
+        y: y + 6,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        w: 9 + Math.random() * 9,
+        h: 6 + Math.random() * 7,
+        rot: Math.random() * TAU,
+        spin: (Math.random() - 0.5) * 16,
+        color: i % 2 === 0 ? colA : colB,
+        life: 440,
+      });
+    }
+  }
+
+  triggerSupernova() {
+    this.aura = CONFIG.motion.auraMs * 1.6;
+    this.shake = CONFIG.motion.shakeMs * 1.6;
+    this.flashBanner('★★★ 15층 초신성 레이저 폭격!!', '#fde047', '정답 각성 · 15계단 초광속 무적 돌파!', 1800);
+    this.burst(this.pose.x, this.pose.y - 80, 28, true);
+  }
+
+  onChestEvent(ev) {
+    if (!ev) return;
+    this.chestShakeMs = ev.opened ? 640 : 340;
+    this.shake = Math.max(this.shake, CONFIG.motion.shakeMs * (ev.opened ? 1.5 : ev.upgraded ? 1.05 : 0.65));
+    if (ev.opened || ev.upgraded) {
+      this.burst(360, this.game.current.y - 520, ev.opened ? 32 : 16, true);
+    }
   }
 
   snapshot() {
@@ -200,7 +365,7 @@ export class Renderer {
       tileSprings: this.tiles.size, auraMs: this.aura, sky: skyForStep(-this.cameraY / CONFIG.stairs.stepY),
       buttons: { turn: this.buttons.turn.value, climb: this.buttons.climb.value },
       ripples: this.ripples.filter((ripple) => ripple.life > 0).map((ripple) => ({ ...ripple })),
-      reducedMotion: this.reducedMotion,
+      reducedMotion: this.motionMedia ? (this.reducedMotion = this.motionMedia.matches) : this.reducedMotion,
     };
   }
 
@@ -360,15 +525,27 @@ export class Renderer {
     const bridgeGate = step.id > 0 && step.id % CONFIG.puzzle.everySteps === 0;
     const milestone = step.id > 0 && step.id % 10 === 0;
     // Stepping on a block permanently transforms it from a cool cyan/indigo brick into a lit golden power block!
+    const jackpotTile = isJackpotStep(step.id);
     const palette = bridgeGate ? ['#fff199', '#f2a93b', '#ad5d28']
+      : jackpotTile ? ['#fef08a', '#ff2a6d', '#9f1239']
       : stepped || milestone ? ['#ffe888', '#e5aa47', '#ad7135']
       : step.id % 4 === 0 ? ['#c7bdff', '#9376dc', '#6559b0'] : ['#a9f6e6', '#4ebebc', '#318f9f'];
+    if (jackpotTile && !this.reducedMotion) {
+      const pulseR = 92 + Math.sin(this.time / 130 + step.id) * 10;
+      this.ctx.save();
+      this.ctx.globalAlpha = 0.34;
+      this.ellipse(x, y + 6, pulseR, 30, '#ff2a6d');
+      this.ctx.restore();
+    }
     this.cachedLayer('tile:'+palette[0]+':'+next+':'+stepped,x,y,[-110,-50,220,155],()=>this.platformBody(0,0,palette,next,stepped));
     if (bridgeGate) {
       this.rect(x - 66, y - 74, 132, 30, '#133154e6', 11, '#ffe885');
       this.text('★ ' + step.id + '층 등대 다리', x, y - 59, 15, '#fff3b0', 'center');
+    } else if (jackpotTile && step.id >= state.step) {
+      this.rect(x - 54, y - 68, 108, 28, '#881337f5', 12, '#fde047');
+      this.text('★×5 대박!', x, y - 54, 14.5, '#fde047', 'center', 900);
     } else if (milestone && step.id !== state.step) {
-      this.rect(x - 36, y - 62, 72, 24, '#163458cc', 9, '#ffd87588');
+      this.rect(x - 36, y - 62, 72, 24, '#163458eb', 9, '#ffd87588');
       this.text(step.id + '층', x, y - 50, 14, '#ffe89c', 'center');
     } else if (step.id > state.step && step.id <= state.step + 6) {
       const bob = this.reducedMotion ? 0 : Math.sin(this.time / 330 + step.id) * 4;
@@ -460,6 +637,21 @@ export class Renderer {
       });
       c.restore();
     }
+    const fStage = this.game.feverStage ?? 0;
+    if (fStage >= 1 && !this.reducedMotion) {
+      c.save();
+      const ringCol = fStage >= 3 ? '#fde047' : fStage === 2 ? '#ff2a6d' : '#00f5d4';
+      c.strokeStyle = ringCol; c.lineWidth = 3.5 + fStage; c.globalAlpha = 0.72;
+      c.beginPath(); c.ellipse(x, sy - lift - 82, 74 + Math.sin(this.time / 80) * 8, 96, 0, 0, TAU); c.stroke();
+      if (fStage >= 2) {
+        const wingBeat = Math.sin(this.time / 70) * 14;
+        this.polygon([[x - 18, sy - lift - 96], [x - 118, sy - lift - 164 + wingBeat], [x - 84, sy - lift - 72]], '#ff2a6d', '#0b132b', 3);
+        this.polygon([[x + 18, sy - lift - 96], [x + 118, sy - lift - 164 + wingBeat], [x + 84, sy - lift - 72]], '#ff2a6d', '#0b132b', 3);
+        this.polygon([[x - 20, sy - lift - 96], [x - 90, sy - lift - 142 + wingBeat], [x - 64, sy - lift - 78]], '#fde047');
+        this.polygon([[x + 20, sy - lift - 96], [x + 90, sy - lift - 142 + wingBeat], [x + 64, sy - lift - 78]], '#fde047');
+      }
+      c.restore();
+    }
     c.save(); c.translate(x, sy - lift + breath);
     this.art.toy(0, 0, 1.32, {
       time: this.time,
@@ -484,8 +676,20 @@ export class Renderer {
   }
 
   hud() {
-    // Infinite Stairs (무한의 계단) Minimalist Open-Sky HUD (No giant dark-navy boxes covering the top of the sky!)
+    // Infinite Stairs (무한의 계단) Minimalist Open-Sky HUD + Live Depleting Time/Stamina Urgency Gauge!
     const c = this.ctx; const { state } = this.game;
+    const gauge = clamp(state.gauge ?? 1, 0, 1);
+    const urgent = state.step > 0 && gauge < 0.30;
+    const warn = state.step > 0 && gauge < 0.56;
+    if (urgent && state.mode === MODE.PLAYING) {
+      const pulse = this.reducedMotion ? 0.24 : 0.16 + Math.abs(Math.sin(this.time / 140)) * 0.22;
+      c.save();
+      c.strokeStyle = '#ff2a6d';
+      c.globalAlpha = pulse;
+      c.lineWidth = 18;
+      c.strokeRect(9, 9, 702, 1262);
+      c.restore();
+    }
     // Floating Top-Right Coin Pill
     this.rect(532, 26, 164, 58, '#0b132b', 29);
     this.rect(535, 29, 158, 52, '#1e293b', 26, '#ffbe0b');
@@ -493,17 +697,45 @@ export class Renderer {
     const coins = this.game.wallet?.coins ?? state.coins;
     this.art.counter(coins, 634, 56, 92, 26, '#ffbe0b');
     // Giant Floating Outlined Floor Counter in Top-Center Sky
-    this.art.label(state.step + '층', 360, 88, state.step > 9999 ? 46 : 64, '#ffffff', '#0b132b');
+    this.art.label(state.step + '층', 360, 78, state.step > 9999 ? 46 : 60, '#ffffff', '#0b132b');
+
+    // Live Infinite-Stairs Urgency / Stamina Bar (drains faster at higher floors, refills on every step!)
+    const barCol = urgent ? '#ff2a6d' : warn ? '#fbbf24' : '#00f5d4';
+    const rimCol = urgent ? '#ff2a6d' : '#ffbe0b';
+    this.art.rect(170, 118, 380, 26, '#0b132b', 13, rimCol, urgent ? 3.5 : 2.6);
+    const fillW = Math.max(14, Math.round(370 * gauge));
+    this.art.rect(175, 123, fillW, 16, barCol, 8);
+    this.art.rect(178, 125, Math.max(8, fillW - 6), 5, '#ffffff66', 2.5);
+
     const bridgeLeft = Math.max(0, state.nextPuzzle - state.step);
-    const bridgeProgress = clamp(1 - bridgeLeft / CONFIG.puzzle.everySteps, 0, 1);
-    this.rect(228, 134, 264, 16, '#0b132b', 8);
-    this.rect(232, 137, Math.max(12, 256 * bridgeProgress), 10, state.step >= CONFIG.sky.stratosphereStep ? '#ffbe0b' : '#00f5d4', 5);
-    if (state.combo > 1) {
-      c.save(); c.translate(360, 182);
+    const subTxt = urgent
+      ? '! 발판 붕괴 임박! 빠르게 오르세요!'
+      : state.step === 0
+        ? '★ 첫 발을 디디면 시간 게이지 출발!'
+        : `등대 다리까지 ${bridgeLeft}층 · 빠를수록 충전!`;
+    this.art.rect(198, 150, 324, 24, urgent ? '#881337f2' : '#0b132be6', 12, urgent ? '#fda4af' : '#38bdf866', 1.8);
+    this.art.counter(subTxt, 360, 162, 304, 12.5, urgent ? '#fef08a' : '#e0f2fe');
+
+    const verdictOpen = state.mode !== MODE.PUZZLE && state.step === 0 && Boolean(this.game.lastCompletedRound && !this.game.lastCompletedRound.reaction && !this.game.lastCompletedRound.retried);
+    if ((state.collapseBannerMs ?? 0) > 0 && !verdictOpen) {
+      this.art.rect(144, 234, 432, 54, '#881337f5', 22, '#fde047', 3.4);
+      this.art.label('! 시간 초과! 발판 무너짐 · 0층 재출발!', 360, 261, 20.5, '#ffffff', '#0b132b');
+    } else if (!verdictOpen && state.mode !== MODE.AUTO_CLIMB && this.banner.life > 0) {
+      const popScale = this.reducedMotion ? 1 : 1 + Math.sin(Math.min(1, (this.banner.maxLife - this.banner.life) / 180) * Math.PI) * 0.1;
+      c.save(); c.translate(360, 224); c.scale(popScale, popScale);
+      this.art.rect(-238, -32, 476, this.banner.sub ? 68 : 52, '#0b132bf0', 22, this.banner.color, 3.4);
+      this.art.label(this.banner.text, 0, this.banner.sub ? -9 : 0, 23, this.banner.color, '#0b132b');
+      if (this.banner.sub) this.art.counter(this.banner.sub, 0, 19, 436, 13.5, '#ffffff');
+      c.restore();
+    } else if (!verdictOpen && state.combo > 1) {
+      const fStage = this.game.feverStage ?? 0;
+      const tag = fStage >= 3 ? '★★★ 초신성 폭주 ×' : fStage === 2 ? '★★ 블레이즈 ×' : fStage === 1 ? '★ 썬더 ×' : '★ 콤보 ×';
+      const col = fStage >= 3 ? '#fde047' : fStage === 2 ? '#fb923c' : fStage === 1 ? '#00f5d4' : '#ffbe0b';
+      c.save(); c.translate(360, 198);
       const elapsed = CONFIG.motion.auraMs - this.aura;
-      const pulse = !this.reducedMotion && this.aura > 0 && elapsed < 300 ? 1 + Math.sin(elapsed / 300 * Math.PI) * 0.12 : 1;
+      const pulse = !this.reducedMotion && this.aura > 0 && elapsed < 300 ? 1 + Math.sin(elapsed / 300 * Math.PI) * 0.14 : 1;
       c.scale(pulse, pulse);
-      this.art.label('★ 콤보 ×' + state.combo, 0, 0, 26, '#ffbe0b', '#0b132b');
+      this.art.label(tag + state.combo, 0, 0, fStage >= 2 ? 29 : 26, col, '#0b132b');
       c.restore();
     }
   }
@@ -516,17 +748,17 @@ export class Renderer {
     const fade = c.createLinearGradient(0, top - 40, 0, top + 40);
     fade.addColorStop(0, '#16294d00'); fade.addColorStop(1, '#16294df5');
     c.fillStyle = fade; c.fillRect(0, top - 40, 720, 322);
-    const blocked = ![MODE.PLAYING, MODE.BRAKE_WARNING].includes(this.game.state.mode);
+    const stMode = this.game.state.mode;
     for (const [i, action] of [ACTION.TURN, ACTION.CLIMB].entries()) {
       const x = 24 + i * 360;
       const depth = clamp(this.buttons[action].value, -3, 18) * (this.reducedMotion ? 0.35 : 1);
       const y = top + 25 + depth;
-      const colors = blocked ? ['#a6b7d1', '#788aa7', '#4a607f'] : i === 0 ? ['#b4a0ff', '#8f68ea', '#503c91'] : ['#ffdf84', '#ffb54c', '#a46232'];
-      this.cachedLayer('button-base:'+colors[2],x,top+36,[-6,0,324,222],()=>{
+      const spec = stairsControlSpec(stMode, action);
+      this.cachedLayer('button-base:'+spec.baseShadow,x,top+36,[-6,0,324,222],()=>{
         this.rect(-4,2,320,218,'#0b1b35',100,'#92b5e329');
-        this.rect(0,0,312,199,colors[2],96);
+        this.rect(0,0,312,199,spec.baseShadow,96);
       });
-      this.cachedLayer('button-face:'+action+':'+colors[0],x,y,[-2,-2,316,194],()=>this.buttonFace(action,colors));
+      this.cachedLayer('button-face:'+action+':'+spec.faceKey,x,y,[-2,-2,316,194],()=>this.buttonFace(action,spec));
       c.save(); c.beginPath(); c.roundRect(x + 4, y + 4, 304, 182, 90); c.clip();
       for (const ripple of this.ripples) {
         if (ripple.action !== action || ripple.life <= 0) continue;
@@ -543,43 +775,64 @@ export class Renderer {
     this.rect(302, 1254, 116, 5, '#7593b04a', 3);
   }
 
-  buttonFace(action,colors) {
-    // Commercial Brawl-Arcade Bevelled Tactile Trigger Button with Thick #0b132b Outline
-    const c=this.ctx,fill=c.createLinearGradient(0,0,0,190);
-    const topC=action===ACTION.TURN?'#7209b7':'#ff9f1c';
-    const botC=action===ACTION.TURN?'#3a0ca3':'#e85d04';
-    fill.addColorStop(0,topC);fill.addColorStop(1,botC);
-    this.rect(0,0,312,188,fill,42,'#0b132b');
-    this.rect(8,8,296,74,'#ffffff24',32);
-    c.save(); c.translate(156,82);
-    if (action === ACTION.TURN) {
-      this.arrow(-8, -14, -1, 1.25, '#0b132b'); this.arrow(8, 22, 1, 1.25, '#0b132b');
-      this.arrow(-8, -18, -1, 1.25, '#00f5d4'); this.arrow(8, 18, 1, 1.25, '#ffffff');
+  buttonFace(action, spec = stairsControlSpec(MODE.PLAYING, action)) {
+    // Commercial Brawl-Arcade Bevelled Tactile Trigger Button with Blocked/Hold Safety States & WCAG AAA Contrast
+    const c = this.ctx, fill = c.createLinearGradient(0, 0, 0, 190);
+    fill.addColorStop(0, spec.topColor); fill.addColorStop(1, spec.botColor);
+    this.rect(0, 0, 312, 188, spec.worstBg, 42, spec.rimColor);
+    this.rect(0, 0, 312, 188, fill, 42, spec.rimColor);
+    this.rect(8, 8, 296, 74, spec.blocked ? '#ffffff12' : '#ffffff24', 32);
+    c.save(); c.translate(156, 80);
+    if (spec.faceKey === 'hold') {
+      this.rect(-34, -28, 22, 56, '#ff657d', 8, '#0b132b');
+      this.rect(12, -28, 22, 56, '#ff657d', 8, '#0b132b');
+    } else if (spec.blocked) {
+      this.rect(-28, -26, 18, 52, '#94a3b8', 7, '#0b132b');
+      this.rect(10, -26, 18, 52, '#94a3b8', 7, '#0b132b');
+    } else if (action === ACTION.TURN) {
+      // U-Turn + Upward Step Glyph (shows turning direction AND climbing 1 step immediately!)
+      this.art.line([[28, 22], [-18, 22], [-18, -14]], '#0b132b', 16);
+      this.art.line([[28, 22], [-18, 22], [-18, -14]], '#00f5d4', 10);
+      this.polygon([[-18, -38], [-40, -10], [4, -10]], '#fde047', '#0b132b', 4);
+      this.ellipse(26, 22, 7, 7, '#ffffff');
     } else {
       c.save(); c.translate(0, 4); c.rotate(-Math.PI / 2);
-      this.arrow(-4, 0, 1, 1.45, '#0b132b'); this.arrow(0, 0, 1, 1.45, '#fff3b0');
+      this.arrow(-3, 0, 1, 1.48, '#fef08a'); this.arrow(0, 0, 1, 1.42, '#0b132b');
       c.restore();
     }
     c.restore();
-    this.art.label(action===ACTION.TURN?'방향 전환':'점프 오르기',156,154,24,'#ffffff','#0b132b');
+    if (spec.fg === '#0b132b') this.text(spec.label, 156, 154, 24, '#0b132b', 'center', 900);
+    else this.art.label(spec.label, 156, 154, 24, spec.fg, '#0b132b');
   }
 
   brakeOverlay() {
     const s = this.game.state, c = this.ctx, a = this.art;
     if (s.mode === MODE.AUTO_CLIMB) {
-      a.rect(135,300,450,114,'#0b132bf2',28,'#ffbe0b');
-      a.label('★ 스타 부스터 점프!',360,340,36,'#ffbe0b','#0b132b'); a.label('5단 초고속 상승 · +' + CONFIG.brake.coins,360,384,24,'#00f5d4','#0b132b');
+      const nova = (s.supernovaMs ?? 0) > 0;
+      if (nova && !this.reducedMotion) {
+        c.save();
+        c.globalAlpha = 0.42;
+        for (const bx of [104, 274, 446, 616]) {
+          this.rect(bx - 16, 178, 32, 820, '#fde047');
+          this.rect(bx - 7, 178, 14, 820, '#ffffff');
+        }
+        c.restore();
+      }
+      a.rect(112, 294, 496, 120, '#0b132bf5', 28, nova ? '#ff2a6d' : '#ffbe0b', 3.6);
+      a.label(nova ? '★★★ 15층 초신성 레이저 폭격!!' : '★ 스타 부스터 점프!', 360, 336, nova ? 31 : 36, '#fde047', '#0b132b');
+      a.label(nova ? '정답 각성 · 15단 초광속 돌파 +30코인!' : '5단 초고속 상승 · +' + CONFIG.brake.coins, 360, 382, 22, '#00f5d4', '#0b132b');
       return;
     }
     if (![MODE.BRAKE_WARNING, MODE.BRAKE_HOLD].includes(s.mode)) return;
     const warning = s.mode === MODE.BRAKE_WARNING, color = warning ? '#ffe583' : '#ff657d';
+    const titleCol = warning ? '#ffe583' : '#fda4af';
     c.strokeStyle=color;c.lineWidth=12;c.beginPath();c.roundRect(8,8,704,1264,26);c.stroke();
-    a.rect(200,294,320,165,'#172a51eb',34,color);
-    a.label(warning?'★ 돌풍 예고!':'! 멈춰! 부스터 충전',360,327,25,color,'#0b132b');
-    a.rect(338,370,44,48,color,14);
-    for(let i=0;i<4;i++) a.rect(338+i*11,348-(i===1||i===2?8:0),9,43,color,5);
-    a.rect(323,382,18,29,color,8);
-    c.strokeStyle=color;c.lineWidth=5;c.beginPath();c.arc(360,384,55,-Math.PI/2,-Math.PI/2+Math.PI*2*(s.brakeRemainingMs/(warning?CONFIG.brake.warningMs:CONFIG.brake.holdMs)));c.stroke();
+    a.rect(200,286,320,184,'#172a51eb',34,color);
+    a.label(warning?'★ 돌풍 예고!':'! 멈춰! 부스터 충전',360,318,25,titleCol,'#0b132b');
+    a.rect(338,386,44,48,color,14);
+    for(let i=0;i<4;i++) a.rect(338+i*11,364-(i===1||i===2?8:0),9,43,color,5);
+    a.rect(323,398,18,29,color,8);
+    c.strokeStyle=color;c.lineWidth=5;c.beginPath();c.arc(360,400,52,-Math.PI/2,-Math.PI/2+Math.PI*2*(s.brakeRemainingMs/(warning?CONFIG.brake.warningMs:CONFIG.brake.holdMs)));c.stroke();
   }
 
   render(canHome = false) {
@@ -593,6 +846,28 @@ export class Renderer {
       c.translate(Math.sin(this.time * 0.11) * amplitude * this.shake / CONFIG.motion.shakeMs, Math.cos(this.time * 0.08) * amplitude * this.shake / CONFIG.motion.shakeMs);
     }
     for (let i = this.game.steps.length - 1; i >= 0; i -= 1) this.platform(this.game.steps[i]);
+    for (const wave of this.waves) {
+      if (wave.life <= 0) continue;
+      const t = 1 - wave.life / wave.maxLife;
+      c.save(); c.globalAlpha = (1 - t) * 0.72; c.strokeStyle = wave.color; c.lineWidth = 5 * (1 - t * 0.5);
+      c.beginPath(); c.ellipse(wave.x, this.screenY(wave.y) + 4, 34 + wave.maxR * t, 12 + wave.maxR * 0.32 * t, 0, 0, TAU); c.stroke();
+      c.restore();
+    }
+    for (const shard of this.shards) {
+      if (shard.life <= 0) continue;
+      c.save(); c.globalAlpha = Math.min(1, shard.life / 180);
+      c.translate(shard.x, this.screenY(shard.y)); c.rotate(shard.rot);
+      this.rect(-shard.w / 2, -shard.h / 2, shard.w, shard.h, shard.color, 3, '#0b132b');
+      c.restore();
+    }
+    for (const bolt of this.bolts) {
+      if (bolt.life <= 0 || bolt.pts.length < 2) continue;
+      const scrPts = bolt.pts.map(([bx, by]) => [bx, this.screenY(by)]);
+      c.save(); c.globalAlpha = Math.min(1, bolt.life / 140);
+      this.art.line(scrPts, bolt.color, 9);
+      this.art.line(scrPts, '#ffffff', 4);
+      c.restore();
+    }
     if (!this.reducedMotion && (this.game.state.combo >= 2 || this.game.state.mode === MODE.AUTO_CLIMB)) {
       const auto = this.game.state.mode === MODE.AUTO_CLIMB;
       const lineCount = auto ? 14 : Math.min(12, 4 + Math.floor(this.game.state.combo / 2) * 2);
@@ -625,9 +900,55 @@ export class Renderer {
       c.save(); c.globalAlpha = Math.min(1, (activePopup.life - (activePopup.bonus ? 0 : 420)) / 180);
       const x = clamp(activePopup.x + (activePopup.x >= 360 ? -68 : 68), 165, 555);
       const y = this.screenY(activePopup.y) - 44;
-      this.art.label('+' + (CONFIG.rules.stepCoins + activePopup.bonus), x, y, activePopup.bonus ? 42 : 28, '#ffbe0b', '#0b132b');
+      const lbl = activePopup.jackpot
+        ? `★×5 +${CONFIG.rules.stepCoins + activePopup.bonus}!`
+        : '+' + (CONFIG.rules.stepCoins + activePopup.bonus);
+      this.art.label(lbl, x, y, activePopup.jackpot ? 46 : activePopup.bonus ? 42 : 28, activePopup.jackpot ? '#fde047' : '#ffbe0b', '#0b132b');
       c.restore();
     }
-    c.restore(); this.hud(); this.controls(); this.brakeOverlay(); this.art.home(canHome);
+    c.restore(); this.hud(); this.controls(); this.reactionCard(); this.brakeOverlay(); this.art.home(canHome);
+  }
+
+  reactionCard() {
+    const rd = this.game.lastCompletedRound;
+    const s = this.game.state;
+    if (!rd || s.mode === MODE.PUZZLE || s.step !== 0 || rd.reaction || rd.retried) return;
+    const a = this.art, c = this.ctx;
+    const ch = this.game.jackpotChest;
+    const spec = ch ? (CHEST_TIERS[ch.tier] ?? CHEST_TIERS[0]) : null;
+    const secs = Math.max(1, Math.round((rd.durationMs ?? 1000) / 1000));
+    const rim = spec ? spec.color : '#fbbf24';
+
+    a.rect(30, 194, 660, 240, '#0b132bf5', 26, rim, 3.6);
+    a.counter(`★ [${rd.who}] ${rd.peakStep}층 돌파! (${secs}초 · 최고콤보 ×${rd.maxCombo}${rd.jackpots ? ` · 대박발판 ${rd.jackpots}회` : ''})`, 360, 218, 620, 16.5, '#fde047');
+
+    if (ch && !ch.opened) {
+      const jx = !this.reducedMotion && this.chestShakeMs > 0 ? Math.sin(this.time * 0.14) * 8 : 0;
+      const pulse = this.reducedMotion ? 0 : Math.sin(this.time / 150) * 2;
+      a.counter(`미스터리 전리품 등급: ${spec.label} (예상 +${spec.coins} 코인)`, 360, 241, 612, 14, spec.color);
+      c.save(); c.translate(jx, 0);
+      a.rect(48 - pulse, 258 - pulse * 0.5, 624 + pulse * 2, 74 + pulse, spec.dark, 20, spec.color, 3.4);
+      // Treasure chest emblem on left
+      a.rect(68, 276, 46, 38, '#fbbf24', 9, '#0b132b', 2.6);
+      a.rect(66, 272, 50, 15, spec.color, 7, '#0b132b', 2.4);
+      a.rect(86, 283, 10, 14, '#ffffff', 3, '#0b132b', 1.8);
+      a.label(`★ 상자 강타! 등급 UP 도전! (${ch.tapsLeft}번 탭!)`, 388, 295, 22, '#ffffff', '#0b132b');
+      c.restore();
+    } else if (ch && ch.opened) {
+      a.counter('★ 미스터리 잭팟 상자 개방 완료! 총괄 판정을 골라 주세요!', 360, 241, 612, 13.5, '#bae6fd');
+      a.rect(48, 258, 624, 74, '#fbbf24', 20, '#ffffff', 3.2);
+      a.counter(`${spec.label} 대폭발!! +${ch.rewardCoins} 코인 즉시 획득!`, 360, 295, 592, 22, '#0b132b');
+    } else {
+      a.counter('3층 이상 돌파하면 등급 상승 미스터리 잭팟 상자가 떨어져요!', 360, 241, 612, 13.5, '#bae6fd');
+      a.rect(48, 258, 624, 74, '#1e293b', 20, '#38bdf888', 2.2);
+      a.counter('총괄 판정 1탭 — 이번 판 자극과 속도는 어땠나요?', 360, 295, 592, 18.5, '#fde047');
+    }
+
+    a.rect(48, 356, 202, 62, '#fbbf24', 18, '#0b132b', 2.8);
+    a.counter('★ 꿀잼 · 한판더', 149, 387, 182, 18.5, '#0b132b');
+    a.rect(260, 356, 200, 62, '#0369a1', 18, '#7dd3fc', 2.4);
+    a.counter('⚡ 빨라 · 어려워', 360, 387, 180, 18, '#ffffff');
+    a.rect(470, 356, 202, 62, '#334155', 18, '#cbd5e1', 2.4);
+    a.counter('🐢 시시해 · 그만', 571, 387, 182, 18, '#ffffff');
   }
 }

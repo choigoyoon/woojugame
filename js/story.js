@@ -1,7 +1,8 @@
-import { Art } from './art.js';
+import { Art, accessibleBadgeFill } from './art.js';
 import { drawSpriteFit, drawStoryPanel, ensureSprites } from './sprites.js';
 import { trainParts } from './harbor-art.js';
 import { readFunRecords } from './fun-games.js';
+import { MOD_SPECS, readStarCode, countActiveMods } from './game-mods.js';
 
 export const PROLOGUE_PANELS = Object.freeze([
   {
@@ -155,7 +156,7 @@ export const SECTOR_EPISODES = Object.freeze({
       title: '제2화 3막 · ×3 멀티 스타볼 대반격!',
       line1: '“조금만 비켜 서 있어, 프리즘! 별빛 반사 패들로 길을 열어 줄게!”',
       line2: '우주가 튕겨 낸 스타 오브가 셋으로 불어나며 얼음 결정들을 연쇄 파쇄했어요!',
-      sub: '폭탄 결정이 터질 때마다 차가운 방벽이 영롱한 무지갯빛 가루로 변했답니다.',
+      sub: '스파크 결정이 터질 때마다 차가운 방벽이 영롱한 무지갯빛 가루로 변했답니다.',
     },
     {
       sheet: 'storyEp12', idx: 3, focus: [0, 0, 1.0],
@@ -256,7 +257,7 @@ export const SECTOR_EPISODES = Object.freeze({
       speaker: '특공대 우주', portrait: 'hero', badgeCol: '#0284c7',
       title: '제5화 3막 · 특공대 출동! 위험물 제거 작전',
       line1: '“기차를 지켜 줘서 정말 고마워 크라켄! 이제 위험한 통들은 우리 부대가 치울게!”',
-      line2: '우주 특공대는 다리 위 폭탄 통을 부수고 다리에 엉킨 잠금쇠를 부드럽게 풀어 주었어요.',
+      line2: '우주 특공대는 다리 위 위험 연료통을 부수고 다리에 엉킨 잠금쇠를 부드럽게 풀어 주었어요.',
       sub: '동료 대원들이 합류할수록 든든한 보호막이 하늘대교를 안전하게 지켰답니다.',
     },
     {
@@ -386,6 +387,90 @@ export const CHAPTER_TABS = Object.freeze([
 ]);
 
 export const SECTOR_STORY = Object.freeze({
+  starcode: {
+    epLabel: '★ 스페셜 · 코딩 공방',
+    goalText: '목표: 명령·루프·함수 블록으로 별열쇠 해금!',
+    clearText: '★ 코딩 공방 알고리즘 설계 성공!',
+    zone: '스페셜 · 우주의 코딩 공방',
+    beats: [
+      ['buddy_coco', '역장 코코', '#10b981', '코딩 공방 · 설계 (1/4)', '명령 블록을 차례로 꽂아 별열쇠 봉인을 풀고 목표 별까지 안내하자!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '코딩 공방 · 조립 (2/4)', '좋은 조합이야! 반복되는 걸음은 루프 블록으로 묶으면 칸을 아낄 수 있어!'],
+      ['pilot_jump', '특공대 우주', '#f59e0b', '코딩 공방 · 가동 (3/4)', '코드 엔진 점화! 내 발걸음이 설계도대로 정확히 움직이는지 지켜봐!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '코딩 공방 · 완성 ★ (4/4)', '야호 설계 성공!! 이제 [내 게임 재설계] 탭에서 오락실 규칙도 직접 바꿔 보자!'],
+    ],
+    remixBeats: [
+      ['buddy_coco', '역장 코코', '#ec4899', '게임 재설계 · 배치 (1/4)', '위 배치도에 타일을 찍고 아래 이벤트 블록을 탭해 나만의 게임 법칙을 만들어 봐!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '게임 재설계 · 조립 (2/4)', '멋진 규칙 조합이야! [▶ 내 설계 출동!]을 누르면 지금 만든 법칙으로 실행돼!'],
+      ['pilot_jump', '특공대 우주', '#f59e0b', '게임 재설계 · 가동 (3/4)', '내 커스텀 설계 완성! [★ 코드 공유]로 친구에게 UJP1 리믹스 도전장도 보내 봐!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '게임 재설계 · 완성 ★ (4/4)', '야호 5종 오락실 재설계 성공!! 이제 코딩 퍼즐 월드도 직접 정복해 보자!'],
+    ],
+    friendRemixBeats: [
+      ['buddy_coco', '역장 코코', '#0284c7', '친구 리믹스 · 열람 (1/4)', '친구가 보낸 UJP1 설계도야! [▶ 친구 설계 도전!]으로 즐기거나 [↺ 원래대로]로 복원해 봐!'],
+      ['buddy_pico', '별요정 피코', '#059669', '친구 리믹스 · 개조 (2/4)', '친구 맵과 법칙을 내 취향대로 개조해 복수전을 보내려면 왼쪽 [🔒 패스 해금]을 눌러 봐!'],
+      ['pilot_jump', '특공대 우주', '#f59e0b', '친구 리믹스 · 출격 (3/4)', '친구가 조립한 비밀 법칙을 눈에 익혔어! 지금 바로 도전해 최고 점수를 경신하자!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '친구 리믹스 · 완주 ★ (4/4)', '멋진 대결이었어! 나만의 커스텀 리믹스로 친구에게 복수전 도전장도 보내 보자!'],
+    ],
+    friendPuzzleBeats: [
+      ['buddy_coco', '역장 코코', '#0284c7', '친구 도전장 · 분석 (1/4)', '친구가 보낸 UJP1 코딩 도전장이야! 열쇠 동선과 슬롯 칸수를 살펴 풀어 보자!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '친구 도전장 · 조립 (2/4)', '좋은 조합이야! 반복되는 걸음은 루프나 마법함수로 묶으면 슬롯을 아낄 수 있어!'],
+      ['pilot_jump', '특공대 우주', '#f59e0b', '친구 도전장 · 가동 (3/4)', '코드 엔진 점화! 친구가 설계한 지형과 함정을 정확히 돌파하는지 지켜봐!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '친구 도전장 · 격파 ★ (4/4)', '야호 친구 UJP1 도전장 격파 성공!! 이제 나만의 복수전 코딩 문제도 출제해 볼까?'],
+    ],
+    authorPuzzleBeats: [
+      ['buddy_coco', '역장 코코', '#ec4899', '퍼즐 출제 · 지형 설계 (1/4)', '맵 칸을 탭해 지형·상자·열쇠를 배치한 뒤 [▶ 출제 인증 도전!]으로 해법을 증명해 봐!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '퍼즐 출제 · 해법 조립 (2/4)', '멋진 자작 맵이야! 이제 명령·루프·마법함수 블록을 꽂아 직접 풀리는지 시험해 보자!'],
+      ['pilot_jump', '특공대 우주', '#f59e0b', '퍼즐 출제 · 검증 가동 (3/4)', '출제 인증 엔진 점화! 내가 설계한 퍼즐에 진짜 해법이 있는지 끝까지 지켜봐!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '퍼즐 출제 · 인증 완료 ★ (4/4)', '야호 출제 인증 완료!! 상단 [★ 출제 코드]를 눌러 가족·친구에게 UJP1 도전장을 보내 보자!'],
+    ],
+  },
+  prism: {
+    epLabel: '★ 2층 신작 · 광학 미로',
+    goalText: '목표: 거울·분광기로 모든 별 과녁 점등!',
+    clearText: '★ 프리즘 광학 회로 점등 완료!',
+    zone: '2층 신작 · 프리즘 레이저 미로',
+    beats: [
+      ['xp_gem', '수정 요정 프리즘', '#06b6d4', '광학 미로 · 관측 (1/4)', '어두운 별 과녁에 빛을 보내 줘! 과녁에서 거꾸로 길을 따라가 보면 쉬워요!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '광학 미로 · 굴절 (2/4)', '거울을 한 번 더 탭하면 반사 방향이 바뀌어! 빛이 꺾이는 각도를 살펴봐!'],
+      ['xp_gem', '수정 요정 프리즘', '#a855f7', '광학 미로 · 분광 (3/4)', '우와 빛줄기가 연결되고 있어요! 분광기와 색 필터를 지나 과녁까지 이어 줘요!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '광학 미로 · 점등 ★ (4/4)', '영롱한 광학 회로 완성! 모든 별 과녁이 찬란한 무지갯빛으로 깨어났어!'],
+    ],
+    friendBeats: [
+      ['xp_gem', '수정 요정 프리즘', '#0284c7', '친구 도전장 · 관측 (1/4)', '친구가 보낸 UJP1 광학 도전장이에요! 별 과녁에서 빛길을 거꾸로 추적해 봐요!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '친구 도전장 · 굴절 (2/4)', '거울을 한 번 더 탭하면 반사 각도가 바뀌어요! 친구가 숨긴 관문 동선을 찾아봐!'],
+      ['xp_gem', '수정 요정 프리즘', '#a855f7', '친구 도전장 · 분광 (3/4)', '우와 빛줄기가 이어지고 있어요! 남은 과녁과 관문 링까지 반사각을 맞춰 봐요!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '친구 도전장 · 점등 ★ (4/4)', '찬란한 광학 회로 완성! 친구 도전장 격파 기념으로 나만의 복수전 미로도 만들어 보자!'],
+    ],
+    authorBeats: [
+      ['xp_gem', '수정 요정 프리즘', '#ec4899', '광학 출제 · 미로 설계 (1/4)', '격자를 탭해 암석·관문·목표 별을 놓은 뒤 [↺ 도전모드]를 눌러 빛길 해법을 증명해 봐요!'],
+      ['buddy_pico', '별요정 피코', '#0ea5e9', '광학 출제 · 거울 배치 (2/4)', '이제 출제자 검증 시간! 거울과 분광기를 놓아 내가 만든 광학 미로를 직접 뚫어 봐요!'],
+      ['xp_gem', '수정 요정 프리즘', '#a855f7', '광학 출제 · 경로 검증 (3/4)', '빛줄기가 이어지고 있어요! 관문 링과 목표 별까지 반사각이 맞는지 끝까지 확인해 봐요!'],
+      ['pilot_gold', '태양 기사 우주', '#10b981', '광학 출제 · 인증 완료 ★ (4/4)', '광학 출제 인증 성공!! [★ 출제코드]를 눌러 가족·친구에게 나만의 UJP1 미로를 보내 봐요!'],
+    ],
+  },
+  orbit: {
+    epLabel: '★ 2층 신작 · 궤도 슬링샷',
+    goalText: '목표: 중력 스윙바이로 별 정거장 도킹!',
+    clearText: '★ 중력 스윙바이 도킹 대성공!',
+    zone: '2층 신작 · 중력 궤도 슬링샷',
+    beats: [
+      ['planet_6', '아기 태양 솔라', '#f59e0b', '궤도 항법 · 조준 (1/4)', '행성 옆을 스치면 중력이 탐사선을 둥글게 당겨 줘요! 곡선 항로를 그려 봐요!'],
+      ['ufo_boss', '외계 함장 제논', '#38bdf8', '궤도 항법 · 탄도 (2/4)', '방금 남긴 점선 궤적을 봐라! 각도나 추력을 조금만 조절하면 목표에 닿겠군!'],
+      ['buddy_coco', '역장 코코', '#ec4899', '궤도 항법 · 스윙바이 (3/4)', '중력 스윙바이 감을 잡았어! 푸른 행성은 당기고 붉은 펄서는 밀어낸단다!'],
+      ['jet', '특공대 우주', '#10b981', '궤도 항법 · 도킹 ★ (4/4)', '중력 스윙바이 도킹 대성공! 은하수 너머 별 정거장 항로가 활짝 열렸어!'],
+    ],
+    friendBeats: [
+      ['planet_6', '아기 태양 솔라', '#0284c7', '친구 도전장 · 조준 (1/4)', '친구가 보낸 UJP1 궤도 도전장이에요! 행성 중력장을 스쳐 관문과 정거장을 이어 봐요!'],
+      ['ufo_boss', '외계 함장 제논', '#38bdf8', '친구 도전장 · 탄도 (2/4)', '방금 남긴 점선 궤적을 봐라! 각도나 추력을 미세 조정하면 친구의 항로가 뚫린다!'],
+      ['buddy_coco', '역장 코코', '#ec4899', '친구 도전장 · 스윙바이 (3/4)', '관문 통과 감을 잡았어! 푸른 인력과 붉은 반중력 균형을 끝까지 지켜봐!'],
+      ['jet', '특공대 우주', '#10b981', '친구 도전장 · 도킹 ★ (4/4)', '중력 스윙바이 도킹 성공! 친구 도전장을 깼으니 나만의 복수전 항로도 설계해 보자!'],
+    ],
+    authorBeats: [
+      ['planet_6', '아기 태양 솔라', '#ec4899', '항로 출제 · 우주 설계 (1/4)', '우주 공간을 탭해 행성·관문·정거장을 배치하고 [▶ 탐사선 발사!]로 궤도 해법을 증명해 봐요!'],
+      ['ufo_boss', '외계 함장 제논', '#38bdf8', '항로 출제 · 탄도 검증 (2/4)', '출제자 시험 비행 시작! 점선 궤적을 보며 내가 놓은 중력장을 통과하는 각도를 찾아봐!'],
+      ['buddy_coco', '역장 코코', '#a855f7', '항로 출제 · 스윙바이 검증 (3/4)', '관문 링 통과! 푸른 인력과 붉은 반중력 균형을 스쳐 정거장 도킹까지 이어 보자!'],
+      ['jet', '특공대 우주', '#10b981', '항로 출제 · 인증 완료 ★ (4/4)', '항로 출제 인증 대성공!! 상단 [★ 출제코드]로 가족·친구에게 UJP1 중력 도전장을 보내 봐!'],
+    ],
+  },
   starrun: {
     epLabel: '★ 스페셜 · 별빛 런',
     goalText: '목표: 별조각 5개를 모아 별자리 점등!',
@@ -506,25 +591,120 @@ export function restorationStatus(arcade, profile) {
 }
 
 export class StoryDirector {
-  constructor(ctx, arcade, profile) {
+  constructor(ctx, arcade, profile, audio = null) {
     this.art = new Art(ctx);
     this.arcade = arcade;
     this.profile = profile;
+    this.audio = audio;
     this.time = 0;
     this.chapter = 'prologue';
     this.page = 0;
     this.pageMs = 0;
+    this.cursorActive = false;
+    this.focusRow = 3;
+    this.focusCol = 1;
+    this.tabCol = 0;
     this.bubble = null;
     this.queue = [];
     this.flags = {};
     ensureSprites();
   }
 
-  open(chapter = 'prologue') {
+  open(chapter = 'prologue', keepCursor = false) {
     const valid = CHAPTER_TABS.some(t => t.id === chapter);
     this.chapter = valid ? chapter : 'prologue';
     this.page = 0;
     this.pageMs = 0;
+    const chIdx = Math.max(0, CHAPTER_TABS.findIndex(t => t.id === this.chapter));
+    this.tabCol = chIdx % 5;
+    if (!keepCursor) {
+      this.cursorActive = false;
+      this.focusRow = 3;
+      this.focusCol = 1;
+    }
+  }
+
+  speakCurrentScene() {
+    const panel = this.panels[this.page] ?? this.panels[0];
+    if (!panel) return false;
+    const subClean = (panel.sub ?? '').replace(/★/g, '').trim();
+    const text = `${panel.title}. ${panel.speaker}. ${panel.line1} ${panel.line2} ${subClean}`;
+    return Boolean(this.audio?.speak(text, 'friend'));
+  }
+
+  focusRect() {
+    if (this.focusRow === 0 || this.focusRow === 1) {
+      const col = Math.max(0, Math.min(4, this.focusCol));
+      return [28 + col * 134.5, 88 + this.focusRow * 48, 126, 42, 15];
+    }
+    if (this.focusRow === 2) return [592, 790, 68, 46, 15];
+    if (this.focusRow === 3) return this.focusCol === 0 ? [36, 1084, 196, 92, 26] : [248, 1084, 436, 92, 26];
+    return null;
+  }
+
+  handleKeyInput(action = '', recordId = '') {
+    if (typeof recordId !== 'string' || !recordId.startsWith('key:')) return null;
+    const isActKey = recordId === 'key:Space' || recordId === 'key:Enter';
+    if (action === 'digit-0' || action === 'story-tts') {
+      this.cursorActive = true;
+      this.speakCurrentScene();
+      return { type: 'tts' };
+    }
+    if (/^digit-[1-9]$/.test(action)) {
+      const idx = Number(action.slice(6));
+      const tab = CHAPTER_TABS[idx];
+      if (tab) {
+        this.cursorActive = true;
+        this.focusRow = Math.floor(idx / 5);
+        this.focusCol = idx % 5;
+        this.open(tab.id, true);
+        return { type: 'focus', row: this.focusRow, col: this.focusCol };
+      }
+    }
+    if (isActKey) {
+      this.cursorActive = true;
+      if (this.focusRow === 2) {
+        this.speakCurrentScene();
+        return { type: 'tts' };
+      }
+      if (this.focusRow === 0 || this.focusRow === 1) {
+        const tab = CHAPTER_TABS[this.focusRow * 5 + Math.max(0, Math.min(4, this.focusCol))];
+        if (tab) this.open(tab.id, true);
+        return { type: 'focus', row: this.focusRow, col: this.focusCol };
+      }
+      return { type: 'act', action: this.focusCol === 0 ? 'story-prev' : 'story-next' };
+    }
+    if (action === 'up' || action === 'down') {
+      this.cursorActive = true;
+      const chIdx = Math.max(0, CHAPTER_TABS.findIndex(t => t.id === this.chapter));
+      this.focusRow = action === 'up' ? (this.focusRow + 3) % 4 : (this.focusRow + 1) % 4;
+      if (this.focusRow === 0 || this.focusRow === 1) {
+        this.focusCol = Math.floor(chIdx / 5) === this.focusRow ? (chIdx % 5) : Math.max(0, Math.min(4, this.tabCol));
+        this.tabCol = this.focusCol;
+      } else if (this.focusRow === 2) {
+        this.focusCol = 0;
+      } else {
+        this.focusCol = 1;
+      }
+      return { type: 'focus', row: this.focusRow, col: this.focusCol };
+    }
+    if (action === 'left' || action === 'right' || action === 'turn') {
+      this.cursorActive = true;
+      const dir = action === 'right' ? 1 : -1;
+      if (this.focusRow === 0 || this.focusRow === 1) {
+        this.focusCol = (this.focusCol + dir + 5) % 5;
+        this.tabCol = this.focusCol;
+        const tab = CHAPTER_TABS[this.focusRow * 5 + this.focusCol];
+        if (tab) this.open(tab.id, true);
+        return { type: 'focus', row: this.focusRow, col: this.focusCol };
+      }
+      if (this.focusRow === 2) {
+        return { type: 'act', action: dir > 0 ? 'story-next' : 'story-prev' };
+      }
+      this.focusCol = dir > 0 ? 1 : 0;
+      return { type: 'focus', row: 3, col: this.focusCol };
+    }
+    return null;
   }
 
   get panels() {
@@ -534,6 +714,10 @@ export class StoryDirector {
   }
 
   act(action) {
+    if (action === 'story-tts') {
+      this.speakCurrentScene();
+      return { type: 'select' };
+    }
     if (action === 'story-tab-prologue') {
       this.open('prologue');
       return { type: 'select' };
@@ -543,6 +727,22 @@ export class StoryDirector {
       return { type: 'select' };
     }
     if (action?.startsWith('story-ch-')) {
+      if (action === 'story-ch-prev') {
+        const idx = CHAPTER_TABS.findIndex(t => t.id === this.chapter);
+        if (idx > 0) {
+          this.open(CHAPTER_TABS[idx - 1].id);
+          return { type: 'select' };
+        }
+        return null;
+      }
+      if (action === 'story-ch-next') {
+        const idx = CHAPTER_TABS.findIndex(t => t.id === this.chapter);
+        if (idx >= 0 && idx < CHAPTER_TABS.length - 1) {
+          this.open(CHAPTER_TABS[idx + 1].id);
+          return { type: 'select' };
+        }
+        return null;
+      }
       const ch = action.slice(9);
       this.open(ch);
       return { type: 'select' };
@@ -575,15 +775,65 @@ export class StoryDirector {
     return null;
   }
 
-  onEnterMode(mode) {
-    this.flags = { b0: true };
-    this.queue.length = 0;
+  isSelfAuthorClearCheck(mode) {
+    if (mode === 'starcode') {
+      const sc = this.arcade?.studios?.starCode;
+      return Boolean(sc && sc.tab !== 'studio' && sc.customMode && !sc.authorEditing && !readStarCode(this.profile).customPuzzle?.imported);
+    }
+    if (mode === 'prism') {
+      const pr = this.arcade?.studios?.prismMaze;
+      return Boolean(pr?.labMode && !pr.labEditing && !readStarCode(this.profile).customPrism?.imported);
+    }
+    if (mode === 'orbit') {
+      const ob = this.arcade?.studios?.orbitSling;
+      return Boolean(ob?.labMode && !ob.labEditing && !readStarCode(this.profile).customOrbit?.imported);
+    }
+    return false;
+  }
+
+  resolveBeat(mode, index) {
     const info = SECTOR_STORY[mode];
-    if (!info?.beats?.[0]) {
+    if (!info) return null;
+    if (mode === 'starcode') {
+      const sc = this.arcade?.studios?.starCode;
+      if (sc?.tab === 'studio') {
+        if (sc.isTrialReadOnlyRemix?.() && info.friendRemixBeats?.[index]) return info.friendRemixBeats[index];
+        if (info.remixBeats?.[index]) return info.remixBeats[index];
+      }
+      if (sc?.customMode) {
+        return readStarCode(this.profile).customPuzzle?.imported
+          ? (info.friendPuzzleBeats?.[index] ?? info.beats?.[index] ?? null)
+          : (info.authorPuzzleBeats?.[index] ?? null);
+      }
+    } else if (mode === 'prism') {
+      const pr = this.arcade?.studios?.prismMaze;
+      if (pr?.labMode) {
+        return readStarCode(this.profile).customPrism?.imported
+          ? (info.friendBeats?.[index] ?? info.beats?.[index] ?? null)
+          : (info.authorBeats?.[index] ?? null);
+      }
+    } else if (mode === 'orbit') {
+      const ob = this.arcade?.studios?.orbitSling;
+      if (ob?.labMode) {
+        return readStarCode(this.profile).customOrbit?.imported
+          ? (info.friendBeats?.[index] ?? info.beats?.[index] ?? null)
+          : (info.authorBeats?.[index] ?? null);
+      }
+    }
+    return info.beats?.[index] ?? null;
+  }
+
+  onEnterMode(mode) {
+    const clearCheck = this.isSelfAuthorClearCheck(mode);
+    const startIdx = clearCheck ? 1 : 0;
+    this.flags = clearCheck ? { b0: true, b1: true } : { b0: true };
+    this.queue.length = 0;
+    const beat0 = this.resolveBeat(mode, startIdx);
+    if (!beat0) {
       this.bubble = null;
       return;
     }
-    const [portrait, speaker, color, stageTag, text] = info.beats[0];
+    const [portrait, speaker, color, stageTag, text] = beat0;
     this.say(portrait, speaker, color, stageTag, text, 3400, true);
   }
 
@@ -599,7 +849,7 @@ export class StoryDirector {
   triggerBeat(mode, index, urgent = false) {
     const key = 'b' + index;
     if (this.flags[key]) return;
-    const beat = SECTOR_STORY[mode]?.beats?.[index];
+    const beat = this.resolveBeat(mode, index);
     if (!beat) return;
     this.flags[key] = true;
     const [portrait, speaker, color, stageTag, text] = beat;
@@ -609,16 +859,18 @@ export class StoryDirector {
     this.say(portrait, speaker, color, stageTag, text, index === 3 ? 4000 : 3500, fastSwap);
   }
 
-  update(ms) {
+  update(ms, guideBlocked = false) {
     this.time += ms;
     this.pageMs += ms;
-    if (this.bubble && this.bubble.life > 0) {
-      this.bubble.life = Math.max(0, this.bubble.life - ms);
-      if (this.bubble.life <= 0 && this.queue.length > 0) {
+    if (!guideBlocked) {
+      if (this.bubble && this.bubble.life > 0) {
+        this.bubble.life = Math.max(0, this.bubble.life - ms);
+        if (this.bubble.life <= 0 && this.queue.length > 0) {
+          this.bubble = this.queue.shift();
+        }
+      } else if (this.queue.length > 0) {
         this.bubble = this.queue.shift();
       }
-    } else if (this.queue.length > 0) {
-      this.bubble = this.queue.shift();
     }
 
     const m = this.arcade.mode;
@@ -683,21 +935,62 @@ export class StoryDirector {
       if (s.shards >= 1 || s.jellies >= 10) this.triggerBeat('starrun', 1);
       if (s.shards >= 3) this.triggerBeat('starrun', 2, true);
       if (s.bonusMs > 0 || s.constellations >= 1) this.triggerBeat('starrun', 3, true);
+    } else if (m === 'starcode') {
+      const sc = this.arcade.studios?.starCode;
+      if (sc) {
+        if (sc.tab === 'studio') {
+          if (sc.isTrialReadOnlyRemix?.()) {
+            if (sc.isStudioPassUpsellActive?.()) this.triggerBeat('starcode', 1, true);
+          } else {
+            const scData = readStarCode(this.profile);
+            const mod = scData.mods[sc.targetGame];
+            const spec = MOD_SPECS[sc.targetGame];
+            const edited = Boolean(mod && spec && (mod.rules.some(v => v > 0) || mod.grid.some((v, i) => v !== spec.presetA[i])));
+            if (edited) this.triggerBeat('starcode', 1);
+            if (mod?.enabled && !mod?.imported) this.triggerBeat('starcode', 2, true);
+            if (countActiveMods(this.profile) >= 2) this.triggerBeat('starcode', 3, true);
+          }
+        } else if (!(sc.customMode && sc.authorEditing)) {
+          if (sc.program.length >= 1) this.triggerBeat('starcode', 1);
+          if (sc.world?.status === 'running' || sc.attempts >= 1) this.triggerBeat('starcode', 2, true);
+          if (sc.world?.status === 'won') this.triggerBeat('starcode', 3, true);
+        }
+      }
+    } else if (m === 'prism') {
+      const pr = this.arcade.studios?.prismMaze;
+      if (pr && !(pr.labMode && pr.labEditing)) {
+        const cc = this.isSelfAuthorClearCheck('prism');
+        if (pr.placed.size >= 1 || pr.moves >= 1) this.triggerBeat('prism', 1);
+        if ((cc && (pr.placed.size >= 1 || pr.moves >= 1)) || (pr.trace?.litGates?.size ?? 0) >= 1 || (pr.trace?.litTargets?.size ?? 0) >= 1 || pr.placed.size >= 2 || pr.moves >= 2) this.triggerBeat('prism', 2, true);
+        if (pr.wonLatch) this.triggerBeat('prism', 3, true);
+      }
+    } else if (m === 'orbit') {
+      const ob = this.arcade.studios?.orbitSling;
+      if (ob && !(ob.labMode && ob.labEditing)) {
+        const cc = this.isSelfAuthorClearCheck('orbit');
+        if (ob.shots >= 1 || Boolean(ob.flight)) this.triggerBeat('orbit', 1);
+        if ((cc && (ob.shots >= 1 || Boolean(ob.flight))) || ob.shots >= 2 || (ob.flight?.sim?.hitBeacons?.size ?? 0) >= 1) this.triggerBeat('orbit', 2, true);
+        if (ob.wonLatch) this.triggerBeat('orbit', 3, true);
+      }
     }
   }
 
   // Render Live Non-Blocking Character/Guardian 4-Stage Speech Bubble during Gameplay!
-  renderBubble() {
+  renderBubble(guideBlocked = false) {
+    if (guideBlocked) return;
     const b = this.bubble;
     const m = this.arcade.mode;
     if (!b || b.life <= 0 || !SECTOR_STORY[m]) return;
-    const stMode = this.arcade.stairs?.state?.mode;
-    if (this.arcade[m]?.state?.over || (m === 'stairs' && ['puzzle', 'brake-warning', 'brake-hold'].includes(stMode))) return;
+    const st = this.arcade.stairs?.state;
+    const stMode = st?.mode;
+    const stVerdict = m === 'stairs' && st?.step === 0 && Boolean(this.arcade.stairs?.lastCompletedRound && !this.arcade.stairs.lastCompletedRound.reaction && !this.arcade.stairs.lastCompletedRound.retried);
+    if (this.arcade[m]?.state?.over || (m === 'stairs' && (['puzzle', 'brake-warning', 'brake-hold', 'auto-climb'].includes(stMode) || (st?.collapseBannerMs ?? 0) > 0 || stVerdict))) return;
     const a = this.art, c = a.c;
     const enter = Math.min(1, (b.duration - b.life) / 220);
     const exit = Math.min(1, b.life / 260);
     const k = Math.min(enter, exit);
-    const yOff = (1 - k) * (m === 'breaker' ? 24 : -24);
+    const bottomDock = m === 'breaker' || m === 'starcode' || m === 'prism' || m === 'orbit';
+    const yOff = (1 - k) * (bottomDock ? 16 : -24);
 
     c.save();
     c.globalAlpha = k * 0.96;
@@ -707,12 +1000,14 @@ export class StoryDirector {
     const compactBattleResult = m === 'battle' && this.arcade.battle?.state?.phase !== 'combat';
     const bx = compactBattleResult ? 114 : m === 'merge' ? 194 : 28;
     const bw = compactBattleResult ? 578 : m === 'merge' ? 498 : (m === 'plaza' ? 562 : 664);
-    const bh = (compactBattleResult || m === 'plaza' || m === 'breaker') ? 56 : 60;
+    const bh = m === 'starcode' ? 52 : (compactBattleResult || m === 'plaza' || m === 'breaker' || m === 'prism' || m === 'orbit' || m === 'runner') ? 56 : 60;
     const by = compactBattleResult ? 84
+      : m === 'starcode' ? 1224
+      : (m === 'prism' || m === 'orbit') ? 1204
       : m === 'breaker' ? 1134
-      : m === 'stairs' ? 204
+      : m === 'stairs' ? 218
       : m === 'survivor' ? 128
-      : m === 'runner' ? 108
+      : m === 'runner' ? 104
       : 92;
 
     a.rect(bx + 3, by + 4, bw, bh, '#14102666', 18);
@@ -724,9 +1019,9 @@ export class StoryDirector {
     // Speaker Badge & 4-Act Stage Progress Pill
     const textX = bx + pBox + 13;
     const textMaxW = bw - pBox - 22;
-    a.rect(textX, by + 6, 134, 20, b.color, 10, '#141026', 2);
+    a.rect(textX, by + 6, 134, 20, accessibleBadgeFill(b.color), 10, '#141026', 2);
     a.label(b.speaker, textX + 67, by + 16, 11.5, '#ffffff', '#141026');
-    a.counter(b.zone, textX + 141, by + 16, Math.max(70, textMaxW - 144), 11.5, '#64748b', 'left');
+    a.counter(b.zone, textX + 141, by + 16, Math.max(70, textMaxW - 144), 11.5, '#475569', 'left');
 
     // Crisp Omnibus Dialogue Line
     a.counter(b.text, textX + 2, by + bh - 16, textMaxW - 4, 15, '#141026', 'left');
@@ -763,7 +1058,7 @@ export class StoryDirector {
       const tx = 28 + col * 134.5, ty = 88 + row * 48, tw = 126, th = 42;
       const active = this.chapter === tab.id;
       const cleared = tab.mode ? status.done[tab.mode] : false;
-      const fill = active ? tab.color : (cleared ? '#064e3b' : '#1e293b');
+      const fill = active ? accessibleBadgeFill(tab.color) : (cleared ? '#064e3b' : '#1e293b');
       const stroke = active ? '#fde047' : '#141026';
       a.rect(tx, ty, tw, th, fill, 15, stroke, active ? 3.2 : 2.4);
       const labelTxt = cleared && !active ? `★ ${tab.short}` : tab.short;
@@ -805,10 +1100,12 @@ export class StoryDirector {
     a.rect(54, 800, 138, 152, panel.badgeCol + '22', 22, '#141026', 2.5);
     drawSpriteFit(c, panel.portrait, 123, 876 + Math.sin(this.time / 280) * 3, 130);
 
-    // Speaker Name Pill + Act Step Tag
-    a.rect(208, 798, 184, 34, panel.badgeCol, 17, '#141026', 2.8);
+    // Speaker Name Pill + Act Step Tag + UDL TTS Read-Aloud Button (#story-tts)
+    a.rect(208, 798, 184, 34, accessibleBadgeFill(panel.badgeCol), 17, '#141026', 2.8);
     a.label(panel.speaker, 300, 815, 15.5, '#ffffff', '#141026');
-    a.text(`${this.page + 1} / 4 장면`, 648, 815, 14, '#64748b', 'right', 850);
+    a.text(`${this.page + 1} / 4 장면`, 578, 815, 14, '#475569', 'right', 850);
+    a.rect(592, 790, 68, 46, '#0369a1', 15, '#fde047', 2.6);
+    a.label('♪', 626, 813, 24, '#ffffff', '#141026');
 
     // Warm Storybook Dialogue Lines
     a.counter(panel.line1, 210, 864, 452, 19.5, '#141026', 'left');
@@ -819,8 +1116,8 @@ export class StoryDirector {
 
     // Bottom Navigation Buttons (y: 1084..1176)
     const canPrev = this.page > 0 || CHAPTER_TABS.findIndex(t => t.id === this.chapter) > 0;
-    a.rect(36, 1084, 196, 92, canPrev ? '#e2e8f0' : '#475569', 26, '#141026', 3.5);
-    a.label('◀ 이전 장면', 134, 1130, 21, '#ffffff', '#141026');
+    a.rect(36, 1084, 196, 92, canPrev ? '#334155' : '#1e293b', 26, '#141026', 3.5);
+    a.label('◀ 이전 장면', 134, 1130, 21, canPrev ? '#ffffff' : '#cbd5e1', '#141026');
 
     const isLast = this.page >= this.panels.length - 1;
     const isSector = Boolean(SECTOR_EPISODES[this.chapter]);
@@ -829,8 +1126,19 @@ export class StoryDirector {
       : isSector
         ? '★ 이 구역 지금 출동하기!'
         : (this.chapter === 'prologue' ? '★ 재건 작전 출동!' : '★ 오락실로 돌아가기');
-    const nextCol = !isLast ? '#fbbf24' : (isSector ? '#10b981' : '#f43f5e');
+    const nextCol = !isLast ? '#fbbf24' : (isSector ? '#047857' : '#be123c');
     a.rect(248, 1084, 436, 92, nextCol, 26, '#141026', 4);
-    a.label(nextLabel, 466, 1130, 25, '#ffffff', '#141026');
+    if (!isLast) a.counter(nextLabel, 466, 1130, 396, 25, '#141026');
+    else a.label(nextLabel, 466, 1130, 25, '#ffffff', '#141026');
+    if (this.cursorActive) {
+      const rect = this.focusRect();
+      if (rect) {
+        const [rx, ry, rw, rh, rr] = rect;
+        c.strokeStyle = '#fde047';
+        a.rect(rx - 5, ry - 5, rw + 10, rh + 10, 'transparent', rr + 5, '#fde047', 4.5);
+        c.strokeStyle = '#38bdf8';
+        a.rect(rx - 9, ry - 9, rw + 18, rh + 18, 'transparent', rr + 8, '#38bdf8', 2.2);
+      }
+    }
   }
 }

@@ -13,6 +13,7 @@ export const MODE = Object.freeze({
 });
 
 export const CONFIG = freeze({
+  release: { version: '1.1.1', build: 9 },
   features: { brake: true, puzzle: true, battle: true, shop: true, runner: true, plaza: true, persistence: true, cooldown: false, pwa: true },
   arcade: { homeIdleMs: 800, maxFrameMs: 50, storageKey: 'uju-arcade-profile', storageVersion: 4, maxCoins: 999999999 },
   engine: { stepMs: 5, bufferMs: 100, hurtScale: .85, collectScale: 1.2 },
@@ -79,13 +80,14 @@ export const CONFIG = freeze({
   stairs: {
     originX: 360, stepX: 112, stepY: 82, minColumn: -2, maxColumn: 2,
     ahead: 11, behind: 4, initialFacing: 1, turnChance: 0.38, openingStraightSteps: 2,
+    gaugeBaseMs: 3800, gaugeMinMs: 1420, gaugeStepDecay: 0.0065, gaugeRefill: 0.25, gaugeStumbleCost: 0.24, collapseMs: 1200,
   },
   rules: { stumbleMs: 1000, stepCoins: 1, comboEvery: 10, comboCoins: 5 },
   rhythm: { chainWindowMs: 480, maxNote: 7 },
   motion: {
     avatarStrideMs:96, squadFollowMs:58, squadLeanMs:80, squadMaxLean:.14, transitionMs:210,
-    anchorY: 866, clipTop: 200, hopMs: 152, minHopMs: 68, hopCadenceRatio: 0.62,
-    hopHeight: 56, cameraMs: 62, maxVisualGap: 4,
+    anchorY: 866, clipTop: 200, hopMs: 148, minHopMs: 42, hopCadenceRatio: 0.48,
+    hopHeight: 62, cameraMs: 42, maxVisualGap: 4,
     shakeMs: 110, shakePx: 4, stumbleShakePx: 8,
     particleCount: 96, particlesPerJump: 6, particlesPerLanding: 5, particlesPerCombo: 42,
     particleLifeMs: 720, particleGravity: 340, particleSpeed: 190,

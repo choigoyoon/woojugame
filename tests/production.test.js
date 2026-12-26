@@ -37,7 +37,9 @@ test('bounded pools recycle original identities and expire input at the 100ms bo
 });
 
 test('stair recovery accepts last-100ms ordered turn/climb, clears on pause, and never buffers a brake violation',()=>{
-  const g=new Game(()=>.5,{events:false});g.stumble();g.advance(920);g.act(ACTION.TURN);g.act(ACTION.CLIMB);g.advance(80);assert.equal(g.metrics.received,4);assert.ok(g.takeEvents().some(e=>e.type==='turn'));
+  const g=new Game(()=>0,{events:false});g.stumble();g.advance(920);
+  const firstAct=g.state.facing===g.nextDirection?ACTION.CLIMB:ACTION.TURN;
+  g.act(firstAct);g.act(ACTION.TURN);g.advance(80);assert.equal(g.metrics.received,4);assert.ok(g.takeEvents().some(e=>e.type==='jump'));
   g.stumble();g.advance(920);g.act(ACTION.TURN);g.setPaused(true);g.setPaused(false);g.advance(80);assert.equal(g.buffer.pool.active.length,0);
   g.state.mode=MODE.BRAKE_HOLD;g.state.brakeRemainingMs=20;assert.equal(g.act(ACTION.CLIMB).type,'stumble');assert.equal(g.buffer.pool.active.length,0);
 });
@@ -128,8 +130,11 @@ test('twenty minutes of runner objects and twenty mission deliveries retain boun
   const p=new Profile(memory()),r=new Runner(p),plaza=new Plaza(p);r.setPaused(false);plaza.setPaused(false);
   const references=new Set(r.items.items);let peak=0;
   for(let t=0;t<20*60*1000;t+=50){
-    const word=r.items.active.find(i=>i.kind==='word'&&i.sentence===r.state.sentence&&i.slot===r.state.slot&&i.x>210&&i.x<300);
-    if(word&&r.state.y===0)r.press();if(r.state.y>0&&r.state.holdMs>=250)r.releaseJump();r.advance(50);r.takeEvents();peak=Math.max(peak,r.items.active.length);
+    const word=r.items.active.find(i=>i.kind==='word'&&i.sentence===r.state.sentence&&i.slot===r.state.slot&&i.x>185&&i.x<480);
+    if(word)r.setLane(word.lane);
+    const threat=r.items.active.find(i=>i.kind==='obstacle'&&i.lane===r.state.lane&&i.x>180&&i.x<280);
+    if(threat&&r.state.y===0)r.press();if(r.state.y>0&&r.state.holdMs>=180)r.releaseJump();
+    r.advance(50);r.takeEvents();peak=Math.max(peak,r.items.active.length);
     assert.ok(r.items.active.every(i=>references.has(i)));
   }
   assert.ok(r.state.completed>20);assert.ok(peak<=CONFIG.runner.itemLimit);

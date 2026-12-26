@@ -2,6 +2,7 @@ package io.github.choigoyoon.woojugame;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -10,9 +11,12 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.speech.tts.TextToSpeech;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -44,7 +48,9 @@ public class MainActivity extends AppCompatActivity {
         "(function(){" +
         "if(window.__ujuNativeShimApplied)return;" +
         "window.__ujuNativeShimApplied=true;" +
-        "if(!window.speechSynthesis&&window.__ujuAndroidTTS){" +
+        "var needNativeTts=!window.speechSynthesis;" +
+        "if(!needNativeTts){try{var vs=window.speechSynthesis.getVoices();if(!vs||vs.length===0)needNativeTts=true;}catch(e){needNativeTts=true;}}" +
+        "if(needNativeTts&&window.__ujuAndroidTTS){" +
         "window.SpeechSynthesisUtterance=function(t){this.text=String(t||'');this.lang='ko-KR';this.rate=0.92;this.volume=0.85;};" +
         "var koVoice={lang:'ko-KR',name:'Android Korean TTS',localService:true,default:true};" +
         "window.speechSynthesis={" +
@@ -56,12 +62,12 @@ public class MainActivity extends AppCompatActivity {
         "};" +
         "}" +
         "if(window.__ujuAndroidHaptics){" +
-        "navigator.vibrate=function(p){try{var ms=Array.isArray(p)?Number(p[0]||20):Number(p||20);if(ms>0)window.__ujuAndroidHaptics.vibrate(Math.min(200,Math.round(ms)));return true;}catch(e){return false;}};" +
+        "navigator.vibrate=function(p){try{var raw=Array.isArray(p)?(p.length?Number(p[0]):0):Number(p);var ms=Number.isFinite(raw)?raw:20;if(ms>0)window.__ujuAndroidHaptics.vibrate(Math.min(200,Math.round(ms)));return true;}catch(e){return false;}};" +
         "}" +
         "})();";
 
     private WebView webView;
-    private TextToSpeech tts;
+    private volatile TextToSpeech tts;
     private volatile boolean ttsReady = false;
     private long lastBackPressMs = 0L;
 
@@ -76,6 +82,7 @@ public class MainActivity extends AppCompatActivity {
         initKoreanTts();
 
         webView = new WebView(this);
+        WebView.setWebContentsDebuggingEnabled(false);
         webView.setBackgroundColor(Color.parseColor("#121C39"));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
@@ -86,10 +93,12 @@ public class MainActivity extends AppCompatActivity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        settings.setGeolocationEnabled(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
@@ -98,6 +107,7 @@ public class MainActivity extends AppCompatActivity {
 
         webView.addJavascriptInterface(new AndroidTtsBridge(), "__ujuAndroidTTS");
         webView.addJavascriptInterface(new AndroidHapticsBridge(this), "__ujuAndroidHaptics");
+        webView.addJavascriptInterface(new AndroidUpdateBridge(this), "__ujuAndroidUpdate");
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(
@@ -115,6 +125,13 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request != null ? request.getUrl() : null;
+                // Block all external URL navigations inside child-directed offline WebView (Google Play Families Policy)
+                return url == null || !"appassets.androidplatform.net".equals(url.getHost());
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
                 if (url == null || !"appassets.androidplatform.net".equals(url.getHost())) {
@@ -128,18 +145,40 @@ public class MainActivity extends AppCompatActivity {
                     );
                 }
                 WebResourceResponse response = assetLoader.shouldInterceptRequest(url);
-                if (response != null) {
-                    String path = url.getPath() != null ? url.getPath().toLowerCase(Locale.US) : "";
-                    String mime = response.getMimeType();
-                    if (mime == null || "text/plain".equals(mime) || "application/octet-stream".equals(mime)) {
-                        if (path.endsWith(".webp")) response.setMimeType("image/webp");
-                        else if (path.endsWith(".png")) response.setMimeType("image/png");
-                        else if (path.endsWith(".ttf")) response.setMimeType("font/ttf");
-                        else if (path.endsWith(".woff2")) response.setMimeType("font/woff2");
-                        else if (path.endsWith(".html")) response.setMimeType("text/html");
-                    }
+                if (response == null) {
+                    return new WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        404,
+                        "Not Found",
+                        Collections.emptyMap(),
+                        new ByteArrayInputStream(new byte[0])
+                    );
+                }
+                String path = url.getPath() != null ? url.getPath().toLowerCase(Locale.US) : "";
+                String mime = response.getMimeType();
+                if (mime == null || "text/plain".equals(mime) || "application/octet-stream".equals(mime)) {
+                    if (path.endsWith(".webp")) response.setMimeType("image/webp");
+                    else if (path.endsWith(".png")) response.setMimeType("image/png");
+                    else if (path.endsWith(".ttf")) response.setMimeType("font/ttf");
+                    else if (path.endsWith(".woff2")) response.setMimeType("font/woff2");
+                    else if (path.endsWith(".html")) response.setMimeType("text/html");
                 }
                 return response;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == webView) {
+                    if (webView.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) webView.getParent()).removeView(webView);
+                    }
+                    try { webView.destroy(); } catch (Throwable ignored) {}
+                    webView = null;
+                    recreate();
+                    return true;
+                }
+                return super.onRenderProcessGone(view, detail);
             }
 
             @Override
@@ -154,10 +193,8 @@ public class MainActivity extends AppCompatActivity {
         webView.requestFocus(View.FOCUS_DOWN);
         setupSafeBackNavigation();
 
-        if (savedInstanceState == null) {
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(START_URL);
-        } else {
-            webView.restoreState(savedInstanceState);
         }
     }
 
@@ -184,7 +221,8 @@ public class MainActivity extends AppCompatActivity {
                 }
                 final String probeJs =
                     "(function(){" +
-                    "var ids=['backup-close-btn','codex-quiz-close','daily-close','guard-close','qr-close'];" +
+                    "if(typeof window.__ujuBack==='function')return window.__ujuBack();" +
+                    "var ids=['backup-close-btn','codex-quiz-close','daily-close','guard-close','qr-close','cancel'];" +
                     "for(var i=0;i<ids.length;i++){var el=document.getElementById(ids[i]);if(el&&!el.hidden&&el.offsetParent!==null){el.click();return 'handled';}}" +
                     "var h=document.getElementById('home');" +
                     "if(h&&!h.hidden){if(h.getAttribute('aria-disabled')!=='true'){h.click();}return 'in_mode';}" +
@@ -215,6 +253,14 @@ public class MainActivity extends AppCompatActivity {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             );
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (webView != null && !webView.hasFocus()) {
+            webView.requestFocus(View.FOCUS_DOWN);
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -262,15 +308,24 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (tts != null) {
+        ttsReady = false;
+        TextToSpeech engine = tts;
+        tts = null;
+        if (engine != null) {
             try {
-                tts.stop();
-                tts.shutdown();
+                engine.stop();
+                engine.shutdown();
             } catch (Throwable ignored) {}
-            tts = null;
         }
         if (webView != null) {
-            webView.destroy();
+            try {
+                if (webView.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) webView.getParent()).removeView(webView);
+                }
+                webView.stopLoading();
+                webView.setWebChromeClient(null);
+                webView.destroy();
+            } catch (Throwable ignored) {}
             webView = null;
         }
         super.onDestroy();
@@ -286,9 +341,10 @@ public class MainActivity extends AppCompatActivity {
         public void speak(String text, float rate) {
             if (!ttsReady || tts == null || text == null || text.trim().isEmpty()) return;
             try {
+                String safe = text.length() > 400 ? text.substring(0, 400) : text;
                 float clamped = Math.max(0.75f, Math.min(1.25f, rate));
                 tts.setSpeechRate(clamped);
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "uju_tts");
+                tts.speak(safe, TextToSpeech.QUEUE_FLUSH, null, "uju_tts");
             } catch (Throwable ignored) {}
         }
 
@@ -320,13 +376,63 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void vibrate(int ms) {
             if (vibrator == null || !vibrator.hasVibrator() || ms <= 0) return;
+            int clampedMs = Math.min(200, ms);
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+                    vibrator.vibrate(VibrationEffect.createOneShot(clampedMs, VibrationEffect.DEFAULT_AMPLITUDE));
                 } else {
-                    vibrator.vibrate(ms);
+                    vibrator.vibrate(clampedMs);
                 }
             } catch (Throwable ignored) {}
+        }
+    }
+
+    private static final class AndroidUpdateBridge {
+        private final Context context;
+
+        AndroidUpdateBridge(Context context) {
+            this.context = context;
+        }
+
+        @JavascriptInterface
+        public String getVersionName() {
+            return BuildConfig.VERSION_NAME;
+        }
+
+        @JavascriptInterface
+        public int getVersionCode() {
+            return BuildConfig.VERSION_CODE;
+        }
+
+        @JavascriptInterface
+        public String getChannel() {
+            return BuildConfig.UPDATE_CHANNEL;
+        }
+
+        @JavascriptInterface
+        public boolean openUpdate() {
+            try {
+                String pkg = context.getPackageName();
+                if ("play".equals(BuildConfig.UPDATE_CHANNEL) || BuildConfig.UPDATE_HUB_URL == null || BuildConfig.UPDATE_HUB_URL.isEmpty()) {
+                    try {
+                        Intent market = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg));
+                        market.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        context.startActivity(market);
+                        return true;
+                    } catch (Throwable ignored) {
+                        Intent webPlay = new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg));
+                        webPlay.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        context.startActivity(webPlay);
+                        return true;
+                    }
+                }
+                Intent hub = new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.UPDATE_HUB_URL + "&from=" + BuildConfig.VERSION_CODE));
+                hub.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(hub);
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
     }
 }

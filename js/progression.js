@@ -1,5 +1,6 @@
 import { Art } from './art.js';
 import { readFunRecords } from './fun-games.js';
+import { readStarCode, countActiveMods, getPuzzleStarsTotal, getPrismStarsTotal, getOrbitStarsTotal } from './game-mods.js';
 import { drawSpriteFit, ensureSprites } from './sprites.js';
 
 export const PROGRESSION_SAVE_KEY = 'uju-progression-v1';
@@ -29,8 +30,8 @@ export const GUARDIAN_PETS = Object.freeze([
     name: '작전관 코코',
     price: 180,
     color: '#38bdf8',
-    badge: '방어·자석',
-    perk: '★ 슈팅 실드+1 · 자석+35% · 와이드 패들',
+    badge: '방어·작전단서',
+    perk: '★ 실드+1 · 자석+35% · 퍼즐 단서 1회 단축',
   },
   {
     id: 'goldbot',
@@ -39,7 +40,7 @@ export const GUARDIAN_PETS = Object.freeze([
     price: 360,
     color: '#fbbf24',
     badge: '코인 증폭',
-    perk: '★ 웨이브·배달·찬스마다 +5코인 보너스',
+    perk: '★ 12구역 클리어·웨이브·찬스마다 +5코인',
   },
 ]);
 
@@ -115,7 +116,7 @@ function normalizeProgression(parsed, dateStr) {
   let daily = emptyDaily(dateStr);
   if (parsed?.daily && parsed.daily.date === dateStr) {
     const raw = parsed.daily;
-    const validModes = ['starcode', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
+    const validModes = ['prism', 'orbit', 'starcode', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
     daily = {
       date: dateStr,
       modes: Array.isArray(raw.modes) ? [...new Set(raw.modes.filter(m => validModes.includes(m)))] : [],
@@ -271,10 +272,26 @@ export function getModeMastery(profile, arcade, mode) {
   const rec = readFunRecords(profile);
   const prog = profile?.data?.progress ?? {};
   if (mode === 'starcode') {
-    const pStars = rec.starcode?.bestStars ?? 0;
-    const mods = rec.starcode?.modsCreated ?? 0;
-    const stars = (pStars >= 18 || (pStars >= 9 && mods >= 2)) ? 3 : (pStars >= 9 || mods >= 1) ? 2 : pStars >= 3 ? 1 : 0;
-    return { stars, summary: (pStars > 0 || mods > 0) ? `퍼즐★${pStars} · 설계${mods}` : '목표 코딩·재설계' };
+    const sc = readStarCode(profile);
+    const pStars = Math.max(rec.starcode?.bestStars ?? 0, getPuzzleStarsTotal(profile).stars);
+    const mods = Math.max(rec.starcode?.modsCreated ?? 0, countActiveMods(profile));
+    const ver = sc.customPuzzle?.verified && !sc.customPuzzle?.imported ? 1 : 0;
+    const stars = (pStars >= 18 || (pStars >= 9 && (mods + ver >= 2))) ? 3 : (pStars >= 9 || mods >= 1 || ver >= 1) ? 2 : pStars >= 3 ? 1 : 0;
+    return { stars, summary: (pStars > 0 || mods > 0 || ver > 0) ? `퍼즐★${pStars} · 설계${mods}${ver ? '·인증✓' : ''}` : '목표 코딩·재설계' };
+  }
+  if (mode === 'prism') {
+    const sc = readStarCode(profile);
+    const pStars = Math.max(rec.prism?.bestStars ?? 0, getPrismStarsTotal(profile).stars);
+    const ver = Math.max(rec.prism?.customVerified ?? 0, sc.customPrism?.verified && !sc.customPrism?.imported ? 1 : 0);
+    const stars = (pStars >= 18 || (pStars >= 9 && ver >= 1)) ? 3 : (pStars >= 9 || ver >= 1) ? 2 : pStars >= 3 ? 1 : 0;
+    return { stars, summary: (pStars > 0 || ver > 0) ? `광학★${pStars}${ver ? ' · 인증✓' : ''}` : '목표 광학 ★3개' };
+  }
+  if (mode === 'orbit') {
+    const sc = readStarCode(profile);
+    const oStars = Math.max(rec.orbit?.bestStars ?? 0, getOrbitStarsTotal(profile).stars);
+    const ver = Math.max(rec.orbit?.customVerified ?? 0, sc.customOrbit?.verified && !sc.customOrbit?.imported ? 1 : 0);
+    const stars = (oStars >= 15 || (oStars >= 9 && ver >= 1)) ? 3 : (oStars >= 6 || ver >= 1) ? 2 : oStars >= 3 ? 1 : 0;
+    return { stars, summary: (oStars > 0 || ver > 0) ? `궤도★${oStars}${ver ? ' · 인증✓' : ''}` : '목표 궤도 ★3개' };
   }
   if (mode === 'starrun') {
     const best = Math.max(rec.starrun?.best ?? 0, arcade?.starrun?.best ?? 0);
@@ -330,14 +347,14 @@ export function getModeMastery(profile, arcade, mode) {
 }
 
 export function getTotalMasteryStars(profile, arcade = null) {
-  const modes = ['starcode', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
+  const modes = ['starcode', 'prism', 'orbit', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza'];
   let total = 0;
   const byMode = {};
   for (const m of modes) {
     byMode[m] = getModeMastery(profile, arcade, m);
     total += byMode[m].stars;
   }
-  return { total, max: 30, byMode };
+  return { total, max: modes.length * 3, byMode };
 }
 
 export function drawCompanionPet(ctx, petId, cx, cy, timeMs = 0, scale = 1) {
@@ -379,12 +396,7 @@ export function drawCompanionPet(ctx, petId, cx, cy, timeMs = 0, scale = 1) {
 
 export function drawModeCompanion(ctx, mode, arcade, views, petId, timeMs = 0) {
   if (!ctx || !petId || petId === 'none' || !arcade) return false;
-  if (mode === 'starcode') {
-    const pStars = rec.starcode?.bestStars ?? 0;
-    const mods = rec.starcode?.modsCreated ?? 0;
-    const stars = (pStars >= 18 || (pStars >= 9 && mods >= 2)) ? 3 : (pStars >= 9 || mods >= 1) ? 2 : pStars >= 3 ? 1 : 0;
-    return { stars, summary: (pStars > 0 || mods > 0) ? `퍼즐★${pStars} · 설계${mods}` : '목표 코딩·재설계' };
-  }
+  if (mode === 'starcode' || mode === 'prism' || mode === 'orbit') return false;
   if (mode === 'starrun') {
     const s = arcade.starrun?.state;
     if (!s || s.over) return false;
@@ -432,7 +444,10 @@ export function drawModeCompanion(ctx, mode, arcade, views, petId, timeMs = 0) {
     return drawCompanionPet(ctx, petId, x, y, timeMs, 1.04);
   }
   if (mode === 'runner') {
-    return drawCompanionPet(ctx, petId, 118, 782 - arcade.runner.state.y, timeMs, 0.9);
+    const rp = views?.adventureView?.railPoint?.(arcade.runner.state.lanePos ?? 0, 180, arcade.runner.state.y);
+    const px = rp ? Math.max(58, Math.min(662, rp.x - 76)) : 118;
+    const py = rp ? rp.y - 86 : 782 - arcade.runner.state.y;
+    return drawCompanionPet(ctx, petId, px, py, timeMs, 0.88);
   }
   if (mode === 'plaza') {
     if (arcade.plaza.state.phase !== 'active' || !views?.adventureView) return false;

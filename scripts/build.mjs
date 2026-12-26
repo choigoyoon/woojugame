@@ -8,9 +8,12 @@ async function bundle(name){
   const source=await read('js/'+name);
   const imports=[...source.matchAll(/^import \{([^}]+)\} from ['"]\.\/([\w-]+\.js)['"];?$/gm)];
   for(const match of imports)await bundle(match[2]);
-  const exports=[...source.matchAll(/^export (?:class|function|const) (\w+)/gm)].map(match=>match[1]);
+  const exports=[...source.matchAll(/^export (?:async\s+function|class|function|const|let) (\w+)/gm)].map(match=>match[1]);
   for(const match of source.matchAll(/^export \{([^}]+)\};?$/gm))exports.push(...match[1].split(',').map(n=>n.trim()));
   const code=source.replace(/^import \{([^}]+)\} from ['"]\.\/([\w-]+\.js)['"];?$/gm,(_,names,path)=>`const {${names}} = __modules[${JSON.stringify(path)}];`).replace(/^export \{[^}]+\};?$/gm,'').replace(/^export /gm,'');
+  if(/^(?:import|export)\b/m.test(code)){
+    throw new Error(`Unrewritten module syntax in js/${name}`);
+  }
   chunks.push(`// ${name}\n__modules[${JSON.stringify(name)}] = (() => {\n${code}\nreturn { ${exports.join(', ')} };\n})();`);
   bundled.add(name);
 }
@@ -20,6 +23,9 @@ const html=(await read('index.html')).replace(/<link rel="(?:manifest|icon|apple
   .replace('<div id="loading" role="status">우주 오락실을 여는 중…</div>','').replace('<script type="module" src="./js/boot.js"></script>',`<script type="module">\n${chunks.join('\n').replaceAll('</script','<\\/script')}\n</script>`);
 await mkdir(new URL('dist/',root),{recursive:true});await writeFile(new URL('dist/index.html',root),html);
 await cp(new URL('assets/',root),new URL('dist/assets/',root),{recursive:true});
+const cfgSrc=await read('js/config.js');
+const relVer=cfgSrc.match(/release:\s*\{\s*version:\s*'([^']+)'/)?.[1]??'1.1.1';
+const relBuild=Number(cfgSrc.match(/release:\s*\{[^}]*build:\s*(\d+)/)?.[1]??9);
 const twaManifest={
   packageId:'io.github.choigoyoon.woojugame',
   host:'choigoyoon.github.io',
@@ -35,8 +41,8 @@ const twaManifest={
   iconUrl:'https://choigoyoon.github.io/woojugame/icons/icon-512.png',
   maskableIconUrl:'https://choigoyoon.github.io/woojugame/icons/maskable-512.png',
   webManifestUrl:'https://choigoyoon.github.io/woojugame/manifest.json',
-  appVersion:'1.0.0',
-  appVersionCode:1,
+  appVersion:relVer,
+  appVersionCode:relBuild,
   FallbackType:'customtabs'
 };
 await writeFile(new URL('dist/twa-manifest.json',root),JSON.stringify(twaManifest,null,2));

@@ -3,12 +3,14 @@ import { getActiveMod } from './game-mods.js';
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const FUN_SAVE_KEY = 'uju.arcade.fun.v1';
-const GUIDE_MODES = Object.freeze(['starcode', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza']);
+const GUIDE_MODES = Object.freeze(['starcode', 'prism', 'orbit', 'starrun', 'merge', 'breaker', 'shooter', 'survivor', 'battle', 'stairs', 'runner', 'plaza']);
 
 export function readFunRecords(profile) {
   const emptyGuides = Object.fromEntries(GUIDE_MODES.map(m => [m, false]));
   const empty = {
     starcode: { bestStars: 0, clearedStages: 0, modsCreated: 0 },
+    prism: { bestStars: 0, clearedStages: 0, customVerified: 0 },
+    orbit: { bestStars: 0, clearedStages: 0, customVerified: 0 },
     starrun: { best: 0, maxConstellations: 0 },
     merge: { best: 0, maxMerges: 0, maxTier: 0 },
     breaker: { best: 0, maxWave: 1 },
@@ -48,6 +50,8 @@ export function readFunRecords(profile) {
     const guides = Object.fromEntries(GUIDE_MODES.map(m => [m, parsed.guides?.[m] === true]));
     return {
       starcode: { bestStars: safe(parsed.starcode?.bestStars), clearedStages: safe(parsed.starcode?.clearedStages), modsCreated: safe(parsed.starcode?.modsCreated) },
+      prism: { bestStars: safe(parsed.prism?.bestStars), clearedStages: safe(parsed.prism?.clearedStages), customVerified: safe(parsed.prism?.customVerified) },
+      orbit: { bestStars: safe(parsed.orbit?.bestStars), clearedStages: safe(parsed.orbit?.clearedStages), customVerified: safe(parsed.orbit?.customVerified) },
       starrun: { best: safe(parsed.starrun?.best), maxConstellations: safe(parsed.starrun?.maxConstellations) },
       merge: { best: safe(parsed.merge?.best), maxMerges: safe(parsed.merge?.maxMerges), maxTier: safe(parsed.merge?.maxTier) },
       breaker: { best: safe(parsed.breaker?.best), maxWave: Math.max(1, safe(parsed.breaker?.maxWave, 1)) },
@@ -1275,7 +1279,7 @@ export class GalaxyShooter {
           this.best = s.best = Math.max(this.best, s.score);
           writeFunRecord(this.profile, 'shooter', { best: this.best, maxWave: this.maxWave });
           this.profile?.credit(8);
-          this.emit({ type: bossKilled ? 'wave-clear' : 'explode', final: bossKilled, boss: true, coins: 8 + killCoins, x: 360, y: 540, callout: [bossKilled ? '★ 제논 구출 성공! ★' : '★ 노바 폭탄! ★', '#fde047'] });
+          this.emit({ type: bossKilled ? 'wave-clear' : 'explode', final: bossKilled, boss: true, coins: 8 + killCoins, x: 360, y: 540, callout: [bossKilled ? '★ 제논 구출 성공! ★' : '★ 노바 파동! ★', '#fde047'] });
         }
       } else if (it.y > 1300) {
         this.items.splice(i, 1);

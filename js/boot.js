@@ -6,6 +6,17 @@ async function boot() {
     try{registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});}
     catch{/* Restricted/private browsers may still play the regular web app. */}
     if(registration){
+      if(new URLSearchParams(location.search).has('play')){
+        try{await registration.update();}catch{}
+        if(registration.waiting){
+          await new Promise(resolve=>{
+            const done=()=>resolve();
+            const timer=setTimeout(done,1200);
+            navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);done();},{once:true});
+            registration.waiting.postMessage({type:'ACTIVATE'});
+          });
+        }
+      }
       let timeout;
       try{
         await Promise.race([

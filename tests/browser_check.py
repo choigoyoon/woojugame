@@ -45,20 +45,24 @@ with ArcadeBrowser() as h:
     assert h.state()['stairs']['step']==1 and h.state()['profile']['coins']==initial_coins+1
     assert h.state()['audioState']=='running'
     h.tap('home');assert h.state()['screen']=='stairs' and not h.state()['canHome']
-    s=h.state()['stairs']
-    if s['facing']==s['nextDirection']:h.tap('turn')
-    before=h.state()['stairs'];points=[]
-    for i,action in enumerate(['turn','climb'],1):
+    before=h.state()['stairs']
+    first_act='climb' if before['facing']==before['nextDirection'] else 'turn'
+    second_act='climb' if first_act=='turn' else 'turn'
+    points=[]
+    for i,action in enumerate([first_act,second_act],1):
         box=p.locator('#'+action).bounding_box();points.append({'id':i,'x':box['x']+box['width']/2,'y':box['y']+box['height']/2})
     h.cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':points})
     assert h.state()['activeInputs']==2
     h.cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
-    after=h.state()['stairs'];assert after['step']==before['step']+1
+    after=h.state()['stairs'];assert after['step']>=before['step']+1
     assert after['metrics']['received']==before['metrics']['received']+2
     assert h.state()['activeInputs']==0
     assert p.evaluate("!document.querySelector('#game').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))")
-    if after['facing']==after['nextDirection']:h.tap('turn')
-    coins=h.state()['profile']['coins'];step=h.state()['stairs']['step'];h.tap('climb');h.advance(128);h.capture('04-stair-stumble')
+    if after['mode']=='stumble':
+        h.advance(1050);after=h.state()['stairs']
+    coins=h.state()['profile']['coins'];step=after['step']
+    wrong_act='turn' if after['facing']==after['nextDirection'] else 'climb'
+    h.tap(wrong_act);h.advance(128);h.capture('04-stair-stumble')
     assert h.state()['stairs']['mode']=='stumble' and h.state()['stairs']['combo']==0
     assert h.state()['profile']['coins']==coins and h.state()['stairs']['step']==step
     p.evaluate("window.dispatchEvent(new Event('pagehide'))");frozen=h.state();h.advance(1500)
@@ -83,6 +87,7 @@ with ArcadeBrowser() as h:
 
     captured_gate=False
     while h.state()['battle']['gatesPassed']<1:
+        if h.dismiss_burst():h.advance(32);continue
         b=h.state()['battle']
         if b['gates']:
             gate=b['gates'][0];h.steer(.55 if gate['correct']==0 else -.55)
@@ -91,16 +96,23 @@ with ArcadeBrowser() as h:
     assert not h.state()['battle']['gateResult']['good'] and h.state()['battle']['squad']>=1
     h.capture('06-smaller-gate')
     while h.state()['battle']['gatesPassed']<2:
+        if h.dismiss_burst():h.advance(32);continue
         b=h.state()['battle']
         if b['gates']:
             gate=b['gates'][0];h.steer(-.55 if gate['correct']==0 else .55)
         h.advance(125)
     gate_result=h.state()['battle']['gateResult'];assert gate_result['good'] and gate_result['change']==gate_result['result']
     h.advance(160);h.capture('07-squad-growth');h.steer(0)
-    while not any(e['kind']=='boss' for e in h.state()['battle']['entities']):h.advance(100)
+    while not any(e['kind']=='boss' for e in h.state()['battle']['entities']):
+        if h.dismiss_burst():h.advance(32);continue
+        h.advance(100)
     h.capture('08-boss');before_coins=h.state()['profile']['coins']
     for _ in range(400):
-        if h.state()['battle']['bosses']>=1:break
+        if h.dismiss_burst():h.advance(32);continue
+        b=h.state()['battle']
+        if b['bosses']>=1:break
+        locks=[e for e in b['entities'] if e['kind']=='lock' and not e.get('dead')]
+        h.steer(locks[0]['x'] if locks else 0)
         h.advance(100)
     assert h.state()['battle']['bosses']==1
     assert h.state()['profile']['coins']>=before_coins+60
@@ -112,6 +124,7 @@ with ArcadeBrowser() as h:
 
     h.tap('mode-stairs');brake_seen=False;auto_seen=False
     for _ in range(220):
+        if h.dismiss_burst():h.advance(32);continue
         s=h.state()['stairs']
         if s['mode']=='puzzle':break
         if s['mode']=='brake-warning':
@@ -148,7 +161,7 @@ with ArcadeBrowser() as h:
     modules={url.split('/')[-1] for url in h.requests if '/js/' in url and url.endswith('.js')};assert len(modules)==len(list((ROOT/'js').glob('*.js'))),modules
     report['sourceModules']=sorted(modules)
     # The separate single-file build must also boot and enter both released modes.
-    p.goto('about:blank?debug');p.set_content((ROOT/'dist/index.html').read_text());h.advance(100)
+    p.goto('about:blank?debug');p.set_content((ROOT/'dist/index.html').read_text(encoding='utf-8'));h.advance(100)
     assert h.state()['screen']=='lobby';h.tap('mode-battle');h.advance(250);assert h.state()['screen']=='battle'
     h.home();h.tap('mode-stairs');h.tap('climb');assert h.state()['stairs']['step']==1
     report['checks'].append('native source module paths and self-contained HTML both execute without external assets')
@@ -186,5 +199,5 @@ with ArcadeBrowser(controlled=False) as h:
     assert not h.errors and not h.failures,(h.errors,h.failures)
     report['stress']={'seconds':round(elapsed,2),'simulatedSeconds':round(simulated,2),'dragMoves':moves,'targetHz':args.stress_hz,'movesPerSecond':round(moves/elapsed,2),'averageFps':round((s['frames']-first_frames)/elapsed,1),'wave':s['battle']['wave'],'bosses':s['battle']['bosses'],'coins':s['profile']['coins'],'squad':s['battle']['squad'],'poolPeaks':peaks,'errors':h.errors}
     h.capture('17-battle-stress')
-(OUTPUT/'browser-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+(OUTPUT/'browser-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)

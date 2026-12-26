@@ -113,12 +113,12 @@ test('train assembly requires all four modes: brake alone does not clear lightho
   assert.equal(parts.loco,true);assert.equal(parts.harborCars,2);assert.equal(parts.doneCount,1);assert.equal(parts.complete,false);
   // A stair brake win alone must NOT mark the lighthouse beacon mission as cleared.
   const stairs=new Game(()=>0,{wallet:p});
-  for(let i=0;i<15;i++){if(stairs.state.facing!==stairs.nextDirection)stairs.act(ACTION.TURN);stairs.act(ACTION.CLIMB);}
+  for(let i=0;i<15;i++)stairs.act(stairs.state.facing===stairs.nextDirection?ACTION.CLIMB:ACTION.TURN);
   assert.equal(stairs.state.mode,MODE.BRAKE_WARNING);stairs.advance(2500);
   assert.equal(p.data.stats.brakeWins,1);assert.equal(p.data.progress.stairs.cleared,0);assert.equal(trainParts(p.data).beacon,false);
   // Solving the 50-step bridge puzzle persists stairs.cleared and unlocks the lighthouse beacon (2/4).
   while(stairs.state.step<50){
-    if(stairs.state.mode===MODE.PLAYING){if(stairs.state.facing!==stairs.nextDirection)stairs.act(ACTION.TURN);stairs.act(ACTION.CLIMB);}
+    if(stairs.state.mode===MODE.PLAYING)stairs.act(stairs.state.facing===stairs.nextDirection?ACTION.CLIMB:ACTION.TURN);
     else stairs.advance(500);
   }
   assert.equal(stairs.state.mode,MODE.PUZZLE);

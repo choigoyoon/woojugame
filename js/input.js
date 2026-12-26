@@ -13,6 +13,26 @@ export function actionAt(point) {
   return point.x < width / 2 ? ACTION.TURN : ACTION.CLIMB;
 }
 
+export function stepModalFocus(focusables, activeEl, code, shiftKey = false) {
+  const list = (focusables ?? []).filter(el => el && !el.hidden && !el.disabled);
+  if (list.length === 0) return null;
+  const idx = list.indexOf(activeEl);
+  const cur = idx >= 0 ? list[idx] : null;
+  const isEditableText = cur?.tagName === 'TEXTAREA' && !cur.readOnly;
+  if (code === 'Tab') {
+    if (idx < 0) return shiftKey ? list[list.length - 1] : list[0];
+    return list[(idx + (shiftKey ? list.length - 1 : 1)) % list.length];
+  }
+  if (isEditableText) return null;
+  if (code === 'ArrowRight' || code === 'ArrowDown') {
+    return idx < 0 ? list[0] : list[(idx + 1) % list.length];
+  }
+  if (code === 'ArrowLeft' || code === 'ArrowUp') {
+    return idx < 0 ? list[list.length - 1] : list[(idx + list.length - 1) % list.length];
+  }
+  return null;
+}
+
 /** One ordered input stream for every arcade mode. Touch compatibility events are ignored. */
 export class Input {
   constructor(element, handlers, unlockAudio) {
@@ -39,6 +59,8 @@ export class Input {
     for(const type of ['contextmenu','dragstart','selectstart','dblclick'])on(element,type,(event)=>event.preventDefault());
     on(document,'keydown',(event)=>{
       if(event.repeat)return;
+      const tag=event.target?.tagName;
+      if((tag==='TEXTAREA'||tag==='INPUT'||event.target?.closest?.('#backup-modal,#app-update,#loading'))&&event.code!=='Escape')return;
       let action=null;
       if(['Space','Enter'].includes(event.code))action=targetAction(event.target)||'up';
       if(['ArrowLeft','KeyA'].includes(event.code))action='left';
